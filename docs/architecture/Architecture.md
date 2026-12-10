@@ -3,7 +3,6 @@
 How Cognivo is built today. This describes what is actually in the code.
 
 - Product goals: [Product_Specification_Overview.md](../product/Product_Specification_Overview.md)
-- Original design intent: [Technical_Architecture.md](Technical_Architecture.md)
 - Database: [Database.md](Database.md)
 
 ## What the app does
@@ -12,8 +11,9 @@ Cognivo is a desktop app that runs on your own computer. It:
 
 1. Reads your Claude Code session history from `~/.claude/projects/**/*.jsonl`.
 2. Copies **metrics only** into a local database: token counts, models, tool results, and timings. It never copies prompt or reply text.
-3. Works out what the usage cost.
-4. Shows the results in a dashboard.
+3. Works out what the usage cost, using bundled or custom prices.
+4. Shows the results in an Overview dashboard and a Sessions list with per-session detail. Users can label sessions (project, task, tags, rating).
+5. Shows a session's conversation by reading Claude's own file on demand. That text stays in memory in the main process and is never stored or logged.
 
 Nothing leaves your machine. Nothing is read until you say yes in the consent pop-up, and the backend (not just the window) refuses to read, sync or show stored data without it.
 
@@ -45,15 +45,23 @@ flowchart LR
         IPC[ipc/<br/>message handlers]
         RUN[import-runner.ts<br/>starts and stops imports]
         DASH[dashboard/<br/>builds dashboard numbers]
+        SES[sessions/<br/>list, detail, calls, labels]
+        TR[transcript/<br/>reads one file on demand]
+        PRC[pricing/<br/>bundled and custom prices]
         DB[(SQLite database<br/>cognivo.db)]
         IDX --> IPC
         IPC --> RUN
         IPC --> DASH
+        IPC --> SES
+        IPC --> TR
+        IPC --> PRC
         DASH -->|read only| DB
+        SES -->|read; labels write| DB
+        TR -->|read only| FS
     end
     subgraph Worker[Worker thread - helper]
         WK[import-worker.ts<br/>reads and parses history]
-        ENG[analysis-engine<br/>calculates costs]
+        ENG[analysis-engine<br/>prices and totals]
         WK --> ENG
     end
     RUN -->|starts, can cancel| WK
@@ -92,8 +100,11 @@ src/
       parser/          The only code that knows the Claude Code file format
     worker/            The helper thread (import-worker.ts) and its message types
     store/             Database: schema.ts, db.ts, migrate.ts, summary.ts, reset.ts, migrations/*.sql
-    dashboard/         Read-only queries behind the dashboard
-    settings/          settings.json: consent, sources, retention, last sync time
+    dashboard/         Read-only queries behind the Overview
+    sessions/          Sessions list, detail, calls, turn figures, labels and bulk edit
+    transcript/        Builds a session's readable transcript from Claude's file (memory only, cached)
+    pricing/           Bundled price list (resources/pricing.json) plus custom prices from settings
+    settings/          settings.json: consent, sources, retention, custom prices, last sync time
     sources/           Path rules (resolve, validate), status of each source, default source
     retention/         Session-level retention: cutoff, preview, delete pass
     boot.ts            Opens the database or reports a recovery code
@@ -102,13 +113,17 @@ src/
   renderer/src/
     main.tsx, App.tsx  Start the UI. App asks main for the boot state first: recovery screen or the app.
     app/               Overall layout and navigation
-    features/          One folder per screen: consent/ (modal and source setup), dashboard/, recovery/, settings/ (data-privacy, sources-sync, diagnostics)
+    app/               Shell.tsx (renders the current page), nav.ts (sidebar and routes), period control
+    features/          One folder per screen: dashboard/ (Overview), sessions/ (list, detail/, bulk/), consent/, recovery/,
+                       settings/ (labels, data-privacy, sources-sync, pricing, diagnostics)
     components/        Reusable pieces: ui/, charts/, layout/
-    lib/               ipc.ts (the only file that calls window.api), formatting
-    styles/            Colors (light and dark themes) and base styles
-  analysis-engine/     session-costs.ts, usage-rollup.ts
+    lib/               ipc.ts (the only file that calls window.api), shared hooks (useImportRun, useLabels), formatting
+    styles/            tokens.css, themes (light and dark), base and primitives
+  analysis-engine/     price-messages, reprice, session-metrics, usage-rollup, recompute-stale (DB, no clock);
+                       turn-assignment, skill-attribution (pure)
+resources/pricing.json Bundled price list
 tests/
-  unit/  e2e/  perf/  fixtures/  helpers/
+  backend/  frontend/  e2e/  perf/  fixtures/  helpers/
 ```
 
 ## How a run works
@@ -147,8 +162,9 @@ sequenceDiagram
         W-->>M: Progress
     end
     W->>DB: Save data in batches, with checkpoints
-    W->>DB: Recalculate session and usage totals
+    W->>DB: Price messages, recalculate session metrics and usage rollup
     W->>DB: Retention: delete sessions older than the cutoff
+    W->>DB: Give new sessions their default project label
     W-->>M: Done (counts)
     M->>M: Save the last sync time
     UI->>M: Import status? (asked every 1 second, only while a sync runs)
@@ -163,7 +179,7 @@ Key points:
 - **It can be cancelled.** The runner sets a shared flag, and the worker checks it between batches. Progress is saved as it goes, so the next run picks up where the last one stopped.
 - **Withdrawing consent cancels a running import** and hides stored data. It deletes nothing.
 - **A sync starts only** at app start, on "Sync now", and once after first-time source setup. Granting again, or adding, removing or editing a source, only shows a "Sync now" prompt (`sourcesChangedSinceSync`).
-- **Consent states** are `not_granted`, `granted`, `revoked` and `outdated` (granted under an older policy version, derived). The main process gates `dashboard:get`, `data:summary`, `sources:list`, `sources:completeSetup` and sync on `granted`; they answer `no_consent` otherwise. Settings, consent, retention, diagnostics, database delete and boot messages work in every state.
+- **Consent states** are `not_granted`, `granted`, `revoked` and `outdated` (granted under an older policy version, derived). The main process gates `dashboard:get`, `data:summary`, `sources:list`, `sources:completeSetup`, `sessions:*`, `transcript:*` and sync on `granted`; they answer `no_consent` otherwise. Settings, consent, retention, diagnostics, database delete and boot messages work in every state.
 - **Quitting is orderly.** On quit, the worker is cancelled, the app waits up to 3 seconds, then both database connections close.
 
 ### 3. Sources and import
@@ -186,6 +202,14 @@ Key points:
 
 ### 6. Reading the dashboard
 
+### 7. Pricing, sessions and transcripts
+
+- **Pricing.** `pricing/service.ts` merges the bundled list with custom prices from settings and validates them (the window is never trusted). The runner snapshots the effective prices when a run starts. When prices change, `pricing:recalculate` starts a worker job that re-prices every stored message from stored tokens (`analysis-engine/reprice.ts`), one transaction per session. It never re-reads history files.
+- **Sessions.** `sessions:*` handlers read the stored data and the cached `session_metrics`, so the list sorts and pages without aggregating. They also write the user's labels (`sessions:update`, `sessions:bulk-update`, `labels:*`). Like the dashboard, they answer `no_consent` without consent.
+- **Transcript.** `transcript:*` handlers locate Claude's own file from paths already in the database (never from the window), build the readable turns in memory, and cache the last two. Figures and costs still come from the database.
+
+### 8. Reading the dashboard
+
 The window asks for one period: a preset (`{ range: 'today' | '7d' | '30d' | 'all' }`) or a custom span of whole local days (`{ range: 'custom', from: 'YYYY-MM-DD', to: 'YYYY-MM-DD' }`, inclusive). For a custom span the backend rejects anything that is not two real calendar days with `from <= to` and `from` not after today, and clamps a future `to` to today. A one-day span uses hourly buckets, up to 120 days daily, and longer spans weekly. The backend checks the period, runs the queries on the read-only connection (`src/main/dashboard/dashboard.ts`), and sends back one `DashboardData` object. The window never sees SQL or raw rows.
 
 ## How the parts talk
@@ -196,10 +220,14 @@ The window asks for one period: a preset (`{ range: 'today' | '7d' | '30d' | 'al
 
   | Group | Messages |
   | --- | --- |
-  | App | `app:ping`, `app:boot`, `log:write` |
+  | App | `app:ping`, `app:boot`, `app:quit`, `log:write` |
   | Consent | `consent:get`, `consent:grant`, `consent:revoke` |
   | Import | `import:status`, `import:start` |
   | Dashboard and data | `dashboard:get`, `data:summary` |
+  | Sessions | `sessions:list`, `sessions:get`, `sessions:update`, `sessions:bulk-update`, `sessions:calls`, `sessions:turn-figures`, `sessions:subagent-descriptions` |
+  | Transcript | `transcript:turns`, `transcript:turn`, `transcript:find` |
+  | Labels | `labels:list`, `labels:add`, `labels:rename`, `labels:delete` |
+  | Pricing | `pricing:get`, `pricing:setRates`, `pricing:resetModel`, `pricing:resetAll`, `pricing:recalculate` |
   | Sources | `sources:default`, `sources:list`, `sources:browse`, `sources:add`, `sources:remove`, `sources:completeSetup` |
   | Retention | `retention:get`, `retention:preview`, `retention:save` |
   | Database and recovery | `database:delete`, `recovery:reset`, `recovery:quit` |
@@ -215,7 +243,7 @@ All three sides import this one file. If a message is changed on one side only, 
 3. Register it in `src/main/ipc/index.ts` with `assertTrusted` as the first line.
 4. Implement it in `src/preload/index.ts`. TypeScript will error until you do, because `api: Api` must be complete.
 5. Add a wrapper in `src/renderer/src/lib/ipc.ts`.
-6. Test the handler in `tests/unit/` (see `ipc-consent.test.ts`, `ipc-ping.test.ts` for the pattern).
+6. Test the handler in `tests/backend/ipc/` (see the consent and ping tests for the pattern).
 
 Do not send huge payloads or class instances over IPC; arguments are copied with the structured clone algorithm, so use plain data.
 
@@ -246,11 +274,57 @@ Full detail is in [Database.md](Database.md). In short:
 | --- | --- |
 | A new message between window and backend | `shared/ipc-contract.ts`, `main/ipc/`, `preload/index.ts`, `renderer/src/lib/ipc.ts`. Decide whether it needs consent; database-touching handlers use `withDb` |
 | A new table or column | `main/store/schema.ts`, then run `npm run db:generate` (pre-release: this rewrites `0000_init.sql`; old local databases must be deleted) |
-| A new number calculated from imported data | `analysis-engine/` |
+| A new number calculated from imported data | `analysis-engine/`, called from `recompute-stale.ts` |
 | Support for a new history field | `importer/parser/` first, then `importer/import.ts` |
-| A new screen | `renderer/src/features/<name>/`, and register it in `app/nav.ts` |
-| A reusable UI piece | `renderer/src/components/ui/` |
+| A read-only query for a screen | `main/sessions/` or `main/dashboard/` (pure, takes a db handle), exposed through `main/ipc/` |
+| A new screen | `renderer/src/features/<name>/` (`index.ts` exports the page). Add the route in `app/nav.ts` and render it in `app/Shell.tsx` |
+| A piece used by one screen only | Inside that feature folder (`features/sessions/detail/`, `features/sessions/bulk/`) |
+| A data hook for one screen | `features/<name>/use<Thing>.ts` |
+| A hook used by several screens | `renderer/src/lib/` (like `useImportRun`, `useLabels`) |
+| A reusable UI piece (no data, no IPC) | `renderer/src/components/ui/`; charts in `components/charts/`; page frame in `components/layout/` |
+| Colors, spacing, fonts | `renderer/src/styles/tokens.css` and `themes/`, never hard-coded in components |
+| Code shared by main and renderer | `src/shared/` (no Node or DOM imports) |
+| Tests | `tests/backend/<area>/`, `tests/frontend/<area>/`, `tests/e2e/`. Sample history goes in `tests/fixtures/` |
 | How cost is read | `main/importer/parser/index.ts` (`parseCostState`) and `main/dashboard/dashboard.ts` (`allocateCost`) |
+
+Rule of thumb: the renderer only calls `lib/ipc.ts`; only `main/ipc/` handlers touch `main/*` logic; only the worker writes imported and derived tables.
+
+## End-to-end walkthrough: "Sync now" to new numbers on Overview
+
+```mermaid
+flowchart TB
+    A[SyncButton click] --> B[lib/useImportRun.ts]
+    B --> C[lib/ipc.ts importStart]
+    C --> D[preload window.api.import.start]
+    D -->|import:start| E[main/ipc/import.ts]
+    E --> F[import-runner.ts<br/>consent, sources, prices snapshot]
+    F -->|spawns| G[worker/import-worker.ts]
+    G --> H[importer/ + parser/<br/>write imported tables]
+    H --> I[analysis-engine/recompute-stale.ts<br/>write derived tables]
+    I --> J[retention, default labels]
+    J -->|done| F
+    B -.->|import:status every 1 s| E
+    B -->|run finished, refreshKey changes| K[useDashboard.ts]
+    K -->|dashboard:get| L[main/ipc/dashboard.ts]
+    L --> M[dashboard/dashboard.ts<br/>read-only SQL]
+    M --> N[Overview sections render]
+```
+
+| # | Step | Where |
+| --- | --- | --- |
+| 1 | The click calls the shared run hook, which calls the one IPC wrapper | `components/ui/SyncButton.tsx`, `lib/useImportRun.ts`, `lib/ipc.ts` |
+| 2 | Preload forwards it as an `import:start` message | `preload/index.ts` |
+| 3 | The handler checks the sender (`assertTrusted`) and asks the runner to start | `main/ipc/index.ts`, `main/ipc/import.ts` |
+| 4 | The runner checks consent, resolves source folders, snapshots prices and retention, and starts the worker | `main/import-runner.ts` |
+| 5 | The worker opens its own database connection, finds files, parses lines and saves in batches with checkpoints (`source_files.bytes_read`) | `worker/import-worker.ts`, `importer/import.ts`, `importer/parser/` |
+| 6 | It prices messages and rebuilds `session_metrics` and `usage_rollup` for the touched sessions | `analysis-engine/recompute-stale.ts` |
+| 7 | It deletes sessions past the retention cutoff and gives new sessions a default project label | `main/retention/`, `main/sessions/labels.ts` |
+| 8 | The worker posts `done`. The runner stores the last sync time, and `import:status` returns it | `import-runner.ts`, `settings/settings-store.ts` |
+| 9 | While the run is active, the hook asks for status every second and shows progress. When it finishes, the screens reload | `lib/useImportRun.ts`, `app/Shell.tsx` (`refreshKey`) |
+| 10 | The dashboard hook sends `dashboard:get` with the period. Main validates it, checks consent, and runs read-only SQL over `usage_rollup` | `features/dashboard/useDashboard.ts`, `main/ipc/dashboard.ts`, `main/dashboard/dashboard.ts` |
+| 11 | One `DashboardData` object comes back and the sections draw it | `features/dashboard/sections/` |
+
+The Sessions page follows the same path from step 9 on: `useSessionList` calls `sessions:list`, `main/sessions/queries.ts` reads `sessions` plus `session_metrics`, and the detail page adds `transcript:*` calls that read Claude's own file on demand.
 
 ## Commands
 
@@ -259,7 +333,8 @@ Full detail is in [Database.md](Database.md). In short:
 | `npm run dev` | Runs the app in development mode, with live reload |
 | `npm run build` | Builds the three sides into `out/` |
 | `npm run package` | Builds and creates installers in `release/` |
-| `npm test` | Runs the unit tests |
+| `npm test` | Runs the unit tests (`test:backend` and `test:frontend` run one half) |
+| `npm run db:generate` | Generates SQL migrations from `schema.ts` |
 | `npm run test:e2e` | Builds, then runs end-to-end tests in a real window |
 | `npm run typecheck` | Checks types for both TypeScript configurations |
 

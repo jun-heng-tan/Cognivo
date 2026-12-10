@@ -28,64 +28,245 @@ Related files:
 
 ## Tables
 
-Three kinds, kept strictly apart: imported, derived and user.
+There are 16 tables in three kinds, kept strictly apart:
+
+| Kind | Meaning | Who writes it | If you delete it |
+| --- | --- | --- | --- |
+| **Imported** | Copies of Claude Code history (metrics only) | Import worker | Re-imported on the next sync |
+| **Derived** | Totals and costs calculated from imported data | Analysis engine | Rebuilt by clearing it and running an import |
+| **User** | What the user typed: labels, ratings, notes | Main process (user edits), plus default labels from the worker | Lost for good |
+
+```mermaid
+flowchart LR
+    H[(Claude Code<br/>history files)] -->|import worker| I[Imported<br/>source_files, sessions, api_messages,<br/>tool_events, turns, subagent_runs, compactions]
+    I -->|analysis engine| D[Derived<br/>session_metrics, usage_rollup]
+    P[Prices<br/>pricing.json + settings.json] -->|used to price| D
+    U[User<br/>projects, tasks, tags, task_types,<br/>session_labels, session_tags, session_task_types]
+    D --> UI[Overview and Sessions screens]
+    I --> UI
+    U --> UI
+```
+
+### How the tables relate
+
+Everything hangs off `sessions`. Read a line as "one session has many messages".
 
 ```mermaid
 erDiagram
-    sessions ||--o{ api_messages : "session_id"
-    sessions ||--o{ turns : "session_id"
-    sessions ||--o{ tool_events : "session_id"
-    sessions ||--o{ subagent_runs : "session_id"
-    sessions ||--o{ compactions : "session_id"
-    turns |o--o{ compactions : "turn_id"
-    api_messages ||--o{ tool_events : "message_id"
-    sessions ||--o| session_metrics : "session_id"
-    sessions ||--o{ usage_rollup : "session_id"
-    sessions ||--o| session_labels : "session_id"
-    sessions ||--o{ session_tags : "session_id"
-    sessions ||--o{ session_task_types : "session_id"
+    sessions ||--o{ api_messages : "has"
+    sessions ||--o{ turns : "has"
+    sessions ||--o{ tool_events : "has"
+    sessions ||--o{ subagent_runs : "has"
+    sessions ||--o{ compactions : "has"
+    api_messages ||--o{ tool_events : "made by"
+    turns |o--o{ compactions : "happened in"
+    sessions ||--o| session_metrics : "summarised by"
+    sessions ||--o{ usage_rollup : "summed into"
+    sessions ||--o| session_labels : "labelled by"
     projects ||--o{ session_labels : "RESTRICT"
     tasks |o--o{ session_labels : "SET NULL"
-    tags ||--o{ session_tags : "tag_id"
-    task_types ||--o{ session_task_types : "task_type_id"
+    sessions ||--o{ session_tags : "has"
+    tags ||--o{ session_tags : "used by"
+    sessions ||--o{ session_task_types : "has"
+    task_types ||--o{ session_task_types : "used by"
+    source_files }o..o| sessions : "session_id, no foreign key"
 ```
 
-Foreign keys to `sessions` are `ON DELETE CASCADE`, so deleting a **session** removes its messages, tool events, turns, subagent runs, compactions, metrics, rollup rows and the user's labels for it. `session_labels.project_id` is `RESTRICT` (a project in use cannot be deleted) and `session_labels.task_id` is `SET NULL`. There is deliberately **no** foreign key between `sessions.source_path` and `source_files` (a session can come from several files, and removing a file row must never delete a session). Retention links the two through `source_files.session_id`, which is a plain indexed column, not a foreign key.
+- Foreign keys to `sessions` are `ON DELETE CASCADE`: deleting a **session** removes its messages, tool events, turns, subagent runs, compactions, metrics, rollup rows and the user's labels for it.
+- `session_labels.project_id` is `RESTRICT` (a project in use cannot be deleted). `session_labels.task_id` is `SET NULL`.
+- There is deliberately **no** foreign key between `sessions` and `source_files` (dotted line above). A session can come from several files, and removing a file row must never delete a session. Retention joins them through `source_files.session_id`, a plain indexed column.
+- `subagent_runs.tool_use_id` and `sessions.source_path` are also plain text with no foreign key, because the row they point at may be missing.
 
-### Imported (copies of history; a re-import may replace them)
+Each table below lists every column: what it stores and why it is there. `PK` = primary key, `FK` = foreign key. Unless a column says otherwise, **NULL means "not available"**, never 0.
 
-| Table          | One row per                    | Notable columns                                                                 |
-| -------------- | ------------------------------ | ------------------------------------------------------------------------------- |
-| `source_files` | History file read              | `path` (PK), `session_id` (nullable, indexed; set by the importer, used by retention), `kind` (session/subagent/meta), `size_bytes`, `mtime_ms`, `bytes_read` (the resume checkpoint), `status` (ok/partial/error; `partial` = the file had an unknown record type or a parser crash, i.e. format drift, never just a different Claude Code version), `last_error` (keeps the real path text, by decision) |
-| `sessions`     | Claude Code session            | `session_id` (PK), `cwd`, `git_branch`, `started_at`, `ended_at` (last activity; indexed by `sessions_ended_at_idx`), `source_path` (first file seen, no FK), `measured_api_duration_ms`, `measured_lines_added`, `measured_lines_removed` (from `cost-state`; duration and lines only, never cost) |
-| `api_messages` | Deduplicated API response      | `message_id` (PK), `model`, `occurred_at`, token columns (input, output, cache creation 5m/1h, cache read, thinking), `web_search_requests`, `web_fetch_requests`, `skill`, `mcp_server`. Pricing inputs: `request_id`, `speed`, `service_tier`, `inference_geo`, `claude_version`. Derived cost: `priced_model`, `cost_status` (`priced`, `fallback`, `unpriced`, `incomplete`; NULL = not priced yet), `derived_cost_micro_usd` (NULL when unknown, never 0). Indexed by `api_messages_cost_status_idx`. |
-| `tool_events`  | Tool call                      | `tool_use_id` (PK), `tool_name`, `is_error`, `interrupted`, `permission_decision`, `human_rejected`, `file_path_hash`, `skill_name` (Skill tool only, name only) |
-| `turns`        | User prompt (metadata only)    | `turn_id` (PK), `prompted_at`, `prompt_length_chars`, `duration_ms`, `git_branch`             |
-| `subagent_runs` | Subagent run                  | `agent_id` (PK), `session_id`, `agent_type`, `tool_use_id` (the Agent call that started it; no FK). The description is never stored |
-| `compactions`  | Compaction                     | `compaction_id` (PK, record uuid), `session_id`, `agent_id`, `turn_id` (SET NULL), `occurred_at`, `trigger`, `pre_tokens`, `post_tokens` |
+### Imported tables (copies of history; a re-import may replace them)
 
-A `turns` row exists for a record the importer classifies as a typed prompt (human origin, string content, not meta; `isTypedPrompt`). The Turns tab reads message text from Claude Code's own file on demand and joins it to these rows by `turn_id`; no text is stored.
+#### `source_files`: one row per history file read
 
-### Derived (computed by the analysis engine; safe to delete and rebuild)
+Lets the importer skip files that have not changed and resume files that have grown.
 
-| Table             | One row per                    | Notable columns                                                                 |
-| ----------------- | ------------------------------ | ------------------------------------------------------------------------------- |
-| `session_metrics` | Session                        | token totals by type (input, output, cache read, cache creation; NULL when any message lacks that count), `cost_micro_usd` (same rule as `usage_rollup`, NULL with `cost_reason` when nothing is priced), `cost_subagent_micro_usd`, `uncosted_message_count`, `turn_count`, `error_count` (errored tool calls), reject/interruption/rework counts each with a `*_reason`, `health_group` (smooth/mixed/rough). Cached for the Sessions list; recomputed after import and repricing. |
-| `usage_rollup`    | (UTC hour, session, model)     | token sums, plus `cost_micro_usd` (sum of `priced` and `fallback` message costs; NULL when none is priced), `unpriced_count` (`unpriced` or `incomplete` messages) and `fallback_count`. Composite PK. This is what the dashboard charts read. |
+| Column | Stores | Why it is needed |
+| --- | --- | --- |
+| `path` (PK) | Full path of the history file | Identifies the file. Real path text, kept locally by decision |
+| `kind` | `session`, `subagent` or `meta` | Tells the importer how to parse the file |
+| `session_id` | Session the file belongs to (main file: its name; subagent file: its parent folder). NULL when unknown | Retention uses it to delete a session's file rows with the session. Indexed, not a foreign key |
+| `size_bytes`, `mtime_ms` | File size and modified time at the last read | Compared on the next sync: unchanged means skip |
+| `bytes_read` | How far the importer got | The resume checkpoint. A grown file continues from here |
+| `claude_version` | Claude Code version that wrote the file | Flags versions the parser has not been tested on |
+| `status` | `ok`, `partial` or `error` | `partial` = an unknown record type or parser crash (format drift). Shown in diagnostics |
+| `error_count` | Problems counted while reading | Shows how clean the file was |
+| `last_error` | Redacted reason the last read failed | Diagnostics. Keeps the real path text, by decision |
+| `last_imported_at` | When the file was last read | Stored for diagnostics; not read by the app yet |
 
-### User (entered by the user; never written by import or recompute)
+#### `sessions`: one row per Claude Code session
 
-| Table | One row per | Notable columns |
-| ----- | ----------- | --------------- |
-| `session_labels` | Session | `session_id` (PK), `title_override` (wins over `sessions.title`), `project_id` (NOT NULL), `task_id`, `rating` (1–5, NULL = not rated, never 0), `rating_note`, `updated_at` (NULL until the user first saves). Created with the folder's project by `ensureDefaultLabels` after every import (plan D12); a sync never updates an existing row. |
-| `projects`, `tasks`, `tags`, `task_types` | Label name | id (PK), `name` (unique ignoring case: `UNIQUE INDEX … (name COLLATE NOCASE)`). No seed data. `kept` (0/1, default 0) is 1 only for a name added in Labels. A name no session uses and with `kept = 0` is removed by `pruneUnusedLabels`, which runs in every label update, after import and after retention. |
-| `session_tags`, `session_task_types` | Session and name | composite PK; both foreign keys cascade. |
+The anchor table. Every other table points at it.
 
-Writes: the import worker creates default labels (`syncLabels`); the main process writes user edits on its write connection in one transaction (`sessions:update`, `sessions:bulk-update`, `labels:add`, `labels:rename`, `labels:delete`, plan D13). Code: `src/main/sessions/labels.ts`, `src/main/sessions/label-names.ts`, `src/main/sessions/bulk-edit.ts`. Delete database removes every user row, and nothing is re-created except default projects from the next import.
+| Column | Stores | Why it is needed |
+| --- | --- | --- |
+| `session_id` (PK) | Claude's session id | Natural key, so re-import is idempotent |
+| `cwd` | Working folder of the session | Source of the default project label and the folder name in lists |
+| `git_branch` | Branch at the time | Context in the Sessions list and filters |
+| `entrypoint` | How Claude Code was started | Context shown in session detail |
+| `claude_version` | Claude Code version | Context and format debugging |
+| `title` | Title Claude gave the session | Display name. The user's `session_labels.title_override` wins over it |
+| `started_at`, `ended_at` | First and last activity (UTC ISO text) | Sorting, and retention uses `COALESCE(ended_at, started_at)`. Both indexed |
+| `measured_api_duration_ms` | API time reported by Claude Code (`cost-state`) | A measured duration to show next to the estimate. Never used for cost |
+| `measured_lines_added`, `measured_lines_removed` | Lines changed, reported by Claude Code | Shown as measured output. Never used for cost |
+| `source_path` | First file the session was seen in | Lets the transcript view find Claude's own file. No foreign key |
 
-**Cost is derived and rebuildable.** `api_messages.derived_cost_micro_usd` and the `usage_rollup` cost columns are calculated from stored tokens and the current price list; clearing them and re-pricing restores them. The table `session_model_costs` and the columns `sessions.measured_cost_micro_usd` and `sessions.has_unknown_model_cost` no longer exist. **Prices are not stored in the database.** The default list is `resources/pricing.json`; custom prices are in `settings.json` (`pricing.overrides`). See [Derived_Cost_Implementation.md](../features/Derived_Cost_Implementation.md).
+`measured_*` values merge with MAX on duplicates.
 
-**Merge rule (MAX).** On a duplicate `message_id` the token and count columns (`input_tokens`, `output_tokens`, `cache_creation_tokens`, `cache_read_tokens`, `cache_creation_5m_tokens`, `cache_creation_1h_tokens`, `thinking_tokens`, `web_search_requests`, `web_fetch_requests`) keep the larger value, NULL never overwriting a number. Raising any of them sets `cost_status` to NULL so the row is priced again. Other columns keep `COALESCE(existing, excluded)`. `cost-state` duration and lines on `sessions` also merge with MAX.
+#### `api_messages`: one row per API response (de-duplicated by message id)
+
+The base for all cost and token numbers.
+
+| Column | Stores | Why it is needed |
+| --- | --- | --- |
+| `message_id` (PK) | Anthropic message id | De-duplicates streamed copies of one response |
+| `session_id` (FK) | Owning session | Cascade delete, grouping |
+| `agent_id` | NULL for the main thread, else the subagent | Splits main and subagent cost (`session_metrics.cost_subagent_micro_usd`) |
+| `model` | Model id exactly as reported | Price lookup and per-model charts. NULL if absent, never guessed |
+| `occurred_at` | When the response happened | Hourly rollup and date filters |
+| `input_tokens`, `output_tokens` | Fresh input and output tokens | Core of every cost number |
+| `cache_creation_5m_tokens`, `cache_creation_1h_tokens` | Cache writes by lifetime | The two lifetimes have different prices |
+| `cache_creation_tokens` | Total cache writes | Totals when the split is not given |
+| `cache_read_tokens` | Cache reads | Cheap tokens, priced separately |
+| `thinking_tokens` | Extended-thinking tokens | Shown in detail |
+| `web_search_requests`, `web_fetch_requests` | Count of web tool requests | Usage detail |
+| `stop_reason` | Why the response ended, as reported | Stored for later; not read by the app yet |
+| `effort` | Effort setting of the request | Shown in session detail and the Calls page |
+| `skill` | Skill Claude Code attributed this response to | Skill attribution on the detail page |
+| `mcp_server` | MCP server attributed to the response, if any | Stored for later; the app derives server names from tool names today |
+| `request_id`, `speed`, `service_tier`, `inference_geo`, `claude_version` | Request details that can change the price | Pricing inputs |
+| `priced_model` | Price-list model actually used | Shows which price matched |
+| `cost_status` | See below. NULL = not priced yet | Drives "price me" and the "unpriced" notices. Indexed |
+| `derived_cost_micro_usd` | Estimated cost in millionths of a dollar | The estimate itself. NULL when unknown, never 0 |
+
+`cost_status` values:
+- `priced`: exact or prefix match in the price list.
+- `fallback`: matched by model family (an approximation).
+- `unpriced`: no price for the model.
+- `incomplete`: a token count was missing.
+
+**Merge rule (MAX).** On a duplicate `message_id`, the token and count columns keep the larger value, and NULL never overwrites a number. Streaming duplicates carry partial counts. Raising any of them sets `cost_status` to NULL so the row is priced again. Other columns keep `COALESCE(existing, new)`.
+
+#### `tool_events`: one row per tool call (no content)
+
+Used to count errors, rejections and interruptions.
+
+| Column | Stores | Why it is needed |
+| --- | --- | --- |
+| `tool_use_id` (PK) | Id of the call | Natural key |
+| `message_id` (FK), `session_id` (FK) | The response that made the call, and its session | A call's cost is the cost of its response (never split across calls) |
+| `agent_id` | NULL for main thread, else subagent | Attributes the call to a subagent run |
+| `tool_name` | For example `Bash`, `Edit`, `mcp__x__y` | Calls page and per-tool counts |
+| `occurred_at` | When it ran | Ordering and turn assignment |
+| `is_error` | 0/1 | Errored-call count. NULL = outcome never recorded |
+| `interrupted` | 0/1 | Interruption signal |
+| `permission_decision` | `accept` or `reject` | Whether the user allowed the call |
+| `permission_source` | Where the decision came from | Stored for later; not read by the app yet |
+| `human_rejected` | 0/1 | The user said no |
+| `file_path_hash` | Hash of the file path touched | Spots repeated work on one file without storing the path |
+| `skill_name` | Skill name, Skill tool only (never arguments) | Skill usage |
+
+#### `turns`: one row per typed user prompt (metadata only)
+
+| Column | Stores | Why it is needed |
+| --- | --- | --- |
+| `turn_id` (PK) | Id of the prompt record | Joins to the transcript, which reads text from Claude's file on demand |
+| `session_id` (FK) | Owning session | Cascade delete |
+| `prompted_at` | When the prompt was sent | Orders turns and assigns responses and calls to a turn |
+| `prompt_length_chars` | Length of the prompt, not its text | Stored for prompt-size insight without keeping content; not read by the app yet |
+| `git_branch` | Branch at the time | Context |
+| `duration_ms` | How long the turn took | Turn duration |
+| `message_count` | Messages in the turn, as Claude Code reports | Turn size |
+
+A row exists only for a typed prompt (human origin, string content, not meta; `isTypedPrompt`). No text is stored.
+
+#### `subagent_runs`: one row per subagent run
+
+| Column | Stores | Why it is needed |
+| --- | --- | --- |
+| `agent_id` (PK) | Id of the run | Matches `agent_id` on messages and calls |
+| `session_id` (FK) | Parent session | Cascade delete |
+| `agent_type` | Kind of subagent | Display and grouping |
+| `tool_use_id` | The Agent call that started it (no FK) | Links a run to the turn and skill of the call that spawned it. The run's description is never stored |
+
+#### `compactions`: one row per compaction
+
+| Column | Stores | Why it is needed |
+| --- | --- | --- |
+| `compaction_id` (PK) | Record uuid | Natural key |
+| `session_id` (FK) | Owning session | Cascade delete |
+| `agent_id` | Main thread or subagent | Attribution |
+| `turn_id` (FK, SET NULL) | Turn it happened in | Shows compactions on the turn list. Becomes NULL if the turn goes |
+| `occurred_at` | When | Ordering |
+| `trigger` | Why it ran, as reported | Explains the compaction. The summary text is never stored |
+| `pre_tokens`, `post_tokens` | Context size before and after | Shows how much was saved |
+
+### Derived tables (computed by the analysis engine; safe to delete and rebuild)
+
+#### `usage_rollup`: one row per (UTC hour, session, model)
+
+This is what the Overview charts read, so the dashboard never has to scan `api_messages`. Composite PK `(hour_start, session_id, model_key)`.
+
+| Column | Stores | Why it is needed |
+| --- | --- | --- |
+| `hour_start` | UTC hour, ISO text | The time bucket. Hourly buckets add up to days and weeks |
+| `session_id` (FK) | Session | Cascade delete and per-session views |
+| `model_key` | Normalised model id | Groups model versions together |
+| `request_count` | Responses in the bucket | Activity chart |
+| `input_tokens`, `output_tokens`, `cache_creation_tokens`, `cache_read_tokens` | Token sums. NULL when every message is NULL for that field | Token charts |
+| `cost_micro_usd` | Sum of `priced` and `fallback` costs. NULL when none is priced | Cost charts |
+| `unpriced_count` | Messages with no price for their model | Drives the "N messages not priced" notice |
+| `incomplete_count` | Messages missing a token count | Same, for missing tokens |
+| `computed_at` | When it was calculated | Freshness and debugging |
+
+#### `session_metrics`: one row per session
+
+Cached so the Sessions list can sort and page without adding things up each time.
+
+| Column | Stores | Why it is needed |
+| --- | --- | --- |
+| `session_id` (PK, FK) | Session | One row per session |
+| `total_input_tokens`, `total_output_tokens`, `total_cache_read_tokens`, `total_cache_creation_tokens` | Totals. NULL when any message lacks that count | List columns and sorting |
+| `cost_micro_usd` | Same rule as `usage_rollup`. Indexed | Cost column and "most expensive" sort |
+| `cost_subagent_micro_usd` | Part of the cost from subagent messages | Shows how much came from subagents |
+| `cost_reason` | Why cost is NULL: `no_usage`, `unpriced`, `incomplete`, `pricing_unavailable` | The UI says why instead of showing a blank |
+| `uncosted_message_count` | Messages left out of the cost | "Cost is partial" notice |
+| `turn_count` | Number of turns | List column |
+| `error_count`, `error_count_reason` | Errored tool calls, and why NULL | Error column. Indexed |
+| `human_reject_count`, `interruption_count`, `rework_count`, `health_group`, plus a `*_reason` for each | **Reserved, not computed yet.** Counts and `health_group` (`smooth`, `mixed`, `rough`) stay NULL, and each reason holds `not_computed_yet` | Planned friction signals for the list |
+| `computed_at` | When it was calculated | Freshness |
+
+### User tables (entered by the user; never written by import or recompute)
+
+#### `session_labels`: one row per session
+
+| Column | Stores | Why it is needed |
+| --- | --- | --- |
+| `session_id` (PK, FK) | Session | One label row per session. Cascade delete |
+| `title_override` | Title the user typed | Wins over `sessions.title` |
+| `project_id` (FK, RESTRICT, NOT NULL) | Project | Every session has a project. Created from the folder name after import, and a sync never overwrites it |
+| `task_id` (FK, SET NULL) | Task | Optional grouping |
+| `rating` | 1 to 5. NULL = not rated, never 0 | Quality rating. Indexed |
+| `rating_note` | Free text note | Why the user gave that rating |
+| `updated_at` | When the user last saved. NULL until they do | Tells a default row from an edited one |
+
+#### Label names and links
+
+| Table | Stores | Notes |
+| --- | --- | --- |
+| `projects`, `tasks`, `tags`, `task_types` | One row per name: `project_id` / `task_id` / `tag_id` / `task_type_id` (PK) and `name` | Names are unique ignoring case. No seed data |
+| `kept` (on each of those four) | 1 only for a name added in Labels settings, else 0 | A name no session uses and with `kept = 0` is removed by `pruneUnusedLabels` (every label update, after import, after retention) |
+| `session_tags`, `session_task_types` | Link rows (`session_id`, `tag_id` or `task_type_id`) | Composite PK. Both foreign keys cascade. Many-to-many |
+
+Writes: the import worker creates default labels (`syncLabels`). The main process writes user edits in one transaction (`sessions:update`, `sessions:bulk-update`, `labels:add`, `labels:rename`, `labels:delete`). Code: `src/main/sessions/labels.ts`, `label-names.ts`, `bulk-edit.ts`. Delete database removes every user row; only default projects return, from the next import.
+
+### Cost is derived and rebuildable
+
+`api_messages.derived_cost_micro_usd` and the cost columns in the derived tables are calculated from stored tokens and the current price list. Clearing them and re-pricing restores them. **Prices are not stored in the database.** The default list is `resources/pricing.json`, and custom prices are in `settings.json` (`pricing.overrides`). See [Derived_Cost_Implementation.md](../features/Derived_Cost_Implementation.md).
 
 ## Conventions (follow these in every change)
 
@@ -143,7 +324,7 @@ After the first official release this must change: stop regenerating, and add ne
 
 ### After release: adding a migration
 
-Once real users have databases, never edit an applied migration. Add a new one with the next number (for example `0001_add_x.sql`), written or generated so it upgrades an existing database in place. Keep each migration small, and ensure it works on a database that already has data. Update `schema.ts` to match, and the drift test in `tests/unit/store.test.ts` will tell you if the two disagree.
+Once real users have databases, never edit an applied migration. Add a new one with the next number (for example `0001_add_x.sql`), written or generated so it upgrades an existing database in place. Keep each migration small, and ensure it works on a database that already has data. Update `schema.ts` to match, and the drift test in `tests/backend/store/db.test.ts` will tell you if the two disagree.
 
 ## How data gets in (the importer)
 
@@ -154,7 +335,7 @@ Once real users have databases, never edit an applied migration. Add a new one w
 3. **Parse** lines with `importer/parser/` (the only code that knows the file format) into typed records. There is no version gate: any Claude Code version is parsed, and files with a version other than the tested 2.1.x are counted (logged per run as `import.untested_version`, a file count only). Unknown record types and bad lines are counted, not fatal (logged per run as `import.lines_skipped` with counts per reason); an unknown record type or parser crash marks the file `partial`. A failed file is logged as `import.file_failed` with an error code and a redacted `err_message`.
 4. **Write in batches** (500 lines per transaction by default). Each batch commits together with its `bytes_read` checkpoint, so a crash or cancel loses at most one batch and never leaves a half-applied one.
 5. **Upsert, never blind insert.** `INSERT ... ON CONFLICT DO UPDATE` means a value already stored is kept and a later duplicate can fill a NULL. Token and count columns merge with MAX instead (see above). Re-importing the same data changes nothing.
-6. **Recompute derived tables** for the sessions touched in this run (`recomputeStale`): messages with `cost_status` NULL are priced first (`priceSessionMessages`), then `recomputeSessionMetrics` and `recomputeUsageRollup` run. Cost is derived from tokens, not read from `cost-state`.
+6. **Recompute derived tables** for the sessions touched in this run (`recomputeStale`): messages with `cost_status` NULL are priced first (`priceSessionMessages`), then `recomputeSessionMetrics` and `recomputeUsageRollup` run. Default labels follow (`syncLabels`). Cost is derived from tokens, not read from `cost-state`.
 7. **Retention** (`src/main/retention/`) after every run: sessions whose `COALESCE(ended_at, started_at)` is before the cutoff (`now - retention.days`) are deleted, with their `source_files` rows (by `session_id`), in chunks of 500 per transaction. Sessions with no timestamps are never deleted. A parsed session that is already older than the cutoff is deleted again in the same run. The cutoff is derived, never stored.
 
 Prepared statements are created once per run and reused.
@@ -240,12 +421,12 @@ Deleting the database from the app (Data and privacy, typed `DELETE`) runs `rese
 
 | Test                                | Covers                                                           |
 | ----------------------------------- | ---------------------------------------------------------------- |
-| `tests/unit/store.test.ts`          | WAL and foreign keys on, migrations idempotent, rollback on failure, schema/migration drift |
-| `tests/unit/importer.test.ts`       | Idempotent re-import, resume from checkpoint, NULL handling      |
+| `tests/backend/store/db.test.ts`    | WAL and foreign keys on, migrations idempotent, rollback on failure, schema/migration drift |
+| `tests/backend/importer/importer.test.ts` | Idempotent re-import, resume from checkpoint, NULL handling      |
 | `tests/backend/analysis-engine/`, `tests/backend/pricing/` | Derived tables, pricing, re-pricing |
-| `tests/unit/dashboard.test.ts`      | Aggregation queries and range handling                           |
-| `tests/unit/boot.test.ts`, `store-reset.test.ts`, `database-delete.test.ts` | Recovery codes, newer-version guard, delete sequence |
-| `tests/unit/retention.test.ts`, `store-summary.test.ts`, `settings-store.test.ts` | Retention, stored-data summary, settings shape |
+| `tests/backend/dashboard/dashboard.test.ts` | Aggregation queries and range handling                           |
+| `tests/backend/app/boot.test.ts`, `tests/backend/store/reset.test.ts` | Recovery codes, newer-version guard, delete sequence |
+| `tests/backend/retention/`, `tests/backend/store/summary.test.ts`, `tests/backend/settings/` | Retention, stored-data summary, settings shape |
 | `tests/backend/sessions/labels.test.ts`, `detail.test.ts`, `tests/backend/integration/labels-survive-sync.test.ts` | User labels: defaults, all-or-nothing update, pruning, a sync never changes them |
 
 Pattern: create a temp directory, `openStore(join(dir, 'x.db'))`, run the code, assert, delete the directory in `afterEach`. Use `tests/helpers/synthetic-history.ts` and `tests/fixtures/` for input. Never use a real user's history in tests.
