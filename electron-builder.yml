@@ -1,0 +1,21 @@
+appId: com.cognivo.app
+productName: Cognivo
+directories:
+  buildResources: resources
+  output: release
+files:
+  - out/**/*
+  - package.json
+asarUnpack:
+  - node_modules/better-sqlite3/**
+  - node_modules/drizzle-orm/**
+  - out/main/**
+npmRebuild: true
+mac:
+  target: [dmg, zip]
+  category: public.app-category.developer-tools
+win:
+  target: [nsis]
+linux:
+  target: [AppImage, deb]
+  category: Development

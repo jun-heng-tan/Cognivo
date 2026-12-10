@@ -1,0 +1,266 @@
+# Architecture
+
+How Cognivo is built today. This describes what is actually in the code.
+
+- Product goals: [Product_Specification_Overview.md](../product/Product_Specification_Overview.md)
+- Original design intent: [Technical_Architecture.md](Technical_Architecture.md)
+- Database: [Database.md](Database.md)
+
+## What the app does
+
+Cognivo is a desktop app that runs on your own computer. It:
+
+1. Reads your Claude Code session history from `~/.claude/projects/**/*.jsonl`.
+2. Copies **metrics only** into a local database: token counts, models, tool results, and timings. It never copies prompt or reply text.
+3. Works out what the usage cost.
+4. Shows the results in a dashboard.
+
+Nothing leaves your machine. Nothing is read until you say yes in the consent pop-up, and the backend (not just the window) refuses to read, sync or show stored data without it.
+
+## Background: what Electron is
+
+Cognivo is built with **Electron**. Electron packages a web-style user interface inside a desktop window and gives it access to a full backend language (JavaScript running on Node.js). That lets one codebase use web tools for the screen and normal programming for files and databases.
+
+Electron splits the app into two sides, and this split is the most important idea in the codebase:
+
+| Side | In plain terms | Can do | Cannot do |
+| --- | --- | --- | --- |
+| **Main process** | The backend. Runs once, behind the window. | Read files, open the database, start helpers | Draw anything on screen |
+| **Renderer** | The window. A web page that shows the UI. | Draw the UI, respond to clicks | Touch files, the database, or the network |
+
+The two sides cannot call each other directly. They talk through **messages**, called **IPC** (inter-process communication). This is a deliberate safety rule: the window can only ask the backend for the specific things the backend allows.
+
+Two more pieces make this work:
+
+- **Preload** is a small script that runs before the window loads. It exposes a short, fixed list of functions, `window.api`, that the UI can call. Each function sends a message to the backend.
+- **Worker thread** is a helper that runs alongside the main process. Cognivo uses one to read large history files, so the window does not freeze during an import.
+
+## The parts
+
+```mermaid
+flowchart LR
+    FS[(Your history files<br/>~/.claude/projects)] -->|read only| WK
+    subgraph Main[Main process - backend]
+        IDX[index.ts<br/>starts the app]
+        IPC[ipc/<br/>message handlers]
+        RUN[import-runner.ts<br/>starts and stops imports]
+        DASH[dashboard/<br/>builds dashboard numbers]
+        DB[(SQLite database<br/>cognivo.db)]
+        IDX --> IPC
+        IPC --> RUN
+        IPC --> DASH
+        DASH -->|read only| DB
+    end
+    subgraph Worker[Worker thread - helper]
+        WK[import-worker.ts<br/>reads and parses history]
+        ENG[analysis-engine<br/>calculates costs]
+        WK --> ENG
+    end
+    RUN -->|starts, can cancel| WK
+    WK -->|progress and results| RUN
+    WK -->|writes| DB
+    ENG -->|writes| DB
+    subgraph Preload[Preload - the bridge]
+        API[window.api]
+    end
+    subgraph Renderer[Renderer - the window]
+        UI[screens and components]
+    end
+    UI --> API
+    API <-->|messages| IPC
+```
+
+| Part | Folder | Job |
+| --- | --- | --- |
+| Main process | `src/main/` | Files, database, starting the import |
+| Worker thread | `src/main/worker/` | Heavy import work, using its own database connection |
+| Preload | `src/preload/` | Exposes `window.api`, nothing more |
+| Renderer | `src/renderer/` | Draws the UI |
+| Shared | `src/shared/` | Types, the message list, and model-id normalisation. Used by every side. |
+| Analysis engine | `src/analysis-engine/` | Calculations on data already in the database. No file or clock access. |
+
+## Folder map
+
+```
+src/
+  shared/              Message contract, log types, model ids (used by every side)
+  main/
+    index.ts           App start: single-instance lock, security rules, window, shutdown
+    ipc/               Message handlers, one file per group
+    import-runner.ts   Starts and cancels the import, enforces consent
+    importer/          Finds history files and imports them in batches
+      parser/          The only code that knows the Claude Code file format
+    worker/            The helper thread (import-worker.ts) and its message types
+    store/             Database: schema.ts, db.ts, migrate.ts, summary.ts, reset.ts, migrations/*.sql
+    dashboard/         Read-only queries behind the dashboard
+    settings/          settings.json: consent, sources, retention, last sync time
+    sources/           Path rules (resolve, validate), status of each source, default source
+    retention/         Session-level retention: cutoff, preview, delete pass
+    boot.ts            Opens the database or reports a recovery code
+    logging/           Logger that never records private content
+  preload/index.ts     The window.api bridge
+  renderer/src/
+    main.tsx, App.tsx  Start the UI. App asks main for the boot state first: recovery screen or the app.
+    app/               Overall layout and navigation
+    features/          One folder per screen: consent/ (modal and source setup), dashboard/, recovery/, settings/ (data-privacy, sources-sync, diagnostics)
+    components/        Reusable pieces: ui/, charts/, layout/
+    lib/               ipc.ts (the only file that calls window.api), formatting
+    styles/            Colors (light and dark themes) and base styles
+  analysis-engine/     session-costs.ts, usage-rollup.ts
+tests/
+  unit/  e2e/  perf/  fixtures/  helpers/
+```
+
+## How a run works
+
+### 1. Startup
+
+1. `src/main/index.ts` starts logging, installs the crash handler and makes sure only one copy of the app runs at a time.
+2. When Electron is ready, the app:
+   - applies security rules to the window,
+   - opens the settings file,
+   - opens the database through `openDatabaseOrRecover()` (`src/main/boot.ts`), which never throws. It checks the schema version **before** any pragma, applies pending schema updates, and opens a **second, read-only** connection for the dashboard,
+   - on success, creates the import runner and registers every message handler,
+   - on failure, enters **recovery**: only the boot and recovery messages (plus logging and settings that need no database) are registered, and no import starts.
+3. The import runner starts, but only if consent is granted (and at least one source exists).
+4. The window loads: the dev server in development, or the built file `out/renderer/index.html` otherwise. A window always opens.
+5. The renderer calls `app:boot` first. `ok` shows the app. `recovery` shows the recovery screen with one of three codes: `cannot_open`, `migration_failed`, `newer_version` (the database was written by a newer app). "Reset" (all codes) deletes only the database files and relaunches. "Quit" is offered for `newer_version` only. Error text and paths never reach the window, only the code.
+
+If the uncaught-exception handler fires, it logs, waits up to about 1 second for the runner, closes both database connections and exits with code 1.
+
+### 2. Consent and import
+
+```mermaid
+sequenceDiagram
+    participant UI as Window (renderer)
+    participant M as Backend (main)
+    participant W as Helper (worker)
+    participant DB as Database
+    UI->>M: Consent state?
+    M-->>UI: not_granted
+    UI->>M: I consent
+    M->>M: Save consent (no sync starts)
+    UI->>M: Complete setup (first source)
+    M->>M: Save source, start the runner
+    M->>W: Start import (database path, list of source folders, retention cutoff, cancel flag)
+    loop about every 200 ms
+        W-->>M: Progress
+    end
+    W->>DB: Save data in batches, with checkpoints
+    W->>DB: Recalculate session and usage totals
+    W->>DB: Retention: delete sessions older than the cutoff
+    W-->>M: Done (counts)
+    M->>M: Save the last sync time
+    UI->>M: Import status? (asked every 1 second, only while a sync runs)
+    M-->>UI: Status, progress, summary
+    UI->>M: Give me dashboard numbers for this range
+    M-->>UI: Dashboard data
+```
+
+Key points:
+
+- **The import never runs on the window's thread**, so the UI stays responsive.
+- **It can be cancelled.** The runner sets a shared flag, and the worker checks it between batches. Progress is saved as it goes, so the next run picks up where the last one stopped.
+- **Withdrawing consent cancels a running import** and hides stored data. It deletes nothing.
+- **A sync starts only** at app start, on "Sync now", and once after first-time source setup. Granting again, or adding, removing or editing a source, only shows a "Sync now" prompt (`sourcesChangedSinceSync`).
+- **Consent states** are `not_granted`, `granted`, `revoked` and `outdated` (granted under an older policy version, derived). The main process gates `dashboard:get`, `data:summary`, `sources:list`, `sources:completeSetup` and sync on `granted`; they answer `no_consent` otherwise. Settings, consent, retention, diagnostics, database delete and boot messages work in every state.
+- **Quitting is orderly.** On quit, the worker is cancelled, the app waits up to 3 seconds, then both database connections close.
+
+### 3. Sources and import
+
+`settings.json` holds a list of sources, each the `.claude` folder the user entered (default `CLAUDE_CONFIG_DIR`, else `~/.claude`; `COGNIVO_HISTORY_DIR` overrides it in dev and e2e). `src/main/sources/` has one pure `resolveSourceRoot` that finds the folder actually read (`<path>/projects`, or the path itself), plus validation (duplicate, nested, missing, unreadable, no history) and a per-source status. The importer receives `sources: string[]` (resolved folders, a snapshot taken at sync start), discovers files in each, and de-duplicates by file path. A session found under two sources is stored once (`sessions.session_id` is the key). A missing source is skipped with a log code and is not an error. A source file that Claude has since deleted is never read again; its stored data stays until retention removes it.
+
+### 4. Retention
+
+`retention.days` in `settings.json` (`null` = Forever). The cutoff is derived (`now - days`) and never stored. During import a file whose mtime is before the cutoff is skipped (counted in `filesExcluded`), and a parsed session whose last activity is before it is deleted again. After every sync, and when the setting is saved, `src/main/retention/` deletes whole sessions whose `COALESCE(ended_at, started_at)` is older than the cutoff, together with their `source_files` rows (found through `source_files.session_id`), in chunks. Lengthening the period needs no clean-up: the files have no rows, so the next sync imports those still on disk. Shortening needs a typed `DELETE` confirmation, which main re-checks. Saving while a sync runs cancels and awaits the sync first.
+
+### 5. Delete database
+
+`database:delete { confirm: 'DELETE' }` runs `resetDatabase()` (`src/main/store/reset.ts`; the recovery reset uses the same function):
+
+1. Mark the app as resetting, so database channels (wrapped in `withDb`) reject with `database_unavailable`.
+2. Cancel the sync and wait for the worker to exit (`sync_still_running` if it does not).
+3. Close both database handles.
+4. Delete `cognivo.db`, `-wal` and `-shm`. Settings, logs and Claude's folders are never touched. If deletion fails, the handles stay closed and the app must be restarted.
+5. `app.relaunch()` and exit. The startup sync then rebuilds data inside the retention period. `app.relaunch()` is unreliable under `npm run dev`.
+
+### 6. Reading the dashboard
+
+The window asks for one period: a preset (`{ range: 'today' | '7d' | '30d' | 'all' }`) or a custom span of whole local days (`{ range: 'custom', from: 'YYYY-MM-DD', to: 'YYYY-MM-DD' }`, inclusive). For a custom span the backend rejects anything that is not two real calendar days with `from <= to` and `from` not after today, and clamps a future `to` to today. A one-day span uses hourly buckets, up to 120 days daily, and longer spans weekly. The backend checks the period, runs the queries on the read-only connection (`src/main/dashboard/dashboard.ts`), and sends back one `DashboardData` object. The window never sees SQL or raw rows.
+
+## How the parts talk
+
+`src/shared/ipc-contract.ts` is the single list of messages. It defines:
+
+- the message names (`IPC_CHANNELS`):
+
+  | Group | Messages |
+  | --- | --- |
+  | App | `app:ping`, `app:boot`, `log:write` |
+  | Consent | `consent:get`, `consent:grant`, `consent:revoke` |
+  | Import | `import:status`, `import:start` |
+  | Dashboard and data | `dashboard:get`, `data:summary` |
+  | Sources | `sources:default`, `sources:list`, `sources:browse`, `sources:add`, `sources:remove`, `sources:completeSetup` |
+  | Retention | `retention:get`, `retention:preview`, `retention:save` |
+  | Database and recovery | `database:delete`, `recovery:reset`, `recovery:quit` |
+  | Diagnostics | `diagnostics:info`, `diagnostics:reveal` |
+
+- the request and response types for each one
+- the `Api` shape that the preload must provide and the UI can use
+
+All three sides import this one file. If a message is changed on one side only, the code will not compile. To add a message:
+
+1. Add the channel name to `IPC_CHANNELS`, the types, and a member on `Api` in `src/shared/ipc-contract.ts`.
+2. Write the handler logic in `src/main/ipc/<group>.ts`. Take `unknown`, validate, return typed data. Keep it free of `electron` imports so it is unit-testable.
+3. Register it in `src/main/ipc/index.ts` with `assertTrusted` as the first line.
+4. Implement it in `src/preload/index.ts`. TypeScript will error until you do, because `api: Api` must be complete.
+5. Add a wrapper in `src/renderer/src/lib/ipc.ts`.
+6. Test the handler in `tests/unit/` (see `ipc-consent.test.ts`, `ipc-ping.test.ts` for the pattern).
+
+Do not send huge payloads or class instances over IPC; arguments are copied with the structured clone algorithm, so use plain data.
+
+## Safety rules
+
+- The window runs in a sandbox, and it cannot use Node.js directly. It can only call `window.api`.
+- A strict content policy blocks outside scripts and styles.
+- The backend blocks all outside network requests. Only local files and the dev server are allowed.
+- The backend refuses all permission requests (camera, location, and so on).
+- The window cannot navigate to another page or open new windows.
+- Every message handler checks who sent the message and validates the input. Unknown input is checked before it is used.
+- Logs contain only counts and short codes. They never contain prompts, replies, file contents, or file paths. One narrow exception: a failed file logs `import.file_failed` with an error code and a strictly redacted `err_message` (no paths, no line numbers, no quoted text). Per-run `import.lines_skipped` logs counts only.
+- Tool events store a hash of each file path (`tool_events.file_path_hash`). Session working directories and failed-file paths (`source_files.last_error`) are stored in full in the local database and shown only in the app.
+- The window never supplies a path that main reads. Folder choice (`sources:browse`) and "reveal logs" run in main.
+
+## Data rules
+
+Full detail is in [Database.md](Database.md). In short:
+
+- **Imported data is a copy of your history.** **Derived data** is calculated from it and can be rebuilt at any time.
+- **Blank means unknown, never zero.** If a value cannot be worked out, it is stored as NULL and shown as "Not available". Costs are calculated from token usage at API list prices, so they are labelled `estimated`. Token counts and activity counts read from the history are `measured`. The only other label is `inferred`.
+- **Money is stored in whole micro-dollars** (millionths of a dollar) to avoid rounding errors from decimal numbers.
+- **Anything about the Claude Code file format lives in `importer/parser/` only.** See [Claude_Code_History_Fields.md](Claude_Code_History_Fields.md).
+
+## Where to put new code
+
+| You are adding... | Put it in |
+| --- | --- |
+| A new message between window and backend | `shared/ipc-contract.ts`, `main/ipc/`, `preload/index.ts`, `renderer/src/lib/ipc.ts`. Decide whether it needs consent; database-touching handlers use `withDb` |
+| A new table or column | `main/store/schema.ts`, then run `npm run db:generate` (pre-release: this rewrites `0000_init.sql`; old local databases must be deleted) |
+| A new number calculated from imported data | `analysis-engine/` |
+| Support for a new history field | `importer/parser/` first, then `importer/import.ts` |
+| A new screen | `renderer/src/features/<name>/`, and register it in `app/nav.ts` |
+| A reusable UI piece | `renderer/src/components/ui/` |
+| How cost is read | `main/importer/parser/index.ts` (`parseCostState`) and `main/dashboard/dashboard.ts` (`allocateCost`) |
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Runs the app in development mode, with live reload |
+| `npm run build` | Builds the three sides into `out/` |
+| `npm run package` | Builds and creates installers in `release/` |
+| `npm test` | Runs the unit tests |
+| `npm run test:e2e` | Builds, then runs end-to-end tests in a real window |
+| `npm run typecheck` | Checks types for both TypeScript configurations |
+
+Packaging note: the database library and the worker file are unpacked from Electron's archive at install time, because they cannot run from inside it. The backend finds the unpacked worker path automatically.

@@ -1,0 +1,1 @@
+export { DataPrivacy } from './DataPrivacy'

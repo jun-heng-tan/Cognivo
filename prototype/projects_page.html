@@ -1,0 +1,480 @@
+<!doctype html>
+<!-- PROTOTYPE (throwaway). Question: what should the Projects page and project detail look like?
+     Spec: docs/features/Projects_Spec.md. FINAL choice: table list (sortable, one row per project) + tabbed project detail
+     (Overview / Breakdowns / Sessions / Skills & subagents). The other list layouts are kept in projects_page_list_variants.html.
+     Interactive: range, sort, search, list to detail and back (state kept), edge-state toggle, CSV export stub.
+     Assumption: range presets are Last 7 / 30 / 90 days and All time, default 30 days (check against the real Overview).
+     Stub data only, generated from a fixed seed. Nothing is saved. Styles: session_detail_shared.css + sessions_p3_shared.css. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cognivo Projects (prototype)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="session_detail_shared.css">
+<link rel="stylesheet" href="sessions_p3_shared.css">
+<style>
+  .protobar { border: 1px dashed var(--muted); border-radius: 10px; padding: 8px 12px; margin-bottom: 14px; display: flex; gap: 10px 16px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+  .protobar select, .toolbar select, .toolbar input[type=search] { font: inherit; font-size: 13px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+  .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+  .toolbar .grow { flex: 1; }
+  .toolbar input[type=search] { min-width: 220px; }
+  .rangelab { font-size: 12px; color: var(--muted); }
+  th button.sortb { all: unset; cursor: pointer; font: inherit; font-weight: 600; display: inline-flex; gap: 4px; align-items: center; }
+  th button.sortb:focus-visible { outline: 3px solid var(--accent); }
+  th[aria-sort] button.sortb { color: var(--ink); }
+  th[aria-sort="ascending"] button.sortb::after { content: "▲"; font-size: 9px; }
+  th[aria-sort="descending"] button.sortb::after { content: "▼"; font-size: 9px; }
+  tr.clk { cursor: pointer; }
+  tr.clk:hover td { background: var(--accent-soft); }
+  tr.clk:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+  .dash { color: var(--muted); }
+  .up { color: var(--rough); font-weight: 600; } .down { color: var(--smooth); font-weight: 600; }
+  .badge { font-size: 11px; font-weight: 600; color: var(--muted); border: 1px dashed var(--muted); border-radius: 999px; padding: 0 7px; margin-left: 6px; white-space: nowrap; }
+  .partial { font-size: 11px; font-weight: 600; color: var(--mixed); border: 1px solid var(--mixed); border-radius: 999px; padding: 0 7px; margin-left: 6px; white-space: nowrap; cursor: help; }
+  .pname { font-weight: 600; }
+  .state { text-align: center; padding: 44px 16px; }
+  .state h2 { font-size: 17px; }
+  .kgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin-bottom: var(--gap); }
+  .kpi { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; min-width: 0; }
+  .kpi .l { font-size: 12px; color: var(--muted); font-weight: 600; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .kpi .v { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 2px 0; }
+  .kpi .s { font-size: 12px; color: var(--muted); }
+  .kstrip { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: var(--gap); }
+  @media (max-width: 1100px) { .kstrip { grid-template-columns: repeat(2, 1fr); } }
+  .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); margin-bottom: var(--gap); align-items: start; }
+  @media (max-width: 1100px) { .g2 { grid-template-columns: 1fr; } }
+  .sec { margin-bottom: var(--gap); scroll-margin-top: 12px; }
+  .g2 > .sec { margin-bottom: 0; }
+  .sec > h2 { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .sec .sub { font-size: 12px; color: var(--muted); font-weight: 400; }
+  table.dt.tight td, table.dt.tight th { padding: 7px 8px; }
+  tr.none td:first-child { color: var(--muted); font-style: italic; }
+  .chartwrap { position: relative; }
+  .chartwrap svg { width: 100%; height: 190px; display: block; }
+  .tip { position: absolute; z-index: 5; pointer-events: none; background: var(--ink); color: var(--bg); border-radius: 8px; padding: 8px 10px; font-size: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.3); white-space: nowrap; }
+  .tip[hidden] { display: none; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .pillrow { display: flex; gap: 6px; flex-wrap: wrap; }
+  .detail-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: var(--gap); }
+  .rail { display: grid; grid-template-columns: 250px 1fr; gap: var(--gap); align-items: start; }
+  .rail-side { position: sticky; top: 12px; display: grid; gap: 12px; }
+  .rail-side .navl { display: grid; gap: 2px; }
+  .rail-side .navl button { text-align: left; background: none; border: 0; font: inherit; color: var(--ink); padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+  .rail-side .navl button:hover { background: var(--accent-soft); }
+  .rail-side table.kv td { padding: 6px 4px; font-size: 13px; }
+  .rail-side table.kv td:last-child { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .rail-side table.kv td:first-child { width: auto; }
+  @media (max-width: 1000px) { .rail { grid-template-columns: 1fr; } .rail-side { position: static; } }
+  .pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+  .pcard { cursor: pointer; display: grid; gap: 10px; }
+  .pcard:hover { border-color: var(--accent); }
+  .pcard:focus-visible { outline: 3px solid var(--accent); }
+  .pcard.idle { background: transparent; border-style: dashed; }
+  .pcard .top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .pcard .big { display: flex; gap: 8px; align-items: baseline; font-size: 26px; font-weight: 700; }
+  .pcard .big .chgv { font-size: 13px; margin-left: auto; }
+  .pcard .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; border-top: 1px solid var(--line); padding-top: 8px; }
+  .pcard .stats .l { font-size: 11px; color: var(--muted); } .pcard .stats .v { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .split { display: grid; grid-template-columns: 340px 1fr; gap: var(--gap); align-items: start; }
+  @media (max-width: 1100px) { .split { grid-template-columns: 1fr; } }
+  .plist { list-style: none; margin: 0; padding: 0; }
+  .plist button { all: unset; box-sizing: border-box; width: 100%; display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 9px 10px; border-radius: 8px; cursor: pointer; }
+  .plist button:hover { background: var(--bg); }
+  .plist button:focus-visible { outline: 3px solid var(--accent); }
+  .plist button[aria-selected="true"] { background: var(--accent-soft); }
+  .plist .r { text-align: right; font-size: 12px; }
+  .plist .r strong { font-size: 14px; }
+  .prev { position: sticky; top: 12px; }
+  .rank { list-style: none; margin: 0; padding: 0; }
+  .rank li { display: grid; grid-template-columns: 28px 1fr; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .rank li:last-child { border-bottom: 0; }
+  .rank li:hover .pname { color: var(--accent-ink); }
+  .rank li:focus-visible { outline: 3px solid var(--accent); }
+  .rank .rk { color: var(--muted); font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+  .view[hidden], [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <nav class="side" aria-label="Main">
+    <div class="brand">Cognivo</div>
+    <div class="side-group">See</div>
+    <button type="button">Overview</button>
+    <button type="button">Sessions</button>
+    <button type="button" aria-current="page" data-act="home">Projects</button>
+    <button type="button">Usage &amp; limits</button>
+    <div class="side-group">Improve</div>
+    <button type="button">Prompt insights</button>
+    <button type="button">Skills</button>
+    <div class="side-group">Setup &amp; control</div>
+    <button type="button">Labels</button>
+    <button type="button">Data &amp; privacy</button>
+    <button type="button">Sources &amp; sync</button>
+    <button type="button">Diagnostics</button>
+    <div class="side-foot">Runs only on this computer.</div>
+  </nav>
+  <main class="main">
+    <div class="protobar">
+      <strong>Prototype controls</strong>
+      <label>Edge state
+        <select id="edge" aria-label="Edge state">
+          <option value="normal">Normal</option>
+          <option value="empty">No sessions at all</option>
+          <option value="norange">Sessions, none in range</option>
+          <option value="deleted">Open project deleted in Labels</option>
+        </select>
+      </label>
+      
+    </div>
+    <div id="app"></div>
+  </main>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  /* ---------------- Stub data (seeded) ---------------- */
+  let seed = 20261208;
+  const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const pick = a => a[Math.floor(rnd() * a.length)];
+  const DAYS = 180, BASE = new Date(2026, 11, 8);
+  const dayDate = i => new Date(BASE.getTime() - (DAYS - 1 - i) * 864e5);
+  const dayLab = i => dayDate(i).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
+  const MODELS = {
+    opus:   { name: 'Opus 5.5',   eff: 6.1 },
+    sonnet: { name: 'Sonnet 5.5', eff: 1.9 },
+    haiku:  { name: 'Haiku 5.5',  eff: 0.55 },
+    legacy: { name: 'claude-x-preview', eff: null }   // unpriced
+  };
+  const MC = { opus: 'c1', sonnet: 'c2', haiku: 'c3', legacy: 'c4' };
+  const MCOL = { opus: 'var(--s1)', sonnet: 'var(--s2)', haiku: 'var(--s3)', legacy: 'var(--s4)' };
+
+  const SKILLS = [['frontend-design', 1], ['testing', 1], ['sqlite-data-layer', 1], ['graphify', 0], ['architecture-design', 1], ['claude-code-history', 0], ['orchestrator', 1]];
+  const SUBS = ['Explore', 'general-purpose', 'Plan', 'claude-code-guide'];
+
+  const SPEC = [
+    { name: 'Cognivo', w: 9, trend: 1.5, models: { opus: .45, sonnet: .45, haiku: .10 }, tok: [.05, .03, .08, .84], err: 3.1,
+      tasks: ['Projects page', 'Sessions turns view', 'Retention UX', 'Database deletion'], types: ['Feature', 'Bug fix', 'Review', 'Refactor'], tags: ['electron', 'sqlite', 'ui', 'perf'], title: ['Add turns view', 'Fix sync race', 'Retention banner copy', 'Export CSV columns', 'Rollup hourly buckets', 'Delete database flow'] },
+    { name: 'agent-beacon', w: 5, trend: .9, models: { opus: .2, sonnet: .7, haiku: .1 }, tok: [.07, .04, .12, .77], err: 5.4,
+      tasks: ['Hook installer', 'Status streaming'], types: ['Feature', 'Research'], tags: ['cli', 'hooks'], title: ['Hook install script', 'Stream status events', 'Beacon config schema', 'Debug dropped events'] },
+    { name: 'omnilogue', w: 3.5, trend: 1, models: { opus: .1, sonnet: .75, haiku: .15 }, tok: [.09, .05, .1, .76], err: 2.2,
+      tasks: ['Log parser', 'Search index'], types: ['Feature', 'Bug fix'], tags: ['search', 'parsing'], title: ['Parse multiline logs', 'Index rebuild', 'Query operators', 'Fix timestamp bug'] },
+    { name: 'claude-usage', w: 2, trend: .8, models: { sonnet: .8, haiku: .2 }, tok: [.1, .06, .2, .64], err: 1.4,
+      tasks: ['Cost reconcile'], types: ['Research', 'Review'], tags: ['pricing'], title: ['Compare cost methods', 'Read reference parser', 'Pricing table notes'] },
+    { name: 'website-redesign', w: 2.2, trend: 1, models: { opus: .3, sonnet: .7 }, tok: [.06, .05, .09, .8], err: 4.0, stopsAgo: 40,
+      tasks: ['Landing page', 'Pricing page'], types: ['Feature', 'Design'], tags: ['css', 'a11y'], title: ['Hero section', 'Pricing table layout', 'Mobile nav', 'Contrast fixes'] },
+    { name: 'legacy-etl', w: 4, trend: 1, models: { sonnet: .55, haiku: .3, legacy: .15 }, tok: [.12, .06, .06, .76], err: 8.8, partial: true,
+      tasks: ['Migrate loaders', 'Schema diff'], types: ['Refactor', 'Bug fix'], tags: ['python', 'migration'], title: ['Port CSV loader', 'Schema diff report', 'Fix null handling', 'Batch size tuning'] },
+    { name: 'Unknown', w: 1.5, trend: 1, models: { sonnet: .6, haiku: .4 }, tok: [.1, .05, .1, .75], err: 2.9, unknown: true,
+      tasks: [], types: ['Research'], tags: [], title: ['Quick question', 'Explain stack trace', 'Draft commit message'] },
+    { name: 'scratch-notes', unused: true, w: 0, trend: 1, models: {}, tok: [.1, .05, .1, .75], err: 0, tasks: [], types: [], tags: [], title: [] }
+  ];
+
+  const PROJECTS = SPEC.map(sp => {
+    const p = { ...sp, days: new Array(DAYS).fill(0), sessions: [] };
+    if (sp.unused) return p;
+    const blend = Object.entries(sp.models).reduce((a, [m, s]) => a + (MODELS[m].eff ?? 1.2) * s, 0);
+    p.blend = blend;
+    for (let d = 0; d < DAYS; d++) {
+      const recent = d >= DAYS - 30 ? sp.trend : 1;
+      const live = sp.stopsAgo ? d < DAYS - sp.stopsAgo : true;
+      if (!live || rnd() > (sp.w > 3 ? .8 : .45)) continue;
+      const cost = sp.w * (.3 + rnd() * 1.7) * recent;
+      p.days[d] = cost;
+      const n = 1 + Math.floor(rnd() * 3);
+      const ws = Array.from({ length: n }, () => .2 + rnd());
+      const wsum = ws.reduce((a, b) => a + b, 0);
+      ws.forEach((w, k) => {
+        const c = cost * w / wsum, dur = c / (6 + rnd() * 9);
+        const rated = rnd() > .5;
+        p.sessions.push({
+          id: p.name + d + k, day: d, title: pick(sp.title) + (rnd() > .6 ? ' #' + Math.floor(rnd() * 40) : ''), cost: c, dur,
+          task: sp.tasks.length && rnd() > .2 ? pick(sp.tasks) : null,
+          types: rnd() > .15 ? [...new Set([pick(sp.types), rnd() > .7 ? pick(sp.types) : null].filter(Boolean))] : [],
+          tags: sp.tags.length && rnd() > .3 ? [...new Set([pick(sp.tags), rnd() > .6 ? pick(sp.tags) : null].filter(Boolean))] : [],
+          rating: rated ? pick([3, 4, 4, 5, 5, 2, 1]) : null,
+          lines: rnd() > .12 ? Math.round(c * (25 + rnd() * 90)) : null,
+          skills: rnd() > .45 ? [...new Set([pick(SKILLS)[0], rnd() > .7 ? pick(SKILLS)[0] : null].filter(Boolean))] : [],
+          subs: rnd() > .55 ? [pick(SUBS)] : []
+        });
+      });
+    }
+    return p;
+  });
+
+  /* ---------------- Calculations ---------------- */
+  const RANGES = { '7': 'Last 7 days', '30': 'Last 30 days', '90': 'Last 90 days', all: 'All time' };
+  const S = { view: 'list', proj: null, range: '30', sort: { k: 'cost', dir: -1 }, sel: null, q: '', edge: 'normal', tab: 'overview', all: false, variant: 'A' };
+  
+  const win = () => {
+    const N = S.range === 'all' ? DAYS : +S.range;
+    return { lo: DAYS - N, hi: DAYS - 1, plo: S.range === 'all' ? null : DAYS - 2 * N, phi: DAYS - N - 1 };
+  };
+  const sumDays = (p, lo, hi) => { let s = 0; for (let i = Math.max(0, lo); i <= hi; i++) s += p.days[i]; return s; };
+
+  function stats(p) {
+    const w = win(), none = S.edge === 'norange';
+    const ses = none ? [] : p.sessions.filter(s => s.day >= w.lo && s.day <= w.hi);
+    const cost = none ? 0 : sumDays(p, w.lo, w.hi);
+    const used = ses.length > 0;
+    const prev = (!none && w.plo !== null && w.plo >= 0) ? sumDays(p, w.plo, w.phi) : null;
+    let change = null, changeWhy = '';
+    if (!used) changeWhy = '';
+    else if (w.plo === null) changeWhy = 'No earlier period for “All time”.';
+    else if (!prev) changeWhy = 'The previous period has no cost.';
+    else if (p.partial) changeWhy = 'A cost is partial, so the comparison could mislead.';
+    else change = (cost - prev) / prev;
+    // models
+    const models = Object.entries(p.models || {}).map(([m, share]) => {
+      const priced = MODELS[m].eff !== null;
+      const c = cost * share, tok = used ? (priced ? c / MODELS[m].eff * 1e6 : cost * share / 1.2 * 1e6) : 0;
+      const hit = p.tok[3] / (p.tok[0] + p.tok[3] + p.tok[2]) + (m === 'opus' ? .03 : m === 'haiku' ? -.05 : 0);
+      return { key: m, name: MODELS[m].name, priced, share, cost: used ? c : 0, tok, hit: Math.min(.99, hit), eff: priced ? MODELS[m].eff * (1.12 - hit * .3) : null };
+    });
+    const tokens = models.reduce((a, m) => a + m.tok, 0);
+    const [fi, fo, fw, fr] = p.tok;
+    const days = new Set(ses.map(s => s.day)).size;
+    const rated = ses.filter(s => s.rating != null);
+    const hrs = ses.reduce((a, s) => a + s.dur, 0);
+    const lineSes = ses.filter(s => s.lines);
+    const lines = lineSes.reduce((a, s) => a + s.lines, 0);
+    const allUsed = p.sessions.length ? p.sessions[p.sessions.length - 1].day : null;
+    return {
+      p, used, ses, cost, prev, change, changeWhy, models, tokens, days, partial: p.partial && used,
+      tin: tokens * fi, tout: tokens * fo, tcw: tokens * fw, tcr: tokens * fr,
+      hit: used ? fr / (fi + fr + fw) : null,
+      avgCost: used ? cost / ses.length : null,
+      avgRating: rated.length ? rated.reduce((a, s) => a + s.rating, 0) / rated.length : null, rated: rated.length,
+      errRate: used ? p.err : null,
+      perHour: hrs > 0 ? ses.reduce((a, s) => a + s.cost, 0) / hrs : null,
+      per100: lines > 0 ? lineSes.reduce((a, s) => a + s.cost, 0) / (lines / 100) : null,
+      first: p.sessions.length ? p.sessions[0].day : null, last: allUsed
+    };
+  }
+
+  /* ---------------- Formatting ---------------- */
+  const usd = n => n == null ? '' : '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const tok = n => n >= 1e9 ? (n / 1e9).toFixed(2) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(0) + 'k' : String(Math.round(n));
+  const pct = n => (n * 100).toFixed(1) + '%';
+  const DASH = '<span class="dash" title="No usage in this range">—</span>';
+  const ago = i => { const d = DAYS - 1 - i; return d === 0 ? 'Today' : d === 1 ? 'Yesterday' : d + ' days ago'; };
+  const chg = st => {
+    if (st.change == null) return st.used ? `<span class="dash" title="${esc(st.changeWhy)}">–</span>` : DASH;
+    const up = st.change > 0;
+    return `<span class="${up ? 'up' : 'down'}" title="Previous period ${usd(st.prev)}">${up ? '▲' : '▼'} ${Math.abs(st.change * 100).toFixed(0)}%</span>`;
+  };
+  const costCell = st => !st.used ? DASH : usd(st.cost) + (st.partial ? ` <span class="partial" title="${esc(PARTIAL_WHY)}">partial</span>` : '');
+  const PARTIAL_WHY = 'Partial cost: the model “claude-x-preview” has no price, so its share is not included. The real cost is higher.';
+  const stars = (st) => st.avgRating == null ? '<span class="dash">—</span>' : `<span title="${st.rated} of ${st.ses.length} sessions rated">${st.avgRating.toFixed(1)} / 5</span>`;
+
+  /* ---------------- Toast ---------------- */
+  let tt;
+  function toast(msg, sub) {
+    const t = $('#toast'); t.innerHTML = esc(msg) + (sub ? `<small>${sub}</small>` : ''); t.hidden = false;
+    clearTimeout(tt); tt = setTimeout(() => { t.hidden = true; }, 5200);
+  }
+
+  /* ---------------- Shared pieces ---------------- */
+  const rangeSel = () => `<label class="rangelab">Range <select id="range" aria-label="Range">${Object.entries(RANGES).map(([k, v]) => `<option value="${k}"${S.range === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>`;
+
+  function listView() {
+    const all = PROJECTS.map(stats);
+    const anySessions = PROJECTS.some(p => p.sessions.length) && S.edge !== 'empty';
+    if (!anySessions) return `<div class="pagehead"><div><h1>Projects</h1></div></div>
+      <div class="card state"><h2>No sessions yet</h2><p class="muted">Projects appear once Cognivo has read your Claude Code sessions.</p><button class="btn" data-act="toast" data-m="Opens Sources &amp; sync">Go to Sources &amp; sync</button></div>`;
+    const q = S.q.trim().toLowerCase();
+    let rows = all.filter(r => !q || r.p.name.toLowerCase().includes(q));
+    const k = S.sort.k, dir = S.sort.dir;
+    const val = r => ({ name: r.p.name.toLowerCase(), cost: r.used ? r.cost : -1, chg: r.change == null ? -99 : r.change, tokens: r.used ? r.tokens : -1, sessions: r.used ? r.ses.length : -1, days: r.used ? r.days : -1, last: r.last == null ? -1 : r.last, rating: r.avgRating == null ? -1 : r.avgRating }[k]);
+    rows.sort((a, b) => { const x = val(a), y = val(b); return (x < y ? -1 : x > y ? 1 : 0) * dir || a.p.name.localeCompare(b.p.name); });
+    const nothing = !all.some(r => r.used);
+    const body = listTable(rows, all, k, dir);
+    return `<div class="pagehead"><div><h1>Projects</h1><div class="muted small">Where did the money and time go, and was it worth it?</div></div></div>
+      <div class="toolbar">
+        <input type="search" id="q" placeholder="Search project name" value="${esc(S.q)}" aria-label="Search projects">
+        ${rangeSel()}
+        <span class="grow"></span>
+        <button class="btn ghost" data-act="export-list" type="button">Export CSV</button>
+      </div>
+      ${nothing ? `<div class="note" style="margin-bottom:12px">There are sessions, but none in <strong>${RANGES[S.range]}</strong>. <button class="btn link" data-act="widen" type="button">Widen to All time</button></div>` : ''}
+      ${body}
+      <p class="vnote" style="margin-top:8px">Cost per project equals “Spend by project” on the Overview for the same range. Click a project to open it.</p>`;
+  }
+
+  const nameBadges = r => `<span class="pname">${esc(r.p.name)}</span>${r.p.unknown ? '<span class="badge" title="Sessions whose working folder is not known">Unknown project</span>' : ''}${r.p.unused ? '<span class="badge" title="Added in Labels, no sessions">Unused</span>' : ''}`;
+  const emptyRows = '<p class="muted" style="padding:20px">No project matches the search.</p>';
+
+  /* A: table */
+  function listTable(rows, all, k, dir) {
+    const th = (key, label, num) => `<th class="${num ? 'num' : ''}" aria-sort="${k === key ? (dir > 0 ? 'ascending' : 'descending') : 'none'}"><button class="sortb" data-act="sort" data-k="${key}" type="button">${label}</button></th>`;
+    return `<div class="card" style="padding:0;overflow-x:auto"><table class="dt" id="ptbl">
+        <thead><tr>${th('name', 'Project')}${th('cost', 'Cost', 1)}${th('chg', 'vs previous', 1)}${th('tokens', 'Tokens', 1)}${th('sessions', 'Sessions', 1)}${th('days', 'Active days', 1)}${th('last', 'Last activity', 1)}${th('rating', 'Avg rating', 1)}</tr></thead>
+        <tbody>${rows.map(r => `<tr class="clk" tabindex="0" data-act="open" data-p="${esc(r.p.name)}">
+          <td>${nameBadges(r)}</td>
+          <td class="num">${costCell(r)}</td><td class="num">${chg(r)}</td>
+          <td class="num">${r.used ? tok(r.tokens) : DASH}</td><td class="num">${r.used ? r.ses.length : DASH}</td><td class="num">${r.used ? r.days : DASH}</td>
+          <td class="num">${r.last != null ? ago(r.last) : DASH}</td><td class="num">${r.used ? stars(r) : DASH}</td></tr>`).join('') || '<tr><td colspan="8" class="muted" style="padding:20px">No project matches the search.</td></tr>'}</tbody>
+      </table></div>`;
+  }
+
+  /* ----- detail sections ----- */
+  const kpi = (l, v, s, tip) => `<div class="kpi"${tip ? ` title="${esc(tip)}"` : ''}><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s || '&nbsp;'}</div></div>`;
+  const costV = st => st.used ? usd(st.cost) : '—';
+  const metrics = st => ({
+    cost: kpi('Cost' + (st.partial ? ` <span class="partial" title="${esc(PARTIAL_WHY)}">partial</span>` : ''), costV(st), st.change != null ? chg(st) + ' vs previous period' : esc(st.changeWhy || (st.used ? '' : 'No usage in range')), st.partial ? PARTIAL_WHY : ''),
+    tokens: kpi('Tokens', st.used ? tok(st.tokens) : '—', st.used ? `in ${tok(st.tin)} · out ${tok(st.tout)}<br>cache read ${tok(st.tcr)} · write ${tok(st.tcw)}` : ''),
+    sessions: kpi('Sessions', st.used ? st.ses.length : '—', st.used ? `${st.days} active day${st.days === 1 ? '' : 's'}` : ''),
+    days: kpi('Active days', st.used ? st.days : '—', ''),
+    span: kpi('First / last activity', st.first != null ? dayLab(st.first) : '—', st.last != null ? 'Last: ' + ago(st.last) : ''),
+    avgCost: kpi('Avg cost per session', st.used ? usd(st.avgCost) : '—', ''),
+    rating: kpi('Avg rating', st.avgRating != null ? st.avgRating.toFixed(1) + ' / 5' : '—', st.avgRating != null ? `${st.rated} of ${st.ses.length} rated` : 'No rated sessions'),
+    err: kpi('Error rate', st.used ? st.errRate.toFixed(1) + '%' : '—', ''),
+    hit: kpi('Cache hit rate', st.hit != null ? pct(st.hit) : '—', 'cache read ÷ (input + read + write)', 'Cached tokens cost far less than uncached ones.'),
+    perHour: kpi('Cost per active hour', st.perHour != null ? usd(st.perHour) : '—', 'cost ÷ measured API hours'),
+    per100: kpi('Cost per 100 lines changed', st.per100 != null ? usd(st.per100) : '—', 'a rough signal, not a score', 'AI can inflate line counts, so this is shown beside cost and never as a rating.')
+  });
+
+  function chart(st) {
+    const w = win(), p = st.p, n = w.hi - w.lo + 1, W = 800, H = 190, L = 44, B = 22, T = 8;
+    const vals = []; let max = 0;
+    for (let i = w.lo; i <= w.hi; i++) { const v = S.edge === 'norange' ? 0 : p.days[i]; vals.push(v); max = Math.max(max, v); }
+    max = max || 1;
+    const bw = (W - L) / n, grid = [0, .5, 1].map(f => { const y = T + (H - T - B) * (1 - f); return `<line x1="${L}" x2="${W}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${L - 6}" y="${y + 4}" text-anchor="end" font-size="11" fill="var(--muted)">$${(max * f).toFixed(0)}</text>`; }).join('');
+    const stackKeys = Object.keys(p.models).filter(m => MODELS[m].eff !== null);
+    const tot = stackKeys.reduce((a, m) => a + p.models[m], 0);
+    const bars = vals.map((v, i) => {
+      if (!v) return '';
+      let y = H - B; const x = L + i * bw + bw * .12, ww = bw * .76;
+      return `<g data-i="${w.lo + i}">${stackKeys.map(m => { const h = (H - T - B) * v * (p.models[m] / tot) / max; y -= h; return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${ww.toFixed(1)}" height="${h.toFixed(1)}" fill="${MCOL[m]}"/>`; }).join('')}<rect x="${L + i * bw}" y="${T}" width="${bw}" height="${H - T - B}" fill="transparent"/></g>`;
+    }).join('');
+    const xl = [0, Math.floor((n - 1) / 2), n - 1].map((i, k) => `<text x="${L + i * bw + bw / 2}" y="${H - 5}" text-anchor="${k === 0 ? 'start' : k === 2 ? 'end' : 'middle'}" font-size="11" fill="var(--muted)">${dayLab(w.lo + i)}</text>`).join('');
+    return `<div class="chartwrap" id="chart" data-pn="${esc(p.name)}"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Daily cost, stacked by model">${grid}${bars}${xl}</svg><div class="tip" id="tip" hidden></div></div>
+      <div class="legend">${stackKeys.map(m => `<span><span class="sw ${MC[m]}"></span>${MODELS[m].name}</span>`).join('')}<span>Daily buckets, your local time zone</span></div>`;
+  }
+  const secCost = st => `<section class="card sec" id="s-cost"><h2>Cost over time <span class="sub">${RANGES[S.range]}</span></h2>${st.used ? chart(st) : '<p class="muted">No usage in this range.</p>'}</section>`;
+
+  const secModel = st => `<section class="card sec" id="s-model"><h2>Cost by model</h2>${!st.used ? '<p class="muted">No usage in this range.</p>' : `<table class="dt tight"><thead><tr><th>Model</th><th class="num">Cost</th><th class="num">Share</th><th class="num">Tokens</th><th class="num" title="cache read ÷ (input + read + write)">Cache hit</th><th class="num" title="Effective cost per million tokens">$ / M tok</th></tr></thead><tbody>
+    ${st.models.map(m => `<tr><td><span class="sw ${MC[m.key]}"></span>${m.name}</td><td class="num">${m.priced ? usd(m.cost) : `<span class="partial" title="No price for this model">unpriced</span>`}</td><td class="num">${(m.share * 100).toFixed(0)}%</td><td class="num">${tok(m.tok)}</td><td class="num">${pct(m.hit)}</td><td class="num">${m.eff ? '$' + m.eff.toFixed(2) : '<span class="dash">—</span>'}</td></tr>`).join('')}</tbody></table>${st.partial ? `<p class="vnote" style="margin-top:8px">${esc(PARTIAL_WHY)}</p>` : ''}`}</section>`;
+
+  function breakdown(st, id, title, kind, getKeys, multi) {
+    if (!st.used) return `<section class="card sec" id="${id}"><h2>${title}</h2><p class="muted">No usage in this range.</p></section>`;
+    const m = new Map();
+    st.ses.forEach(s => { const ks = getKeys(s); (ks.length ? ks : [null]).forEach(k => { const r = m.get(k) || { n: 0, cost: 0, tok: 0, rs: [] }; r.n++; r.cost += s.cost; r.tok += s.cost / st.p.blend * 1e6; if (s.rating != null) r.rs.push(s.rating); m.set(k, r); }); });
+    const rows = [...m.entries()].sort((a, b) => (a[0] === null) - (b[0] === null) || b[1].cost - a[1].cost);
+    return `<section class="card sec" id="${id}"><h2>${title}${multi ? '<span class="sub">a session can count in several rows</span>' : ''}</h2>
+      <table class="dt tight"><thead><tr><th>${kind}</th><th class="num">Sessions</th><th class="num">Cost</th><th class="num">Tokens</th><th class="num">Avg rating</th></tr></thead><tbody>
+      ${rows.map(([k, r]) => `<tr class="clk${k === null ? ' none' : ''}" tabindex="0" data-act="filter" data-kind="${kind}" data-v="${esc(k ?? 'None')}"><td>${esc(k ?? 'None')}</td><td class="num">${r.n}</td><td class="num">${usd(r.cost)}</td><td class="num">${tok(r.tok)}</td><td class="num">${r.rs.length ? (r.rs.reduce((a, b) => a + b, 0) / r.rs.length).toFixed(1) : '<span class="dash">—</span>'}</td></tr>`).join('')}
+      <tr style="font-weight:600"><td>${multi ? 'Project total' : 'Total'}</td><td class="num">${st.ses.length}</td><td class="num">${usd(st.cost)}</td><td class="num">${tok(st.tokens)}</td><td></td></tr></tbody></table>
+      ${multi ? `<p class="vnote" style="margin-top:8px">A session can have several ${kind.toLowerCase()}s and counts in each, so these rows can add up to more than the project total.</p>` : `<p class="vnote" style="margin-top:8px">Each session has at most one task, so these rows add up to the project total.</p>`}</section>`;
+  }
+  const secTask = st => breakdown(st, 's-task', 'By task', 'Task', s => s.task ? [s.task] : [], false);
+  const secType = st => breakdown(st, 's-type', 'By task type', 'Task type', s => s.types, true);
+  const secTag = st => breakdown(st, 's-tag', 'By tag', 'Tag', s => s.tags, true);
+
+  const secTop = st => `<section class="card sec" id="s-top"><h2>Most expensive sessions <span class="sub">top 5</span></h2>${!st.used ? '<p class="muted">No usage in this range.</p>' : `<table class="dt tight"><tbody>${[...st.ses].sort((a, b) => b.cost - a.cost).slice(0, 5).map(s => `<tr class="clk" tabindex="0" data-act="session" data-t="${esc(s.title)}"><td>${esc(s.title)}<div class="muted small">${dayLab(s.day)}${s.task ? ' · ' + esc(s.task) : ''}</div></td><td class="num"><strong>${usd(s.cost)}</strong></td></tr>`).join('')}</tbody></table>`}</section>`;
+
+  function secSkills(st) {
+    if (!st.used) return `<section class="card sec" id="s-skills"><h2>Skills</h2><p class="muted">No usage in this range.</p></section>`;
+    const m = new Map(); st.ses.forEach(s => s.skills.forEach(k => { const r = m.get(k) || { n: 0, cost: 0 }; r.n++; r.cost += s.cost * .12; m.set(k, r); }));
+    const att = Object.fromEntries(SKILLS);
+    const rows = [...m.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, 5);
+    return `<section class="card sec" id="s-skills"><h2>Skills <span class="sub">top 5 by uses</span></h2>${rows.length ? `<table class="dt tight"><thead><tr><th>Skill</th><th class="num">Uses</th><th class="num" title="Where Sessions_Spec 7.5 can compute it">Attributed cost</th></tr></thead><tbody>${rows.map(([k, r]) => `<tr class="clk" tabindex="0" data-act="filter" data-kind="Skill" data-v="${esc(k)}"><td><span class="skill">${esc(k)}</span></td><td class="num">${r.n}</td><td class="num">${att[k] ? usd(r.cost) : '<span class="dash" title="Cannot be computed for this skill">—</span>'}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">No skills used.</p>'}</section>`;
+  }
+  function secSubs(st) {
+    if (!st.used) return `<section class="card sec" id="s-subs"><h2>Subagents</h2><p class="muted">No usage in this range.</p></section>`;
+    const m = new Map(); st.ses.forEach(s => s.subs.forEach(k => m.set(k, (m.get(k) || 0) + 1)));
+    const rows = [...m.entries()].sort((a, b) => b[1] - a[1]);
+    return `<section class="card sec" id="s-subs"><h2>Subagents</h2>${rows.length ? `<table class="dt tight"><thead><tr><th>Type</th><th class="num">Count</th></tr></thead><tbody>${rows.map(([k, n]) => `<tr><td>${esc(k)}</td><td class="num">${n}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">No subagents used.</p>'}</section>`;
+  }
+  function secSessions(st) {
+    if (!st.used) return `<section class="card sec" id="s-sessions"><h2>Sessions</h2><p class="muted">No usage in this range.</p></section>`;
+    const list = [...st.ses].sort((a, b) => b.day - a.day), show = S.all ? list : list.slice(0, 10);
+    return `<section class="card sec" id="s-sessions" style="padding:0"><h2 style="padding:14px 16px 0">Sessions <span class="sub">${st.ses.length} in range · newest first</span></h2><div style="overflow-x:auto"><table class="dt tight"><thead><tr><th>Title</th><th>Started</th><th>Task</th><th>Task types</th><th>Tags</th><th class="num">Rating</th><th class="num">Cost</th></tr></thead><tbody>
+      ${show.map(s => `<tr class="clk" tabindex="0" data-act="session" data-t="${esc(s.title)}"><td>${esc(s.title)}</td><td>${dayLab(s.day)}</td><td>${s.task ? `<span class="taskp">${esc(s.task)}</span>` : '<span class="dash">—</span>'}</td><td>${s.types.map(t => `<span class="typep">${esc(t)}</span>`).join(' ') || '<span class="dash">—</span>'}</td><td>${s.tags.map(t => `<span class="tagp">${esc(t)}</span>`).join(' ') || '<span class="dash">—</span>'}</td><td class="num">${s.rating ?? '<span class="dash">—</span>'}</td><td class="num">${usd(s.cost)}</td></tr>`).join('')}</tbody></table></div>
+      ${list.length > 10 ? `<div style="padding:10px 16px"><button class="btn link" data-act="showall" type="button">${S.all ? 'Show fewer' : `Show all ${list.length}`}</button></div>` : ''}</section>`;
+  }
+
+  /* ----- detail variants ----- */
+  function head(st) {
+    return `<button class="back" data-act="back" type="button">← Projects</button>
+      <div class="detail-head"><div><h1>${esc(st.p.name)}${st.p.unknown ? '<span class="badge">Unknown project</span>' : ''}</h1><div class="muted small">${RANGES[S.range]}${st.p.partial ? ' · includes a partial cost' : ''}</div></div>
+      <div class="row">${rangeSel()}<button class="btn ghost" data-act="export-detail" type="button">Export CSV</button></div></div>`;
+  }
+  function detailB(st) {
+    const k = metrics(st);
+    const tabs = [['overview', 'Overview'], ['breakdowns', 'Breakdowns'], ['sessions', 'Sessions'], ['tooling', 'Skills & subagents']];
+    let body;
+    if (S.tab === 'overview') body = `${secCost(st)}<div class="g2">${secModel(st)}<section class="card sec"><h2>Efficiency</h2><div class="kgrid" style="grid-template-columns:1fr 1fr;margin:0">${k.avgCost}${k.err}${k.perHour}${k.per100}${k.days}${k.span}</div></section></div>`;
+    else if (S.tab === 'breakdowns') body = `${secTask(st)}<div class="g2">${secType(st)}${secTag(st)}</div>`;
+    else if (S.tab === 'sessions') body = `${secTop(st)}${secSessions(st)}`;
+    else body = `<div class="g2">${secSkills(st)}${secSubs(st)}</div>`;
+    return `${head(st)}<div class="kstrip">${k.cost}${k.tokens}${k.sessions}${k.rating}${k.hit}</div>
+      <div class="tabs" role="tablist">${tabs.map(([id, l]) => `<button role="tab" type="button" data-act="tab" data-t="${id}" aria-selected="${S.tab === id}">${l}</button>`).join('')}</div>${body}`;
+  }
+  function detailView() {
+    const p = PROJECTS.find(x => x.name === S.proj);
+    if (!p || S.edge === 'deleted') return `<button class="back" data-act="back" type="button">← Projects</button><div class="card state"><h2>This project no longer exists</h2><p class="muted">It was renamed or deleted in Settings → Labels.</p><button class="btn" data-act="back" type="button">Back to Projects</button></div>`;
+    const st = stats(p);
+    return detailB(st);
+  }
+
+  /* ---------------- Render + events ---------------- */
+  const keepScroll = fn => { const y = window.scrollY; fn(); window.scrollTo(0, y); };
+  function render() {
+    $('#app').innerHTML = S.view === 'list' ? listView() : detailView();
+    const q = $('#q'); if (q && document.activeElement === document.body && S._focusQ) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+    S._focusQ = false;
+  }
+
+  const LIST_COLS = 'project, cost_usd, cost_status, cost_change_pct, tokens_total, sessions, active_days, last_activity, avg_rating';
+  const DET_COLS = 'session_id, started_at, title, project, task, task_types, tags, rating, cost_usd, cost_status, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens';
+
+  document.addEventListener('click', e => {
+    const el = e.target.closest('[data-act]'); if (!el) return;
+    const a = el.dataset.act;
+    if (a === 'open') { S.proj = el.dataset.p; S.view = 'detail'; S.tab = 'overview'; S.all = false; render(); window.scrollTo(0, 0); }
+    else if (a === 'back' || a === 'home') { S.view = 'list'; render(); }
+    else if (a === 'sort') { const k = el.dataset.k; S.sort = S.sort.k === k ? { k, dir: -S.sort.dir } : { k, dir: k === 'name' ? 1 : -1 }; render(); }
+    else if (a === 'widen') { S.range = 'all'; S.edge = 'normal'; $('#edge').value = 'normal'; render(); }
+    else if (a === 'tab') { S.tab = el.dataset.t; keepScroll(render); }
+    else if (a === 'showall') { S.all = !S.all; keepScroll(render); }
+    else if (a === 'jump') { document.getElementById(el.dataset.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    else if (a === 'filter') toast('Opens Sessions, filtered', `Project = <b>${esc(S.proj)}</b> · ${esc(el.dataset.kind)} = <b>${esc(el.dataset.v)}</b><br>Uses the existing Sessions filters.`);
+    else if (a === 'session') toast('Opens the session', esc(el.dataset.t));
+    else if (a === 'toast') toast(el.dataset.m);
+    else if (a === 'export-list') toast('Export CSV (stub)', `One row per project · ${RANGES[S.range]}${S.q ? ' · search “' + esc(S.q) + '”' : ''}<br>Columns: ${LIST_COLS}<br>Unknown values left empty. No conversation text.`);
+    else if (a === 'export-detail') toast('Export CSV (stub)', `One row per session of ${esc(S.proj)} · ${RANGES[S.range]}<br>Columns: ${DET_COLS}<br>Unknown values left empty; cost_status carries partial or missing reasons.`);
+  });
+  document.addEventListener('keydown', e => {
+    const tgt = e.target;
+    if ((e.key === 'Enter' || e.key === ' ') && tgt.matches('tr.clk, .pcard, .rank li')) { e.preventDefault(); tgt.click(); return; }
+    if (/input|textarea|select/i.test(tgt.tagName) || tgt.isContentEditable) return;
+  });
+  document.addEventListener('input', e => { if (e.target.id === 'q') { S.q = e.target.value; S._focusQ = true; $('#q').blur(); render(); } });
+  document.addEventListener('change', e => {
+    if (e.target.id === 'range') { S.range = e.target.value; keepScroll(render); }
+    if (e.target.id === 'edge') { S.edge = e.target.value; render(); }
+  });
+  // chart tooltip
+  document.addEventListener('mousemove', e => {
+    const wrap = e.target.closest?.('#chart'), tip = $('#tip'); if (!tip) return;
+    const g = e.target.closest?.('[data-i]');
+    if (!wrap || !g) { tip.hidden = true; return; }
+    const p = PROJECTS.find(x => x.name === wrap.dataset.pn), i = +g.dataset.i, v = p.days[i];
+    tip.innerHTML = `<strong>${dayLab(i)} · ${usd(v)}</strong>` + Object.entries(p.models).filter(([m]) => MODELS[m].eff !== null).map(([m, s]) => { const tot = Object.entries(p.models).filter(([k]) => MODELS[k].eff !== null).reduce((a, [, x]) => a + x, 0); return `<br><span class="sw ${MC[m]}"></span>${MODELS[m].name} ${usd(v * s / tot)}`; }).join('');
+    const r = wrap.getBoundingClientRect(); tip.hidden = false;
+    tip.style.left = Math.min(e.clientX - r.left + 12, r.width - tip.offsetWidth - 4) + 'px'; tip.style.top = Math.max(0, e.clientY - r.top - tip.offsetHeight - 8) + 'px';
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

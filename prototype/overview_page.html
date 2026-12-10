@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cognivo Overview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* ---------- Tokens ---------- */
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --ink: #1d2330;
+  --muted: #5b6474;
+  --line: #e2e5ea;
+  --accent: #2f5bd3;
+  --accent-ink: #1d3f9e;
+  --accent-soft: #e7edfc;
+  --smooth: #1f7a4d;
+  --mixed: #8a5a00;
+  --rough: #b42318;
+  --na: #5b6474;
+  --side: #1d2330;
+  --side-ink: #d7dce5;
+  --side-hover: #2a3244;
+  --side-current: #33405a;
+  /* categorical series (models, token types) */
+  --s1: #2f5bd3; --s2: #0e8f8a; --s3: #c4730a; --s4: #7a3fb0;
+  --radius: 10px;
+  --gap: 16px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12161f; --surface: #1a202c; --ink: #e8ebf1; --muted: #9aa3b2;
+    --line: #2d3547; --accent: #7b9cf0; --accent-ink: #b9c9f7; --accent-soft: #253253;
+    --smooth: #5fd39a; --mixed: #f0c05a; --rough: #ff8a80; --na: #9aa3b2;
+    --side: #0d1017; --side-ink: #c5ccd8; --side-hover: #1e2431; --side-current: #2b3446;
+    --s1: #7b9cf0; --s2: #4cc7c0; --s3: #f0a64a; --s4: #c39af0;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12161f; --surface: #1a202c; --ink: #e8ebf1; --muted: #9aa3b2;
+  --line: #2d3547; --accent: #7b9cf0; --accent-ink: #b9c9f7; --accent-soft: #253253;
+  --smooth: #5fd39a; --mixed: #f0c05a; --rough: #ff8a80; --na: #9aa3b2;
+  --side: #0d1017; --side-ink: #c5ccd8; --side-hover: #1e2431; --side-current: #2b3446;
+  --s1: #7b9cf0; --s2: #4cc7c0; --s3: #f0a64a; --s4: #c39af0;
+}
+
+/* ---------- Base ---------- */
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Inter, system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--ink); font-size: 14px; line-height: 1.45; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+h1 { font-size: 22px; margin: 0; }
+h2 { font-size: 15px; margin: 0 0 12px; }
+p { margin: 0 0 10px; }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+
+/* ---------- Shell ---------- */
+.shell { display: grid; grid-template-columns: 224px 1fr; min-height: 100vh; }
+.side { background: var(--side); color: var(--side-ink); padding: 20px 12px; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+.brand { color: #fff; font-weight: 700; font-size: 17px; padding: 0 10px 14px; letter-spacing: .01em; }
+.side-group { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #8b95a7; padding: 14px 10px 6px; }
+.side button { display: block; width: 100%; text-align: left; background: none; border: 0; color: inherit; font: inherit; padding: 8px 10px; border-radius: 8px; cursor: default; }
+.side button:hover { background: var(--side-hover); }
+.side button[aria-current="page"] { background: var(--side-current); color: #fff; font-weight: 600; }
+.side-foot { margin-top: 18px; padding: 10px; font-size: 12px; color: #8b95a7; }
+.main { padding: 24px 32px 48px; min-width: 0; max-width: 1200px; }
+
+/* ---------- Page header ---------- */
+.pagebar { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+.sync { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.sync-btn { display: inline-flex; align-items: center; gap: 8px; }
+.sync-btn svg { width: 15px; height: 15px; }
+.sync-btn[aria-busy="true"] { opacity: .85; cursor: progress; }
+.sync-btn[aria-busy="true"] svg { animation: spin .9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .sync-btn[aria-busy="true"] svg { animation: none; } }
+.sync-status { font-size: 12px; color: var(--muted); min-height: 17px; }
+.sync-status.ok { color: var(--smooth); }
+.filters { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
+
+/* ---------- Layout helpers ---------- */
+.grid { display: grid; gap: var(--gap); }
+.g4 { grid-template-columns: repeat(4, 1fr); }
+.g3 { grid-template-columns: 2fr 1fr; }
+.g2 { grid-template-columns: 1fr 1fr; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--gap); margin-bottom: var(--gap); }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.spread { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+@media (max-width: 1000px) { .g4 { grid-template-columns: 1fr 1fr; } .g3, .g2 { grid-template-columns: 1fr; } .shell { grid-template-columns: 1fr; } .side { position: static; height: auto; } .main { padding: 20px 16px; } .sync { align-items: flex-start; } }
+
+/* ---------- Components ---------- */
+.kpi .v { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.kpi .l { color: var(--muted); font-size: 12px; }
+.tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border: 1px solid currentColor; border-radius: 999px; white-space: nowrap; vertical-align: 1px; }
+.tag.m { color: #1f7a4d; } .tag.d { color: #2f5bd3; } .tag.i { color: #7a3fb0; } .tag.e { color: #8a5a00; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tag.m { color: #5fd39a; } :root:not([data-theme="light"]) .tag.d { color: #7b9cf0; } :root:not([data-theme="light"]) .tag.e { color: #f0c05a; } :root:not([data-theme="light"]) .tag.i { color: #c39af0; } }
+.health { font-weight: 600; white-space: nowrap; }
+.health.smooth { color: var(--smooth); } .health.mixed { color: var(--mixed); } .health.rough { color: var(--rough); }
+.bar { height: 12px; background: var(--line); border-radius: 6px; overflow: hidden; display: flex; }
+.bar span { display: block; height: 100%; }
+.seg-smooth { background: var(--smooth); } .seg-mixed { background: var(--mixed); } .seg-rough { background: var(--rough); }
+.pbar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
+.pbar span { display: block; height: 100%; background: var(--accent); transition: width .4s; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; color: var(--muted); font-weight: 600; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+tbody tr:last-child td { border-bottom: 0; }
+.btn { background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 8px 14px; font: inherit; font-weight: 600; cursor: pointer; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip { font: inherit; font-size: 13px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 5px 12px; cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.note { background: var(--accent-soft); border-left: 3px solid var(--accent); padding: 10px 12px; border-radius: 6px; font-size: 13px; color: var(--ink); }
+.bars { display: flex; align-items: flex-end; gap: 3px; height: 120px; border-bottom: 1px solid var(--line); padding-top: 6px; }
+.bars i { flex: 1; background: var(--accent); opacity: .85; border-radius: 3px 3px 0 0; min-height: 2px; }
+.bars i.gap { background: repeating-linear-gradient(45deg, var(--line), var(--line) 3px, transparent 3px, transparent 6px); opacity: 1; }
+.axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+/* series swatches + stacked bar */
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 7px; vertical-align: -1px; }
+.c1 { background: var(--s1); } .c2 { background: var(--s2); } .c3 { background: var(--s3); } .c4 { background: var(--s4); }
+.stack { height: 14px; border-radius: 7px; overflow: hidden; display: flex; gap: 2px; background: var(--line); }
+.stack span { display: block; height: 100%; transition: width .4s; }
+
+/* token tiles */
+.tok { border: 1px solid var(--line); border-radius: 10px; padding: 12px; border-top: 3px solid var(--line); }
+.tok.c1 { border-top-color: var(--s1); background: var(--surface); }
+.tok.c2 { border-top-color: var(--s2); background: var(--surface); }
+.tok.c3 { border-top-color: var(--s3); background: var(--surface); }
+.tok.c4 { border-top-color: var(--s4); background: var(--surface); }
+.tok .l { font-size: 12px; color: var(--muted); font-weight: 600; }
+.tok .v { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 2px 0; }
+.tok .s { font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <!-- ============ Sidebar navigation (display only) ============ -->
+  <nav class="side" aria-label="Main">
+    <div class="brand">Cognivo</div>
+
+    <div class="side-group">See</div>
+    <button type="button" aria-current="page">Overview</button>
+    <button type="button">Sessions</button>
+    <button type="button">Projects</button>
+    <button type="button">Usage &amp; limits</button>
+
+    <div class="side-group">Improve</div>
+    <button type="button">Prompt insights</button>
+    <button type="button">Skills</button>
+    <button type="button">AI tagging</button>
+
+    <div class="side-group">Setup &amp; control</div>
+    <button type="button" data-href="data_privacy_page.html">Data &amp; privacy</button>
+    <button type="button" data-href="sources_sync_page.html">Sources &amp; sync</button>
+    <button type="button" data-href="diagnostics_page.html">Diagnostics</button>
+
+    <div class="side-foot">Runs only on this computer. Last read <span data-last-read>2 min ago</span>.</div>
+  </nav>
+
+  <main class="main">
+
+    <!-- =====================================================
+         Overview
+         ===================================================== -->
+    <section aria-labelledby="overview-h">
+      <div class="pagebar">
+        <div>
+          <h1 id="overview-h">Overview</h1>
+          <p class="muted" style="margin:4px 0 0">Where your spend went, and whether it was worth it.</p>
+        </div>
+        <div class="sync">
+          <button class="btn sync-btn" id="sync-btn" type="button" aria-describedby="sync-status">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/><path d="M3 12A9 9 0 0 1 18.5 5.8L21 8"/><path d="M21 3v5h-5"/></svg>
+            <span id="sync-label">Sync now</span>
+          </button>
+          <div class="sync-status" id="sync-status" role="status" aria-live="polite">Last synced <span data-last-read>2 min ago</span></div>
+        </div>
+      </div>
+
+      <div class="filters">
+        <div class="chips" role="group" aria-label="Period">
+          <button class="chip" type="button" aria-pressed="false">7 days</button>
+          <button class="chip" type="button" aria-pressed="true">30 days</button>
+          <button class="chip" type="button" aria-pressed="false">90 days</button>
+          <button class="chip" type="button" aria-pressed="false">All history</button>
+          <button class="chip" type="button" aria-pressed="false">Custom…</button>
+        </div>
+      </div>
+
+      <div class="grid g4" style="margin-bottom:16px">
+        <div class="card kpi"><div class="l">Spend <span class="tag m">Measured</span></div><div class="v" data-sync="$419">$412</div><div class="small muted">Ended sessions only. Not a bill, for subscribers</div></div>
+        <div class="card kpi"><div class="l">Sessions <span class="tag m">Measured</span></div><div class="v" data-sync="88">86</div><div class="small muted">Across 6 projects</div></div>
+        <div class="card kpi"><div class="l">Tool error rate <span class="tag m">Measured</span></div><div class="v">9%</div><div class="small muted">Failed actions ÷ all actions</div></div>
+        <div class="card kpi"><div class="l">Rated sessions <span class="tag m">Measured</span></div><div class="v" data-sync="14 of 88">14 of 86</div><div class="small muted">Your own ratings</div></div>
+      </div>
+
+      <div class="card">
+        <div class="spread"><h2>Spend per day</h2><span class="small muted">Last 30 days · dashed bars mean no recorded cost for that day. Running sessions have no cost yet</span></div>
+        <div class="bars" role="img" aria-label="Daily spend bars for the last 30 days. Two days have no data.">
+          <i style="height:22%"></i><i style="height:35%"></i><i style="height:18%"></i><i style="height:52%"></i><i style="height:40%"></i><i style="height:0" class="gap"></i><i style="height:0" class="gap"></i><i style="height:61%"></i><i style="height:33%"></i><i style="height:28%"></i><i style="height:70%"></i><i style="height:45%"></i><i style="height:12%"></i><i style="height:58%"></i><i style="height:66%"></i><i style="height:31%"></i><i style="height:24%"></i><i style="height:80%"></i><i style="height:52%"></i><i style="height:38%"></i><i style="height:44%"></i><i style="height:27%"></i><i style="height:63%"></i><i style="height:74%"></i><i style="height:36%"></i><i style="height:20%"></i><i style="height:49%"></i><i style="height:57%"></i><i style="height:42%"></i><i style="height:30%" data-sync-height="46%"></i>
+        </div>
+        <div class="axis"><span>Oct 1</span><span>Oct 15</span><span>Oct 28</span></div>
+        <p class="small muted" style="margin:10px 0 0">Two days (Oct 6–7) were lost before import because Claude Code had already removed that history.</p>
+      </div>
+
+      <div class="grid g3">
+        <div class="card">
+          <h2>Spend by session health</h2>
+          <div class="bar" role="img" aria-label="Smooth 48 percent, Mixed 21 percent, Rough 31 percent of spend">
+            <span class="seg-smooth" style="width:48%"></span><span class="seg-mixed" style="width:21%"></span><span class="seg-rough" style="width:31%"></span>
+          </div>
+          <div class="row small" style="margin-top:10px;gap:18px">
+            <span><span class="health smooth">Smooth</span> 48%</span>
+            <span><span class="health mixed">Mixed</span> 21%</span>
+            <span><span class="health rough">Rough</span> 31%</span>
+          </div>
+          <div class="note" style="margin-top:14px"><b>31% of your spend went to Rough sessions.</b> Rough sessions triggered three or more visible signals. This is a summary of visible facts, not a quality verdict. <span class="tag d">Derived</span></div>
+          <p class="small muted" style="margin:10px 0 0">Sessions with fewer than 3 responses are shown as Not enough data.</p>
+        </div>
+
+        <div class="card">
+          <h2>Good vs Poor (your ratings)</h2>
+          <div class="grid g2" style="gap:10px;margin-bottom:10px">
+            <div><div class="muted small">Rated Good</div><div style="font-size:22px;font-weight:700">≈ $4</div><div class="small muted">average, 9 sessions</div></div>
+            <div><div class="muted small">Rated Poor</div><div style="font-size:22px;font-weight:700">≈ $11</div><div class="small muted">average, 3 sessions</div></div>
+          </div>
+          <p class="small muted">Okay ratings: 2 sessions. Comparison needs at least 5 rated sessions, and shows the counts.</p>
+          <span class="tag d">Derived</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="spread"><h2>Spend by project</h2><span class="small muted">Ranked highest to lowest · counts of errors, interruptions and rework</span></div>
+        <table>
+          <thead><tr><th>Project</th><th class="num">Spend</th><th>Share</th><th class="num">Sessions</th><th>Signals</th></tr></thead>
+          <tbody>
+            <tr><td><b>payments-api</b></td><td class="num">≈ $190</td><td style="width:26%"><div class="pbar"><span style="width:46%" data-sync-width="45%"></span></div><span class="small" data-sync="45%">46%</span></td><td class="num">24</td><td class="small">2 interruptions · 6 rework · 11 errors</td></tr>
+            <tr><td><b>data-pipeline</b></td><td class="num">≈ $82</td><td><div class="pbar"><span style="width:20%"></span></div><span class="small">20%</span></td><td class="num">17</td><td class="small">3 compactions · 4 rework</td></tr>
+            <tr><td><b>docs-site</b></td><td class="num" data-sync="≈ $67">≈ $60</td><td><div class="pbar"><span style="width:15%" data-sync-width="16%"></span></div><span class="small" data-sync="16%">15%</span></td><td class="num" data-sync="20">18</td><td class="small">1 interruption · 2 rework</td></tr>
+            <tr><td><b>mobile-onboarding</b></td><td class="num">≈ $51</td><td><div class="pbar"><span style="width:12%"></span></div><span class="small">12%</span></td><td class="num">14</td><td class="small">1 rejection</td></tr>
+            <tr><td><b>Unassigned</b></td><td class="num">≈ $29</td><td><div class="pbar"><span style="width:7%"></span></div><span class="small">7%</span></td><td class="num">13</td><td class="small">Sessions that could not be matched to a folder</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ===== NEW: Spend by model ===== -->
+      <div class="card" aria-labelledby="model-h">
+        <div class="spread"><h2 id="model-h">Spend by model</h2><span class="small muted">Last 30 days · <span class="tag m">Measured</span></span></div>
+        <div class="stack" role="img" aria-label="Spend by model: Opus 57 percent, Sonnet 31 percent, Haiku 12 percent">
+          <span class="c1" style="width:57%" data-sync-width="56%"></span><span class="c2" style="width:31%" data-sync-width="32%"></span><span class="c3" style="width:12%" data-sync-width="11%"></span>
+        </div>
+        <table style="margin-top:8px">
+          <thead><tr><th>Model</th><th class="num">Spend</th><th style="width:28%">Share</th><th class="num">Sessions</th><th class="num">Avg per session</th></tr></thead>
+          <tbody>
+            <tr><td><span class="sw c1"></span><b>Opus</b></td><td class="num" data-sync="$236">$236</td><td><div class="pbar"><span style="width:57%" data-sync-width="56%"></span></div><span class="small" data-sync="56%">57%</span></td><td class="num">41</td><td class="num">$5.76</td></tr>
+            <tr><td><span class="sw c2"></span><b>Sonnet</b></td><td class="num" data-sync="$135">$128</td><td><div class="pbar"><span style="width:31%" data-sync-width="32%"></span></div><span class="small" data-sync="32%">31%</span></td><td class="num" data-sync="39">37</td><td class="num" data-sync="$3.46">$3.46</td></tr>
+            <tr><td><span class="sw c3"></span><b>Haiku</b></td><td class="num">$48</td><td><div class="pbar"><span style="width:12%" data-sync-width="11%"></span></div><span class="small" data-sync="11%">12%</span></td><td class="num">8</td><td class="num">$6.00</td></tr>
+          </tbody>
+        </table>
+        <p class="small muted" style="margin:10px 0 0">Sessions that used more than one model are counted under each model they used. Spend is the cost Claude Code recorded for each model and is not a bill.</p>
+      </div>
+
+      <!-- ===== NEW: Token usage ===== -->
+      <div class="card" aria-labelledby="token-h">
+        <div class="spread"><h2 id="token-h">Token usage</h2><span class="small muted">Last 30 days · <span class="tag m">Measured</span></span></div>
+        <div class="grid g4" style="margin-bottom:14px">
+          <div class="tok c1"><div class="l"><span class="sw c1"></span>Input</div><div class="v" data-sync="18.7M">18.4M</div><div class="s">New tokens sent to the model</div></div>
+          <div class="tok c2"><div class="l"><span class="sw c2"></span>Output</div><div class="v" data-sync="6.3M">6.2M</div><div class="s">Tokens the model wrote</div></div>
+          <div class="tok c3"><div class="l"><span class="sw c3"></span>Cache reads</div><div class="v" data-sync="418M">412M</div><div class="s">Reused from cache</div></div>
+          <div class="tok c4"><div class="l"><span class="sw c4"></span>Cache writes</div><div class="v" data-sync="31.8M">31.5M</div><div class="s">Stored for reuse</div></div>
+        </div>
+
+        <div class="small muted" style="margin-bottom:6px">Share of tokens by type</div>
+        <div class="stack" role="img" aria-label="Tokens by type: Input 4 percent, Output 1 percent, Cache reads 88 percent, Cache writes 7 percent">
+          <span class="c1" style="width:4%"></span><span class="c2" style="width:1%"></span><span class="c3" style="width:88%"></span><span class="c4" style="width:7%"></span>
+        </div>
+
+        <table style="margin-top:12px">
+          <thead><tr><th>Model</th><th class="num">Input</th><th class="num">Output</th><th class="num">Cache reads</th><th class="num">Cache writes</th></tr></thead>
+          <tbody>
+            <tr><td><span class="sw c1"></span><b>Opus</b></td><td class="num">7.9M</td><td class="num">3.1M</td><td class="num">198M</td><td class="num">15.2M</td></tr>
+            <tr><td><span class="sw c2"></span><b>Sonnet</b></td><td class="num" data-sync="7.9M">7.6M</td><td class="num" data-sync="2.5M">2.4M</td><td class="num" data-sync="162M">156M</td><td class="num" data-sync="12.4M">12.1M</td></tr>
+            <tr><td><span class="sw c3"></span><b>Haiku</b></td><td class="num">2.9M</td><td class="num">0.7M</td><td class="num">58M</td><td class="num">4.2M</td></tr>
+          </tbody>
+        </table>
+        <div class="note" style="margin-top:14px"><b>Cache reads are 88% of your tokens.</b> Reusing context from cache is far cheaper per token than fresh input.</div>
+      </div>
+
+      <div class="card">
+        <div class="spread"><h2>Your current usage window</h2><span class="tag i">Activity only</span></div>
+        <p class="small muted">Compared with your own history, not an official limit.</p>
+        <div class="row" style="gap:28px">
+          <div><div class="muted small">This window</div><b data-sync="≈ $13.10 · 49 messages · 4 sessions">≈ $11.30 · 42 messages · 3 sessions</b></div>
+          <div><div class="muted small">Relative to your busiest windows</div><b data-sync="81%">74%</b></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Summary</h2>
+        <p class="small muted" style="margin:0">Data last updated <span data-last-read>2 minutes ago</span>. Figures are measured from your Claude Code history. Spend is the cost Claude Code recorded for sessions that have ended and is not a bill.</p>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+/* Setup & control nav links to the Settings prototype pages. */
+document.querySelectorAll('.side button[data-href]').forEach(function (b) { b.addEventListener('click', function () { location.href = b.dataset.href + '?consent=granted'; }); });
+
+/* Period chips: single-select. */
+document.querySelectorAll('.filters .chip').forEach(function (c) {
+  c.addEventListener('click', function () {
+    document.querySelectorAll('.filters .chip').forEach(function (o) { o.setAttribute('aria-pressed', o === c ? 'true' : 'false'); });
+  });
+});
+
+/* Sync now: simulated refresh. First sync pulls in "new" data (values in data-sync / data-sync-width / data-sync-height). */
+var btn = document.getElementById('sync-btn'), label = document.getElementById('sync-label'), status = document.getElementById('sync-status'), pulled = false;
+btn.addEventListener('click', function () {
+  if (btn.getAttribute('aria-busy') === 'true') return;
+  btn.setAttribute('aria-busy', 'true'); label.textContent = 'Syncing…'; status.className = 'sync-status'; status.textContent = 'Reading Claude Code history…';
+  setTimeout(function () {
+    var msg = 'Already up to date';
+    if (!pulled) {
+      document.querySelectorAll('[data-sync]').forEach(function (e) { e.textContent = e.dataset.sync; });
+      document.querySelectorAll('[data-sync-width]').forEach(function (e) { e.style.width = e.dataset.syncWidth; });
+      document.querySelectorAll('[data-sync-height]').forEach(function (e) { e.style.height = e.dataset.syncHeight; });
+      pulled = true; msg = 'Synced · 2 new sessions imported';
+    }
+    document.querySelectorAll('[data-last-read]').forEach(function (e) { e.textContent = 'just now'; });
+    btn.removeAttribute('aria-busy'); label.textContent = 'Sync now'; status.className = 'sync-status ok'; status.innerHTML = msg + ' · <span>just now</span>';
+  }, 1300);
+});
+</script>
+</body>
+</html>

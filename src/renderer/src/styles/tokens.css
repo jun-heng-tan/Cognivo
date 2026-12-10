@@ -1,0 +1,93 @@
+/* Namespaced tokens become Tailwind utilities (font-ui, text-sm, rounded-panel, ease-standard, ...). */
+@theme static {
+  --font-*: initial;
+  --font-ui: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --text-*: initial;
+  --text-2xs: 0.6875rem;
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.875rem;
+  --text-md: 0.9375rem;
+  --text-title: 1.125rem; /* dialog titles */
+  --text-lg: 1.375rem;
+  --text-kpi: 1.5rem;
+
+  --leading-*: initial;
+  --leading-ui: 1.45;
+  --leading-prose: 1.6;
+
+  /* One step is 4px, so p-3 is the old --space-3 (12px). */
+  --spacing: 4px;
+
+  --radius-*: initial;
+  --radius-none: 0;
+  --radius-panel: 10px;
+  --radius-control: 8px;
+  --radius-small: 6px;
+  --radius-pill: 999px;
+  --radius-overlay: 12px;
+
+  --ease-*: initial;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Narrow windows are 1000px and below: `max-narrow:` is width < 1001px, `narrow:` is 1001px and up. */
+  --breakpoint-narrow: 1001px;
+
+  --animate-reveal: reveal var(--duration-reveal) ease-out;
+  --animate-sync: sync-spin var(--duration-spin) linear infinite;
+
+  @keyframes reveal {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes sync-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}
+
+/* Values with no Tailwind namespace. Use them as arbitrary values, e.g. min-h-(--control-height). */
+:root {
+  --measure: 72ch;
+
+  --row-padding-y: 10px;
+  --row-padding-x: 8px;
+  --row-height: 40px;
+  --control-height: 36px;
+
+  --border-card: 1px solid var(--color-rule);
+  --focus-ring: 3px solid var(--color-focus);
+  --focus-offset: 2px;
+
+  --duration-state: 120ms;
+  --duration-data: 400ms;
+  --duration-spin: 900ms;
+  --duration-reveal: 300ms;
+
+  --rail-width: 224px;
+  --content-max: 1200px;
+  --gutter: 16px;
+  /* Dialog widths in rem so they scale with text size. Dialogs also cap at 100% of the window. */
+  --dialog-width: 35rem;
+  --dialog-width-wide: 45rem;
+  --dialog-width-xwide: 56rem;
+
+  --mark-size: 0.8em;
+  --mark-gap: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-state: 0ms;
+    --duration-data: 0ms;
+    --duration-reveal: 0ms;
+  }
+}

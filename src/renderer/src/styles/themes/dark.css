@@ -1,0 +1,96 @@
+/* Explicit choice wins; with no data-theme attribute the OS preference applies. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --color-canvas: var(--palette-navy-950);
+  --color-page: var(--palette-navy-950);
+  --color-panel: var(--palette-navy-900-dark);
+  --color-ink: var(--palette-gray-100);
+  --color-ink-muted: var(--palette-gray-400);
+  --color-rule: var(--palette-navy-700);
+  --color-control-border: var(--palette-gray-500-dark);
+  --color-accent: var(--palette-blue-300);
+  --color-accent-ink: var(--palette-navy-950);
+  --color-accent-strong: var(--palette-blue-200);
+  --color-accent-soft: var(--palette-blue-900-soft);
+  --color-focus: var(--color-accent);
+  --color-ok: var(--palette-green-300);
+  --color-warn: var(--palette-amber-300);
+  --color-bad: var(--palette-red-300);
+
+  --color-rail: var(--palette-navy-1000);
+  --color-rail-ink: var(--palette-rail-ink-dark);
+  --color-rail-label: var(--palette-rail-label);
+  --color-rail-hover: var(--palette-rail-hover-dark);
+  --color-rail-current: var(--palette-rail-current-dark);
+  --color-rail-brand: var(--palette-white);
+
+  --color-series-1: var(--palette-blue-300);
+  --color-series-2: var(--palette-teal-300);
+  --color-series-3: var(--palette-orange-300);
+  --color-series-4: var(--palette-purple-300);
+
+  --color-ok-soft: #1d3a2b;
+  --color-on-ok-soft: #9be6bf;
+  --color-warn-soft: #3d2f10;
+  --color-on-warn-soft: #f0c05a;
+  --color-bad-soft: #402022;
+  --color-on-bad-soft: #ff9d94;
+  --color-neutral-soft: #2a3244;
+  --color-on-neutral-soft: #c5ccd8;
+  --color-violet-soft: #33284a;
+  --color-on-violet-soft: #d3b5f5;
+  --color-sky-soft: #1f3350;
+  --color-on-sky-soft: #9cc3ea;
+
+  --shadow-overlay: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+
+    --color-canvas: var(--palette-navy-950);
+    --color-page: var(--palette-navy-950);
+    --color-panel: var(--palette-navy-900-dark);
+    --color-ink: var(--palette-gray-100);
+    --color-ink-muted: var(--palette-gray-400);
+    --color-rule: var(--palette-navy-700);
+    --color-control-border: var(--palette-gray-500-dark);
+    --color-accent: var(--palette-blue-300);
+    --color-accent-ink: var(--palette-navy-950);
+    --color-accent-strong: var(--palette-blue-200);
+    --color-accent-soft: var(--palette-blue-900-soft);
+    --color-focus: var(--color-accent);
+    --color-ok: var(--palette-green-300);
+    --color-warn: var(--palette-amber-300);
+    --color-bad: var(--palette-red-300);
+
+    --color-rail: var(--palette-navy-1000);
+    --color-rail-ink: var(--palette-rail-ink-dark);
+    --color-rail-label: var(--palette-rail-label);
+    --color-rail-hover: var(--palette-rail-hover-dark);
+    --color-rail-current: var(--palette-rail-current-dark);
+    --color-rail-brand: var(--palette-white);
+
+    --color-series-1: var(--palette-blue-300);
+    --color-series-2: var(--palette-teal-300);
+    --color-series-3: var(--palette-orange-300);
+    --color-series-4: var(--palette-purple-300);
+
+    --color-ok-soft: #1d3a2b;
+    --color-on-ok-soft: #9be6bf;
+    --color-warn-soft: #3d2f10;
+    --color-on-warn-soft: #f0c05a;
+    --color-bad-soft: #402022;
+    --color-on-bad-soft: #ff9d94;
+    --color-neutral-soft: #2a3244;
+    --color-on-neutral-soft: #c5ccd8;
+    --color-violet-soft: #33284a;
+    --color-on-violet-soft: #d3b5f5;
+    --color-sky-soft: #1f3350;
+    --color-on-sky-soft: #9cc3ea;
+
+    --shadow-overlay: 0 8px 24px rgba(0, 0, 0, 0.5);
+  }
+}

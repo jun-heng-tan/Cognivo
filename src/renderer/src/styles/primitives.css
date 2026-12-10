@@ -1,0 +1,52 @@
+/* Raw values only. Components must not use these names; use semantic tokens. */
+:root {
+  /* neutrals, light */
+  --palette-white: #ffffff;
+  --palette-gray-50: #f6f7f9;
+  --palette-gray-200: #e2e5ea;
+  --palette-gray-500: #818a9a;
+  --palette-slate-600: #5b6474;
+  --palette-navy-900: #1d2330;
+
+  /* neutrals, dark */
+  --palette-navy-1000: #0d1017;
+  --palette-navy-950: #12161f;
+  --palette-navy-900-dark: #1a202c;
+  --palette-navy-700: #2d3547;
+  --palette-gray-500-dark: #6b7588;
+  --palette-gray-400: #9aa3b2;
+  --palette-gray-100: #e8ebf1;
+
+  /* accent */
+  --palette-blue-600: #2f5bd3;
+  --palette-blue-800: #1d3f9e;
+  --palette-blue-100: #e7edfc;
+  --palette-blue-300: #7b9cf0;
+  --palette-blue-200: #b9c9f7;
+  --palette-blue-900-soft: #253253;
+
+  /* status */
+  --palette-green-700: #1f7a4d;
+  --palette-green-300: #5fd39a;
+  --palette-amber-700: #8a5a00;
+  --palette-amber-300: #f0c05a;
+  --palette-red-700: #b42318;
+  --palette-red-300: #ff8a80;
+
+  /* categorical series */
+  --palette-teal-600: #0e8f8a;
+  --palette-teal-300: #4cc7c0;
+  --palette-orange-600: #c4730a;
+  --palette-orange-300: #f0a64a;
+  --palette-purple-600: #7a3fb0;
+  --palette-purple-300: #c39af0;
+
+  /* sidebar (dark navy in both themes) */
+  --palette-rail-ink: #d7dce5;
+  --palette-rail-hover: #2a3244;
+  --palette-rail-current: #33405a;
+  --palette-rail-label: #8b95a7;
+  --palette-rail-ink-dark: #c5ccd8;
+  --palette-rail-hover-dark: #1e2431;
+  --palette-rail-current-dark: #2b3446;
+}

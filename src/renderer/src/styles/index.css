@@ -1,0 +1,6 @@
+@import 'tailwindcss';
+@import './primitives.css';
+@import './themes/light.css';
+@import './themes/dark.css';
+@import './tokens.css';
+@import './base.css';

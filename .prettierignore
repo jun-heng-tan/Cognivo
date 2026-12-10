@@ -1,0 +1,10 @@
+out
+release
+node_modules
+.claude
+docs
+package-lock.json
+test-results
+playwright-report
+src/main/store/migrations
+prototype

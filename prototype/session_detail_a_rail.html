@@ -1,0 +1,226 @@
+<!doctype html>
+<!-- PROTOTYPE (throwaway). The chosen Phase 2 session detail design (was variant A): a sticky "editor rail" beside the summary.
+     Question: does a permanent edit panel next to the figures feel better than editing in place?
+     Spec: docs/features/Sessions_Spec.md sections 5 and 7.1. Plan: Sessions_Plan.md Phase 2.
+     Stub data only. Nothing is saved. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cognivo Session Detail (A, Editor rail)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="session_detail_shared.css">
+<style>
+.page { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 20px; align-items: start; }
+.rail { position: sticky; top: 16px; display: flex; flex-direction: column; max-height: calc(100vh - 32px); padding: 0; overflow: hidden; }
+.rail-head { padding: 14px 16px 10px; border-bottom: 1px solid var(--line); }
+.rail-body { padding: 14px 16px; overflow-y: auto; display: grid; gap: 16px; }
+.rail-foot { padding: 12px 16px; border-top: 1px solid var(--line); background: var(--surface); display: grid; gap: 10px; }
+.rail-foot .actions { display: flex; gap: 8px; }
+.rail-foot .actions .btn:first-child { flex: 1; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--edit); margin-right: 6px; }
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--gap); margin-bottom: var(--gap); }
+.kpi .l { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; gap: 6px; align-items: flex-start; }
+.kpi .v { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 4px 0 2px; }
+.sec { margin-bottom: var(--gap); }
+.toks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 12px; }
+.tok { border: 1px solid var(--line); border-top: 3px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.tok { background: var(--surface); }
+.tok.c1 { border-top-color: var(--s1); } .tok.c2 { border-top-color: var(--s2); } .tok.c3 { border-top-color: var(--s3); } .tok.c4 { border-top-color: var(--s4); }
+.tok .l { font-size: 12px; font-weight: 600; color: var(--muted); } .tok .v { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.bl { display: grid; grid-template-columns: 70px 1fr 40px; gap: 10px; align-items: center; margin: 7px 0; font-size: 13px; }
+.bl .n { text-align: right; font-variant-numeric: tabular-nums; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); }
+.live-title { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.meta { margin: 6px 0 14px; display: flex; gap: 6px 16px; flex-wrap: wrap; color: var(--muted); font-size: 13px; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: var(--gap); }
+.tabs button { background: none; border: 0; border-bottom: 3px solid transparent; font: inherit; font-weight: 600; color: var(--muted); padding: 8px 16px; cursor: pointer; margin-bottom: -1px; }
+.tabs button[aria-selected="true"] { color: var(--accent-ink); border-bottom-color: var(--accent); }
+.tabs button:hover { color: var(--ink); }
+table.ut { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.ut th { font-size: 12px; color: var(--muted); font-weight: 600; text-align: left; padding: 6px 6px; border-bottom: 1px solid var(--line); }
+table.ut td { padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+table.ut .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; width: 110px; }
+.stackcards { display: grid; gap: var(--gap); }
+.phase4 { font-size: 11px; font-weight: 600; color: var(--muted); border: 1px dashed var(--muted); border-radius: 999px; padding: 1px 8px; margin-left: 6px; vertical-align: 2px; }
+table.ut .share { width: 36%; }
+table.ut td.share { display: table-cell; }
+table.ut td.share .pbar { display: inline-block; width: calc(100% - 42px); vertical-align: middle; }
+table.ut td.share .pct { display: inline-block; width: 38px; text-align: right; font-size: 12px; color: var(--muted); }
+table.ut tr.rest td:first-child { color: var(--muted); }
+table.ut tfoot td { font-weight: 700; border-bottom: 0; border-top: 1px solid var(--line); }
+@media (max-width: 1100px) { .page { grid-template-columns: 1fr; } .rail { position: static; max-height: none; } .kpis, .toks { grid-template-columns: 1fr 1fr; } .two { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="shell">
+  <nav class="side" aria-label="Main">
+    <div class="brand">Cognivo</div>
+    <div class="side-group">See</div>
+    <button type="button" data-href="overview_page.html">Overview</button>
+    <button type="button" aria-current="page">Sessions</button>
+    <button type="button">Projects</button>
+    <button type="button">Usage &amp; limits</button>
+    <div class="side-group">Improve</div>
+    <button type="button">Prompt insights</button>
+    <button type="button">Skills</button>
+    <div class="side-group">Setup &amp; control</div>
+    <button type="button" data-href="data_privacy_page.html">Data &amp; privacy</button>
+    <button type="button" data-href="sources_sync_page.html">Sources &amp; sync</button>
+    <button type="button" data-href="diagnostics_page.html">Diagnostics</button>
+    <div class="side-foot">Runs only on this computer.</div>
+  </nav>
+
+  <main class="main">
+    <button class="back" type="button" data-href="cognivo-prototype.html">← Back to Sessions</button>
+
+    <div class="page">
+      <!-- ============ Rail: every editable field, one Update ============ -->
+      <aside class="card rail" aria-label="Your labels for this session">
+        <div class="rail-head">
+          <h2 style="margin:0">Your labels</h2>
+          <div class="small muted">Saved only in Cognivo. Claude’s files are never changed.</div>
+        </div>
+        <div class="rail-body">
+          <div data-field="title" data-nohint></div>
+          <div data-field="project"></div>
+          <div data-field="taskTypes"></div>
+          <div data-field="task"></div>
+          <div data-field="tags"></div>
+          <div data-field="rating"></div>
+          <div data-field="note"></div>
+        </div>
+        <div class="rail-foot">
+          <div class="small" data-show="dirty" hidden style="font-weight:600"><span class="dot"></span><span data-bind="count"></span></div>
+          <div class="small muted" data-show="clean" data-bind="status"></div>
+          <div class="actions">
+            <button class="btn" type="button" data-action="update">Update</button>
+            <button class="btn ghost" type="button" data-action="discard">Discard</button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- ============ Right side: heading + tabs ============ -->
+      <div>
+        <div class="live-title"><h1 id="title-live">Fix login redirect</h1></div>
+        <div class="meta">
+          <span>Started Tue 18 Nov 2026, 14:05</span>
+          <span>1 h 12 min</span>
+          <span>Folder <code>~/code/payments-api</code></span>
+          <span>Branch <code>fix/login-redirect</code></span>
+        </div>
+
+        <div class="tabs" role="tablist" aria-label="Session views">
+          <button role="tab" id="t-overview" aria-controls="p-overview" aria-selected="true" type="button">Overview</button>
+          <button role="tab" id="t-turns" aria-controls="p-turns" aria-selected="false" type="button">Turns</button>
+        </div>
+
+        <section id="p-overview" role="tabpanel" aria-labelledby="t-overview">
+          <div class="kpis">
+            <div class="card kpi"><div class="l">Estimated cost <span class="cert estimated">Estimated</span></div><div class="v">≈ $6.20</div><div class="small muted">2 unpriced responses left out</div></div>
+            <div class="card kpi"><div class="l">Total tokens <span class="cert measured">Measured</span></div><div class="v">2.63M</div><div class="small muted">88% cache reads</div></div>
+            <div class="card kpi"><div class="l">Active time <span class="cert measured">Measured</span></div><div class="v">48 min</div><div class="small muted">of 1 h 12 min elapsed</div></div>
+            <div class="card kpi"><div class="l">Errored tool calls <span class="cert measured">Measured</span></div><div class="v">2 <span class="small muted" style="font-weight:400">of 40</span></div><div class="small muted">8 typed prompts</div></div>
+          </div>
+
+          <div class="card sec">
+            <div class="spread"><h2 style="margin:0">Tokens by type</h2><span class="cert measured">Measured</span></div>
+            <div class="stack" style="margin-top:12px" role="img" aria-label="Cache read 88%, input 7%, cache write 4%, output 2%">
+              <span class="c3" style="width:87.9%"></span><span class="c1" style="width:6.9%"></span><span class="c4" style="width:3.7%"></span><span class="c2" style="width:1.6%"></span>
+            </div>
+            <div class="toks">
+              <div class="tok c1"><div class="l">Input</div><div class="v">182K</div></div>
+              <div class="tok c2"><div class="l">Output</div><div class="v">41K</div></div>
+              <div class="tok c3"><div class="l">Cache read</div><div class="v">2.31M</div></div>
+              <div class="tok c4"><div class="l">Cache write</div><div class="v">96K</div></div>
+            </div>
+          </div>
+
+          <div class="stackcards sec">
+            <div class="card">
+              <div class="spread"><h2 style="margin:0">Skills <span class="phase4">Arrives in Phase 4</span></h2><span class="cert estimated">Estimated</span></div>
+              <p class="small muted" style="margin:4px 0 8px">Responses Claude Code attributed to each skill, including the subagents it started. Tokens are measured; cost is an estimate.</p>
+              <table class="ut">
+                <thead><tr><th>Skill</th><th class="num">Tokens</th><th class="num">Cost</th><th class="share">Share of cost</th></tr></thead>
+                <tbody>
+                  <tr><td><span class="skill">debugging</span></td><td class="num">610K</td><td class="num">≈ $1.84<br><span class="small muted">incl. $0.41 subagents</span></td><td class="share"><div class="pbar"><span style="width:30%"></span></div><span class="pct">30%</span></td></tr>
+                  <tr><td><span class="skill">test-driven-development</span></td><td class="num">290K</td><td class="num">≈ $0.93<br><span class="small muted">incl. $0.12 subagents</span></td><td class="share"><div class="pbar"><span style="width:15%"></span></div><span class="pct">15%</span></td></tr>
+                  <tr class="rest"><td>No skill</td><td class="num">1.73M</td><td class="num">≈ $3.43</td><td class="share"><div class="pbar"><span style="width:55%"></span></div><span class="pct">55%</span></td></tr>
+                </tbody>
+                <tfoot><tr><td>Total</td><td class="num">2.63M</td><td class="num">≈ $6.20</td><td></td></tr></tfoot>
+              </table>
+            </div>
+            <div class="card">
+              <div class="spread"><h2 style="margin:0">Models</h2><span class="cert estimated">Estimated</span></div>
+              <p class="small muted" style="margin:4px 0 8px">Tokens are measured; cost is an estimate at API list prices.</p>
+              <table class="ut">
+                <thead><tr><th>Model</th><th class="num">Tokens</th><th class="num">Cost</th><th class="share">Share of cost</th></tr></thead>
+                <tbody>
+                  <tr><td>Opus</td><td class="num">2.31M</td><td class="num">≈ $5.48</td><td class="share"><div class="pbar"><span style="width:88%"></span></div><span class="pct">88%</span></td></tr>
+                  <tr><td>Haiku</td><td class="num">320K</td><td class="num">≈ $0.72</td><td class="share"><div class="pbar"><span style="width:12%"></span></div><span class="pct">12%</span></td></tr>
+                </tbody>
+                <tfoot><tr><td>Total</td><td class="num">2.63M</td><td class="num">≈ $6.20</td><td></td></tr></tfoot>
+              </table>
+            </div>
+          </div>
+
+          <div class="two sec">
+            <div class="card">
+              <div class="spread"><h2 style="margin:0">Tool calls</h2><span class="cert measured">Measured</span></div>
+              <div class="small muted" style="margin:4px 0 8px">40 calls · 2 errored</div>
+              <div class="bl"><span>Read</span><div class="pbar"><span style="width:100%"></span></div><span class="n">14</span></div>
+              <div class="bl"><span>Bash</span><div class="pbar"><span style="width:79%"></span></div><span class="n">11</span></div>
+              <div class="bl"><span>Edit</span><div class="pbar"><span style="width:64%"></span></div><span class="n">9</span></div>
+              <div class="bl"><span>Grep</span><div class="pbar"><span style="width:29%"></span></div><span class="n">4</span></div>
+              <div class="bl"><span>Skill</span><div class="pbar"><span style="width:14%"></span></div><span class="n">2</span></div>
+            </div>
+            <div class="card">
+              <h2>Code and turns</h2>
+              <table class="kv"><tbody>
+                <tr><td>Lines</td><td><span style="color:var(--smooth)">+112</span> / <span style="color:var(--rough)">−48</span> <span class="cert measured">Measured</span></td></tr>
+                <tr><td>Turns</td><td>8 typed prompts <span class="cert measured">Measured</span></td></tr>
+                <tr><td>Duration</td><td>1 h 12 min <span class="cert measured">Measured</span></td></tr>
+              </tbody></table>
+            </div>
+          </div>
+
+          <div class="card sec">
+            <h2>Session details</h2>
+            <table class="kv"><tbody>
+              <tr><td>Started</td><td>Tue 18 Nov 2026, 14:05</td></tr>
+              <tr><td>Last activity</td><td>Tue 18 Nov 2026, 15:17</td></tr>
+              <tr><td>Folder</td><td><code>~/code/payments-api</code> <span class="small muted">gives the default project</span></td></tr>
+              <tr><td>Branch</td><td><code>fix/login-redirect</code></td></tr>
+              <tr><td>Session ID</td><td><code>3f9c1a7e-52b0-4c1d-9a64-0d7e2b81c5aa</code></td></tr>
+            </tbody></table>
+          </div>
+        </section>
+
+        <section id="p-turns" role="tabpanel" aria-labelledby="t-turns" hidden>
+          <div class="card" style="text-align:center;padding:40px 20px">
+            <h2>Turn by turn</h2>
+            <p class="muted" style="max-width:56ch;margin:0 auto">The turn list and message viewer arrive in a later phase. Message text is read from Claude’s files on demand and is never stored.</p>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="session_detail_shared.js"></script>
+<script>
+  SD.mountFields();
+  SD.wireNav();
+  document.querySelectorAll('.tabs [role=tab]').forEach(t => t.addEventListener('click', () => {
+    document.querySelectorAll('.tabs [role=tab]').forEach(o => {
+      const on = o === t; o.setAttribute('aria-selected', on);
+      document.getElementById(o.getAttribute('aria-controls')).hidden = !on;
+    });
+  }));
+  // Live heading: shows the title that would win, edited or not.
+  SD.onChange(s => { document.getElementById('title-live').textContent = (s.draft.title || '').trim() || 'Login redirect loop'; });
+</script>
+</body>
+</html>

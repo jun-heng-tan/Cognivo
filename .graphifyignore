@@ -1,0 +1,5 @@
+# Skill docs, templates and fixtures are tooling, not the app. Indexing them
+# adds template code (e.g. electron-base/templates/main.ts) to the code graph
+# and skill prose to the communities, which pollutes "what calls X" queries.
+.claude/skills/
+.claude/orchestrator/

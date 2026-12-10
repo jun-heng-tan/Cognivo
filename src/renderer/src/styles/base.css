@@ -1,0 +1,48 @@
+@layer base {
+  body {
+    margin: 0;
+    background: var(--color-page);
+    color: var(--color-ink);
+    font-family: var(--font-ui);
+    font-size: var(--text-base);
+    font-weight: 400;
+    line-height: var(--leading-ui);
+    font-variant-numeric: tabular-nums;
+  }
+
+  h1 {
+    font-size: var(--text-lg);
+    font-weight: 700;
+    margin: 0;
+  }
+
+  h2 {
+    font-size: var(--text-md);
+    font-weight: 700;
+    margin: 0 0 calc(var(--spacing) * 3);
+  }
+
+  p {
+    margin: 0 0 calc(var(--spacing) * 2);
+  }
+
+  ::placeholder {
+    color: var(--color-ink-muted);
+    opacity: 1;
+  }
+
+  :focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-offset);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition-duration: 0ms !important;
+      animation-duration: 0ms !important;
+      animation-iteration-count: 1 !important;
+    }
+  }
+}

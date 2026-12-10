@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cognivo Diagnostics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+
+/* ---------- Tokens ---------- */
+:root {
+  --bg: #f6f7f9; --surface: #ffffff; --ink: #1d2330; --muted: #5b6474; --line: #e2e5ea;
+  --accent: #2f5bd3; --accent-ink: #1d3f9e; --accent-soft: #e7edfc;
+  --smooth: #1f7a4d; --mixed: #8a5a00; --rough: #b42318; --na: #5b6474;
+  --side: #1d2330; --side-ink: #d7dce5; --side-hover: #2a3244; --side-current: #33405a;
+  --ok-bg: #dff5ea; --ok-ink: #145c39; --wait-bg: #e9edf5; --wait-ink: #34405a;
+  --warn-bg: #fff4e0; --warn-ink: #4a3000; --warn-line: #8a5a00; --bad-bg: #fdecea; --bad-ink: #912018;
+  --s1: #2f5bd3; --s2: #0e8f8a; --s3: #c4730a; --s4: #7a3fb0;
+  --radius: 10px; --gap: 16px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12161f; --surface: #1a202c; --ink: #e8ebf1; --muted: #9aa3b2;
+    --line: #2d3547; --accent: #7b9cf0; --accent-ink: #b9c9f7; --accent-soft: #253253;
+    --smooth: #5fd39a; --mixed: #f0c05a; --rough: #ff8a80; --na: #9aa3b2;
+    --side: #0d1017; --side-ink: #c5ccd8; --side-hover: #1e2431; --side-current: #2b3446;
+    --ok-bg: #173a2b; --ok-ink: #5fd39a; --wait-bg: #252d3f; --wait-ink: #b9c4dc;
+    --warn-bg: #3a2e12; --warn-ink: #f4dca4; --warn-line: #f0c05a; --bad-bg: #3d1d1a; --bad-ink: #ffb4ab;
+    --s1: #7b9cf0; --s2: #4cc7c0; --s3: #f0a64a; --s4: #c39af0;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12161f; --surface: #1a202c; --ink: #e8ebf1; --muted: #9aa3b2;
+  --line: #2d3547; --accent: #7b9cf0; --accent-ink: #b9c9f7; --accent-soft: #253253;
+  --smooth: #5fd39a; --mixed: #f0c05a; --rough: #ff8a80; --na: #9aa3b2;
+  --side: #0d1017; --side-ink: #c5ccd8; --side-hover: #1e2431; --side-current: #2b3446;
+  --ok-bg: #173a2b; --ok-ink: #5fd39a; --wait-bg: #252d3f; --wait-ink: #b9c4dc;
+  --warn-bg: #3a2e12; --warn-ink: #f4dca4; --warn-line: #f0c05a; --bad-bg: #3d1d1a; --bad-ink: #ffb4ab;
+  --s1: #7b9cf0; --s2: #4cc7c0; --s3: #f0a64a; --s4: #c39af0;
+}
+
+/* ---------- Base ---------- */
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Inter, system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--ink); font-size: 14px; line-height: 1.45; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+h1 { font-size: 22px; margin: 0; }
+h2 { font-size: 15px; margin: 0 0 12px; }
+p { margin: 0 0 10px; }
+a { color: var(--accent); }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+[hidden] { display: none !important; }
+
+/* ---------- Shell ---------- */
+.shell { display: grid; grid-template-columns: 224px 1fr; min-height: 100vh; }
+.side { background: var(--side); color: var(--side-ink); padding: 20px 12px; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+.brand { color: #fff; font-weight: 700; font-size: 17px; padding: 0 10px 14px; letter-spacing: .01em; }
+.side-group { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #8b95a7; padding: 14px 10px 6px; }
+.side button { display: block; width: 100%; text-align: left; background: none; border: 0; color: inherit; font: inherit; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+.side button:hover { background: var(--side-hover); }
+.side button[aria-current="page"] { background: var(--side-current); color: #fff; font-weight: 600; }
+.side-foot { margin-top: 18px; padding: 10px; font-size: 12px; color: #8b95a7; }
+.main { padding: 24px 32px 96px; min-width: 0; max-width: 1200px; }
+
+/* ---------- Page header ---------- */
+.pagebar { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+.sync { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.sync-btn { display: inline-flex; align-items: center; gap: 8px; }
+.sync-btn svg { width: 15px; height: 15px; }
+.sync-btn[aria-busy="true"] { opacity: .85; cursor: progress; }
+.sync-btn[aria-busy="true"] svg { animation: spin .9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .sync-btn[aria-busy="true"] svg, .spinner { animation: none; } }
+.sync-status { font-size: 12px; color: var(--muted); min-height: 17px; }
+.sync-status.ok { color: var(--smooth); }
+
+/* ---------- Layout helpers ---------- */
+.grid { display: grid; gap: var(--gap); }
+.g4 { grid-template-columns: repeat(4, 1fr); }
+.g3 { grid-template-columns: 2fr 1fr; }
+.g2 { grid-template-columns: 1fr 1fr; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--gap); margin-bottom: var(--gap); }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.spread { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.end { justify-content: flex-end; }
+@media (max-width: 1000px) { .g4 { grid-template-columns: 1fr 1fr; } .g3, .g2 { grid-template-columns: 1fr; } .shell { grid-template-columns: 1fr; } .side { position: static; height: auto; } .main { padding: 20px 16px 96px; } .sync { align-items: flex-start; } }
+
+/* ---------- Components ---------- */
+.kpi .v { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.kpi .l { color: var(--muted); font-size: 12px; }
+.tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border: 1px solid currentColor; border-radius: 999px; white-space: nowrap; vertical-align: 1px; }
+.tag.m { color: var(--smooth); } .tag.d { color: var(--accent); } .tag.i { color: var(--s4); } .tag.e { color: var(--mixed); }
+.pbar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
+.pbar span { display: block; height: 100%; background: var(--accent); transition: width .3s; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; color: var(--muted); font-weight: 600; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+tbody tr:last-child td { border-bottom: 0; }
+.btn { background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 8px 14px; font: inherit; font-weight: 600; cursor: pointer; }
+:root[data-theme="dark"] .btn:not(.ghost):not(.danger) { color: #12161f; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn:not(.ghost):not(.danger) { color: #12161f; } }
+.btn.ghost { background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
+.btn.danger { background: var(--surface); color: var(--rough); border: 1px solid var(--rough); }
+.btn.sm { padding: 4px 10px; font-size: 12px; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+input[type="text"], input[type="number"], select { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); }
+input:disabled, select:disabled { opacity: .5; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip { font: inherit; font-size: 13px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 5px 12px; cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.note { background: var(--accent-soft); border-left: 3px solid var(--accent); padding: 10px 12px; border-radius: 6px; font-size: 13px; color: var(--ink); }
+.note.warn { background: var(--warn-bg); border-left-color: var(--warn-line); color: var(--warn-ink); }
+.note.bad { background: var(--bad-bg); border-left-color: var(--rough); color: var(--bad-ink); }
+.status { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: var(--line); color: var(--ink); white-space: nowrap; }
+.status.active { background: var(--ok-bg); color: var(--ok-ink); }
+.status.wait { background: var(--wait-bg); color: var(--wait-ink); }
+.status.stale { background: var(--warn-bg); color: var(--warn-ink); }
+.status.bad { background: var(--bad-bg); color: var(--bad-ink); }
+.status.off { background: var(--line); color: var(--muted); }
+.radio-card { border: 1px solid var(--line); border-radius: 10px; padding: 12px; cursor: pointer; background: var(--surface); }
+.radio-card[aria-checked="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.radio-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.kv td:first-child { color: var(--muted); width: 36%; }
+.field-msg { font-size: 12px; margin-top: 6px; min-height: 17px; }
+.field-msg.err { color: var(--rough); } .field-msg.warn { color: var(--mixed); } .field-msg.ok { color: var(--smooth); }
+.lbl { display: block; font-size: 12px; color: var(--muted); font-weight: 600; margin-bottom: 4px; }
+ul.tight { margin: 0 0 10px; padding-left: 18px; } ul.tight li { margin-bottom: 4px; }
+.inert-wrap.off { opacity: .55; }
+
+/* ---------- Dialog (shared) ---------- */
+.scrim { position: fixed; inset: 0; background: rgba(13,16,23,.55); display: grid; place-items: center; padding: 16px; z-index: 50; }
+.dialog { background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; width: min(560px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; padding: 22px; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+.dialog h2 { font-size: 17px; margin-bottom: 10px; }
+.dialog .actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
+.spinner { width: 18px; height: 18px; border: 3px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .9s linear infinite; display: inline-block; vertical-align: -3px; }
+
+/* ---------- Toast + prototype bar ---------- */
+.toast { position: fixed; left: 50%; bottom: 76px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 9px 16px; border-radius: 8px; font-size: 13px; z-index: 70; box-shadow: 0 6px 24px rgba(0,0,0,.3); max-width: calc(100vw - 32px); }
+.demo { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; background: #0d1017; color: #e8ebf1; padding: 8px 12px; border-radius: 999px; box-shadow: 0 6px 24px rgba(0,0,0,.35); font-size: 12px; max-width: calc(100vw - 24px); }
+.demo b { font-weight: 600; color: #8b95a7; text-transform: uppercase; letter-spacing: .05em; font-size: 11px; }
+.demo button { font: inherit; font-size: 12px; background: transparent; color: #e8ebf1; border: 1px solid #3a4560; border-radius: 999px; padding: 3px 11px; cursor: pointer; }
+.demo button[aria-pressed="true"] { background: #7b9cf0; border-color: #7b9cf0; color: #12161f; font-weight: 700; }
+
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <nav class="side" aria-label="Main">
+    <div class="brand">Cognivo</div>
+    <div class="side-group">See</div>
+    <button type="button" data-page="Overview" data-href="overview_page.html">Overview</button>
+    <button type="button" data-page="Sessions">Sessions</button>
+    <button type="button" data-page="Projects">Projects</button>
+    <button type="button" data-page="Usage &amp; limits">Usage &amp; limits</button>
+    <div class="side-group">Improve</div>
+    <button type="button" data-page="Prompt insights">Prompt insights</button>
+    <button type="button" data-page="Skills">Skills</button>
+    <button type="button" data-page="AI tagging">AI tagging</button>
+    <div class="side-group">Setup &amp; control</div>
+    <button type="button" data-settings="1" data-href="data_privacy_page.html">Data &amp; privacy</button>
+    <button type="button" data-settings="1" data-href="sources_sync_page.html">Sources &amp; sync</button>
+    <button type="button" data-settings="1" data-href="diagnostics_page.html" aria-current="page">Diagnostics</button>
+    <div class="side-foot" id="side-foot">Runs only on this computer.</div>
+  </nav>
+
+  <main class="main">
+    <section aria-labelledby="dg-h">
+      <div class="pagebar">
+        <div>
+          <h1 id="dg-h">Diagnostics</h1>
+          <p class="muted" style="margin:4px 0 0">Logs and version information for troubleshooting. Always available, whatever the consent state.</p>
+        </div>
+      </div>
+
+      <div class="note warn" id="consent-notice" role="status" hidden style="margin-bottom:16px">
+        <div class="spread"><span class="msg"></span><button class="btn" type="button">Grant consent</button></div>
+      </div>
+
+      <div class="grid g2">
+        <div class="card">
+          <h2>Logs</h2>
+          <label class="lbl">Log folder</label>
+          <div class="row"><code style="flex:1;min-width:200px;padding:7px 9px">~/Library/Logs/Cognivo</code><button class="btn ghost" type="button" id="reveal">Reveal in Finder</button></div>
+        </div>
+
+        <div class="card">
+          <h2>Version information</h2>
+          <table class="kv"><tbody>
+            <tr><td>App version</td><td><code>0.4.0</code></td></tr>
+            <tr><td>Database schema version</td><td><code>12</code></td></tr>
+          </tbody></table>
+        </div>
+      </div>
+
+    </section>
+  </main>
+</div>
+<div class="scrim" id="scrim" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-t">
+    <h2 id="dlg-t"></h2>
+    <div id="dlg-body"></div>
+    <div id="dlg-typed-wrap" hidden style="margin-top:12px"><label class="lbl" for="dlg-typed" id="dlg-typed-lbl"></label><input type="text" id="dlg-typed" autocomplete="off" style="width:100%"></div>
+    <div class="actions" id="dlg-actions"></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<div class="demo" id="demo" role="group" aria-label="Prototype controls">
+  <b>Prototype · consent</b>
+  <button type="button" data-c="none" aria-pressed="false">Not granted</button>
+  <button type="button" data-c="granted" aria-pressed="false">Granted</button>
+  <button type="button" data-c="revoked" aria-pressed="false">Revoked</button>
+  <button type="button" data-c="outdated" aria-pressed="false">Outdated</button>
+</div>
+<script>
+
+var $ = function (s, r) { return (r || document).querySelector(s); };
+var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+/* ---- Consent state (URL param keeps it across pages): none | granted | revoked | outdated ---- */
+var CONSENT = (new URLSearchParams(location.search).get('consent')) || 'granted';
+if (['none', 'granted', 'revoked', 'outdated'].indexOf(CONSENT) < 0) CONSENT = 'granted';
+function granted() { return CONSENT === 'granted'; }
+function scenarioFor() { return CONSENT === 'none' ? 'first' : CONSENT === 'outdated' ? 'outdated' : 'returning'; }
+function go(href, extra) {
+  var q = new URLSearchParams(extra || {}); q.set('consent', CONSENT);
+  location.href = href + '?' + q.toString();
+}
+function setConsent(s) {
+  CONSENT = s;
+  try { var u = new URL(location.href); u.searchParams.set('consent', s); history.replaceState(null, '', u); } catch (e) {}
+  applyConsentChrome();
+  if (window.onConsent) window.onConsent();
+}
+function applyConsentChrome() {
+  $$('#demo [data-c]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.c === CONSENT ? 'true' : 'false'); });
+  var foot = $('#side-foot');
+  if (foot) foot.innerHTML = granted() ? 'Runs only on this computer. Last read <span>2 min ago</span>.' : 'Runs only on this computer. <b>Not reading history</b> until consent is granted.';
+  $$('[data-gated]').forEach(function (e) { e.inert = !granted(); e.classList.toggle('off', !granted()); });
+  var n = $('#consent-notice');
+  if (n) {
+    n.hidden = granted();
+    var msg = {
+      none: ['Consent has not been granted yet.', 'Cognivo is not reading your Claude history. Grant consent to set up a source and start syncing.'],
+      revoked: ['Consent was revoked.', 'Your stored data and settings are kept, but hidden until you grant consent again. Syncing is stopped.'],
+      outdated: ['The consent policy has changed.', 'Review what is read and stored, then consent again. Until then, Cognivo is treated as not granted.']
+    }[CONSENT];
+    if (msg) n.querySelector('.msg').innerHTML = '<b>' + msg[0] + '</b> ' + msg[1];
+    var gb = n.querySelector('button'); if (gb) gb.textContent = CONSENT === 'revoked' ? 'Re-grant consent' : 'Grant consent';
+  }
+}
+function initChrome() {
+  $$('.side button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var h = b.dataset.href;
+      if (b.dataset.settings === '1') { go(h); return; }
+      if (!granted()) { go('consent_flow_page.html', { scenario: scenarioFor(), target: b.dataset.page }); return; }
+      if (h) go(h); else toast(b.textContent + ' is not part of this prototype');
+    });
+  });
+  $$('#demo [data-c]').forEach(function (b) { b.addEventListener('click', function () { setConsent(b.dataset.c); }); });
+  var gb = $('#consent-notice button');
+  if (gb) gb.addEventListener('click', function () { go('consent_flow_page.html', { scenario: scenarioFor() }); });
+  applyConsentChrome();
+}
+
+/* ---- Toast ---- */
+var toastTimer;
+function toast(msg) {
+  var t = $('#toast'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, 3200);
+}
+
+/* ---- Dialog: openDialog({title, body, confirm, danger, typed, cancel, onConfirm}) ---- */
+var dlgOpts = null, dlgReturn = null;
+function openDialog(o) {
+  dlgOpts = o; dlgReturn = document.activeElement;
+  $('#dlg-t').textContent = o.title;
+  $('#dlg-body').innerHTML = o.body;
+  var tw = $('#dlg-typed-wrap'), ti = $('#dlg-typed');
+  tw.hidden = !o.typed; ti.value = '';
+  if (o.typed) $('#dlg-typed-lbl').innerHTML = 'Type <b>' + o.typed + '</b> to confirm';
+  var a = $('#dlg-actions'); a.innerHTML = '';
+  if (o.cancel !== false) { var c = document.createElement('button'); c.type = 'button'; c.className = 'btn ghost'; c.textContent = o.cancel || 'Cancel'; c.onclick = closeDialog; a.appendChild(c); }
+  var ok = document.createElement('button'); ok.type = 'button'; ok.className = 'btn' + (o.danger ? ' danger' : ''); ok.textContent = o.confirm || 'Confirm'; ok.id = 'dlg-ok';
+  ok.disabled = !!o.typed;
+  ok.onclick = function () { var f = o.onConfirm; closeDialog(true); if (f) f(); };
+  a.appendChild(ok);
+  ti.oninput = function () { ok.disabled = ti.value !== o.typed; };
+  $('#scrim').hidden = false;
+  (o.typed ? ti : $('#dlg-actions button')).focus();
+}
+function closeDialog(keepFocus) { $('#scrim').hidden = true; dlgOpts = null; if (dlgReturn && dlgReturn.focus && keepFocus !== true) dlgReturn.focus(); }
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && dlgOpts && dlgOpts.cancel !== false) closeDialog(); });
+
+
+$('#reveal').addEventListener('click', function () { toast('Finder opens at ~/Library/Logs/Cognivo'); });
+window.onConsent = function () { /* diagnostics work in every consent state */ };
+initChrome();
+
+</script>
+</body>
+</html>

@@ -1,0 +1,242 @@
+<!doctype html>
+<!-- PROTOTYPE (throwaway). Phase 3, finalized: bulk edit from variant B (table, selection bar above it, two-pane modal,
+     confirmation dialog) + Settings → Labels from variant A (tabs, add, per-row rename and delete saved on confirm).
+     Choosing a value in bulk edit only STAGES it. Only Update (then the confirmation) changes sessions.
+     Names added in Labels are kept while unused (Sessions_Plan.md D15). No merge.
+     Spec: docs/features/Sessions_Spec.md sections 5.1 and 6.3. Plan: Sessions_Plan.md Phase 3.
+     Stub data only. Nothing is saved. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cognivo Phase 3 (Final)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="session_detail_shared.css">
+<link rel="stylesheet" href="sessions_p3_shared.css">
+</head>
+<body>
+<div class="shell">
+  <nav class="side" aria-label="Main">
+    <div class="brand">Cognivo</div>
+    <div class="side-group">See</div>
+    <button type="button">Overview</button>
+    <button type="button" data-go="sessions" aria-current="page">Sessions</button>
+    <button type="button">Projects</button>
+    <button type="button">Usage &amp; limits</button>
+    <div class="side-group">Improve</div>
+    <button type="button">Prompt insights</button>
+    <button type="button">Skills</button>
+    <div class="side-group">Setup &amp; control</div>
+    <button type="button" data-go="labels">Labels</button>
+    <button type="button">Data &amp; privacy</button>
+    <button type="button">Sources &amp; sync</button>
+    <button type="button">Diagnostics</button>
+    <div class="side-foot">Runs only on this computer.</div>
+  </nav>
+
+  <main class="main">
+    <!-- ============ Sessions list ============ -->
+    <section class="view" id="v-sessions">
+      <div class="pagehead"><div><h1>Sessions</h1><div class="muted small">Page 1 of 12 · newest first</div></div></div>
+      <div class="filters" id="filters" aria-label="Filters (not part of this prototype)">
+        <span class="search">Search title, task, tags, note, project</span>
+        <span class="chip">Project</span><span class="chip">Task type</span><span class="chip">Tag</span><span class="chip">Rating</span><span class="chip">Date range</span>
+      </div>
+      <div class="selbar" id="selbar" role="region" aria-label="Selected sessions" style="margin-bottom:12px" hidden>
+        <strong id="selcount"></strong>
+        <button class="btn link" type="button" id="selclear">Clear selection</button>
+        <span class="grow"></span>
+        <button class="btn" type="button" id="edit" style="background:var(--surface);color:var(--ink)">Edit labels…</button>
+      </div>
+      <div class="card" style="padding:0;overflow-x:auto"><table class="dt" id="tbl"></table></div>
+    </section>
+
+    <!-- ============ Settings → Labels ============ -->
+    <section class="view" id="v-labels" hidden>
+      <div class="pagehead"><div><div class="eyebrow">Settings</div><h1>Labels</h1></div></div>
+      <p class="muted">Add, rename or delete the names you use on sessions. A rename applies to every session using the name. Each change is saved as soon as you confirm it.</p>
+      <div class="tabs" role="tablist" id="tabs"></div>
+      <div class="card" id="lpanel" role="tabpanel"></div>
+      <p class="vnote" style="margin-top:10px">Names you add stay until you delete them, even when no session uses them. Merging two names is not supported: a name that already exists cannot be used for another.</p>
+    </section>
+  </main>
+</div>
+
+<!-- Bulk edit modal: pick a field, edit it -->
+<dialog class="p3 wide" id="bulk" aria-labelledby="bulk-t">
+  <div class="m-head">
+    <div><h2 id="bulk-t"></h2><div class="small muted">Choosing a value only stages it. Nothing is saved until you press Update.</div></div>
+    <button class="m-x" type="button" id="bulk-x" aria-label="Close">×</button>
+  </div>
+  <div class="md">
+    <div class="md-nav" id="nav" role="tablist" aria-label="Fields"></div>
+    <div class="md-main" id="main" role="tabpanel"></div>
+  </div>
+  <div class="m-foot">
+    <div class="staged" id="bulk-status" aria-live="polite"></div>
+    <div class="row acts"><button class="btn ghost" type="button" id="b-cancel">Cancel</button><button class="btn ghost" type="button" id="b-discard">Discard</button><button class="btn" type="button" id="b-update">Update</button></div>
+  </div>
+</dialog>
+
+<script src="sessions_p3_shared.js"></script>
+<script>
+(() => {
+  const { esc, plural, KINDS, ORDER } = P3;
+  const $ = s => document.querySelector(s);
+  let flashIds = [];
+
+  function go(v) {
+    document.querySelectorAll('.view').forEach(e => { e.hidden = e.id !== 'v-' + v; });
+    document.querySelectorAll('[data-go]').forEach(b => { if (b.dataset.go === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  }
+  document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => go(b.dataset.go)));
+  window.addEventListener('beforeunload', e => { if (P3.dirty()) { e.preventDefault(); e.returnValue = ''; } });
+
+  /* ---------- sessions table ---------- */
+  function renderTable() {
+    const n = P3.selected.size, all = n === P3.sessions.length;
+    $('#tbl').innerHTML = `<thead><tr><th style="width:36px"><input type="checkbox" class="cb" id="all" aria-label="Select all on this page" ${all ? 'checked' : ''}></th>
+      <th>Session</th><th>Task</th><th>Task types</th><th>Tags</th><th>Rating</th><th class="num">Est. cost</th></tr></thead><tbody>` +
+      P3.sessions.map(s => `<tr class="${P3.selected.has(s.id) ? 'sel' : ''}${flashIds.includes(s.id) ? ' flash' : ''}">
+        <td><input type="checkbox" class="cb" data-id="${s.id}" ${P3.selected.has(s.id) ? 'checked' : ''} aria-label="Select ${esc(s.title)}"></td>
+        <td><div style="font-weight:600">${esc(s.title)}</div><div class="small muted">${esc(s.project)} · ${s.start}</div></td>
+        <td>${s.task ? `<span class="taskp">${esc(s.task)}</span>` : '<span class="muted">·</span>'}</td>
+        <td>${s.taskTypes.map(t => `<span class="typep">${esc(t)}</span> `).join('') || '<span class="muted">·</span>'}</td>
+        <td>${s.tags.map(t => `<span class="tagp">${esc(t)}</span> `).join('') || '<span class="muted">·</span>'}</td>
+        <td>${P3.rating(s)}</td><td class="num">$${s.cost.toFixed(2)}</td></tr>`).join('') + '</tbody>';
+    $('#all').indeterminate = n > 0 && !all;
+    $('#selbar').hidden = n === 0; $('#filters').hidden = n > 0;
+    $('#selcount').textContent = plural(n, 'session') + ' selected';
+  }
+  $('#tbl').addEventListener('change', e => { if (e.target.id === 'all') P3.selectAll(e.target.checked); else if (e.target.dataset.id) P3.toggle(e.target.dataset.id, e.target.checked); });
+  $('#selclear').addEventListener('click', () => P3.clearSel());
+
+  /* ---------- bulk edit modal (two panes, staged) ---------- */
+  const dlg = $('#bulk'); let active = 'tag', ins = [];
+  const names = kind => P3.list(kind);
+  function summary(kind) {
+    const st = P3.getStage();
+    if (!P3.isStaged(kind)) return 'No change';
+    if (P3.isMulti(kind)) return [st[kind].add.length ? `＋${st[kind].add.length} added` : '', st[kind].remove.length ? `−${st[kind].remove.length} removed` : ''].filter(Boolean).join(', ');
+    return 'Set to “' + st[kind] + '”';
+  }
+  function paintNav() {
+    $('#nav').innerHTML = ORDER.map(k => `<button type="button" role="tab" data-k="${k}" aria-selected="${k === active}" class="${P3.isStaged(k) ? 'edited' : ''}"><span class="n">${KINDS[k].plural}</span><span class="s">${esc(summary(k))}</span></button>`).join('') +
+      `<div class="md-side-note">Rating is not available in bulk. Rate each session from its own page.</div>`;
+  }
+  function buildMain() {
+    const S = P3.selSessions(), K = KINDS[active], main = $('#main'); ins = [];
+    const here = kind => names(kind).map(e => ({ name: e.name, n: S.filter(s => P3.has(s, kind, e.name)).length })).filter(e => e.n);
+    const sec = (label, cls, build) => { const w = document.createElement('div'); w.className = 'sub'; w.innerHTML = `<div class="sl"><span class="${cls}">${cls === 'plus' ? '＋' : cls === 'minus' ? '−' : ''}</span>${label}</div>`; const h = document.createElement('div'); w.appendChild(h); main.appendChild(w); ins.push(build(h)); };
+    main.innerHTML = `<div><h3 style="font-size:16px;margin:0 0 2px">${K.plural}</h3><div class="hint" id="m-hint"></div></div>`;
+    if (P3.isMulti(active)) {
+      $('#m-hint').textContent = `Add or remove. Existing ${K.plural.toLowerCase()} on each session are kept.`;
+      sec(`Add ${K.plural.toLowerCase()}`, 'plus', h => P3.nameInput(h, { kind: active, multi: true, allowCreate: true, label: 'Add ' + K.plural, placeholder: `Add ${K.one}`,
+        values: () => P3.getStage()[active].add, source: () => names(active).map(e => ({ name: e.name, hint: plural(e.count, 'session') })),
+        onAdd: v => P3.stageAdd(active, 'add', v), onRemove: v => P3.unstage(active, 'add', v) }));
+      sec(`Remove ${K.plural.toLowerCase()}`, 'minus', h => P3.nameInput(h, { kind: active, multi: true, allowCreate: false, label: 'Remove ' + K.plural, pillClass: 'rm', placeholder: `Remove ${K.one}`,
+        values: () => P3.getStage()[active].remove, source: () => here(active).map(e => ({ name: e.name, hint: `on ${e.n} of ${S.length} selected` })),
+        onAdd: v => P3.stageAdd(active, 'remove', v), onRemove: v => P3.unstage(active, 'remove', v) }));
+    } else {
+      const withTask = S.filter(s => s.task).length;
+      $('#m-hint').textContent = active === 'task'
+        ? `One per session. This replaces the current task on all ${S.length} sessions${withTask ? ` (${withTask} have one today)` : ''}.`
+        : 'Every session has one project. This replaces it on all selected sessions. Later sessions from the same folder keep the folder’s default.';
+      sec(`Set ${K.one} to`, '', h => P3.nameInput(h, { kind: active, multi: false, allowCreate: true, label: 'Set ' + K.one, placeholder: active === 'task' ? 'Choose or type a task' : 'Choose or create a project',
+        values: () => P3.getStage()[active] === null ? [] : [P3.getStage()[active]], source: () => names(active).map(e => ({ name: e.name, hint: plural(e.count, 'session') })),
+        onAdd: v => P3.stageSingle(active, v), onRemove: () => P3.stageSingle(active, '') }));
+      const dist = {}; S.forEach(s => { const v = s[K.field] || 'none'; dist[v] = (dist[v] || 0) + 1; });
+      const w = document.createElement('div'); w.className = 'sub'; w.innerHTML = `<div class="sl">Today across the selection</div><div class="chips-sel">${Object.entries(dist).map(([k, c]) => `<span class="tagp">${esc(k)} · ${c}</span>`).join('')}</div>`; main.appendChild(w);
+    }
+  }
+  function paint() {
+    const c = P3.stagedCount(); paintNav(); ins.forEach(i => i.refresh());
+    const st = $('#bulk-status'); st.classList.toggle('none', !c);
+    st.innerHTML = `<span class="dot"></span>${c ? plural(c, 'field') + ' edited. Not saved yet' : 'No changes yet'}`;
+    $('#b-discard').disabled = !c; $('#b-update').disabled = !c;
+  }
+  P3.onChange(() => { renderTable(); renderLabels(); if (dlg.open) paint(); });
+
+  function openBulk() { active = 'tag'; $('#bulk-t').textContent = `Edit labels for ${plural(P3.selected.size, 'session')}`; buildMain(); paint(); dlg.showModal(); }
+  async function close() {
+    if (P3.dirty() && !(await P3.leaveDialog('You have staged changes that are not saved.'))) return;
+    P3.discardStage(); dlg.close();
+  }
+  dlg.addEventListener('cancel', e => { e.preventDefault(); close(); });
+  $('#bulk-x').addEventListener('click', close); $('#b-cancel').addEventListener('click', close);
+  $('#b-discard').addEventListener('click', () => P3.discardStage());
+  $('#edit').addEventListener('click', openBulk);
+  $('#nav').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) { active = b.dataset.k; buildMain(); paint(); } });
+  $('#b-update').addEventListener('click', async () => {
+    const n = P3.selected.size;
+    const ok = await P3.ask({ title: `Update ${plural(n, 'session')}?`, body: P3.reviewHtml(P3.review()) + `<p class="small muted" style="margin:10px 0 0">All sessions change together, or none do.</p>`,
+      buttons: [{ label: 'Back', value: false }, { label: `Update ${plural(n, 'session')}`, cls: '', value: true }] });
+    if (!ok) return;
+    const b = $('#b-update'); b.setAttribute('aria-busy', 'true'); b.disabled = true; b.textContent = 'Updating…';
+    const r = await P3.apply(); b.removeAttribute('aria-busy'); b.textContent = 'Update'; dlg.close();
+    flashIds = r.ids; renderTable(); setTimeout(() => { flashIds = []; }, 1700);
+    P3.toast(`Updated ${plural(r.sessions, 'session')}`, [r.made.length ? 'Created ' + r.made.map(m => `${KINDS[m.kind].one} “${m.name}”`).join(', ') : '', r.pruned.length ? 'Removed unused ' + r.pruned.map(m => `${KINDS[m.kind].one} “${m.name}”`).join(', ') : ''].filter(Boolean).join('. '));
+  });
+
+  /* ---------- Settings → Labels: tabs, add, per-row rename and delete saved on confirm ---------- */
+  let tab = 'project', editing = null, addErr = '', rowErr = '';
+  function renderLabels() {
+    $('#tabs').innerHTML = ['project', 'taskType', 'task', 'tag'].map(k => `<button type="button" role="tab" data-k="${k}" aria-selected="${k === tab}">${KINDS[k].plural}<span class="c">${P3.names[k].length}</span></button>`).join('');
+    const K = KINDS[tab], rows = P3.list(tab);
+    $('#lpanel').innerHTML = `
+      <div class="addrow"><div class="in"><label class="small muted" for="add-in" style="font-weight:600">New ${K.one}</label>
+        <input id="add-in" maxlength="120" placeholder="Name" autocomplete="off"><div class="err" role="alert" ${addErr ? '' : 'hidden'}>${esc(addErr)}</div></div>
+        <button class="btn" type="button" id="add-btn" style="margin-top:22px">Add ${K.one}</button></div>
+      <table class="dt"><thead><tr><th>Name</th><th class="num">Sessions</th><th><span class="sr">Actions</span></th></tr></thead><tbody>
+      ${rows.map(r => rowHtml(r)).join('') || `<tr><td colspan="3" class="muted">No ${K.plural.toLowerCase()} yet. Add one above, or type one when labelling a session.</td></tr>`}</tbody></table>`;
+    if (editing && !$('#v-labels').hidden) { const i = $('#rn-in'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
+  }
+  function rowHtml(r) {
+    const lockedProj = tab === 'project' && r.count > 0;
+    if (editing === r.name) return `<tr><td><input class="nm-in${rowErr ? ' bad' : ''}" id="rn-in" value="${esc(r.name)}" maxlength="120" aria-label="New name for ${esc(r.name)}"><div class="err" role="alert" ${rowErr ? '' : 'hidden'}>${esc(rowErr)}</div></td><td class="num">${r.count}</td>
+      <td><div class="rowact"><button class="btn sm" type="button" data-a="save" data-n="${esc(r.name)}">Save</button><button class="btn ghost sm" type="button" data-a="cancel">Cancel</button></div></td></tr>`;
+    return `<tr><td>${esc(r.name)}${r.manual && !r.count ? '<span class="unused" title="Added here. Kept until you delete it, even with no sessions.">Unused</span>' : ''}</td><td class="num">${r.count}</td>
+      <td><div class="rowact"><button class="btn ghost sm" type="button" data-a="rename" data-n="${esc(r.name)}">Rename</button>
+      <button class="btn danger sm" type="button" data-a="delete" data-n="${esc(r.name)}" ${lockedProj ? 'disabled title="In use. Move its sessions to another project first."' : ''}>Delete</button></div>
+      ${lockedProj ? '<div class="lock" style="text-align:right">In use. Move its sessions first.</div>' : ''}</td></tr>`;
+  }
+  $('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) { tab = b.dataset.k; editing = null; addErr = rowErr = ''; renderLabels(); } });
+  $('#lpanel').addEventListener('click', async e => {
+    if (e.target.id === 'add-btn') return addName();
+    const b = e.target.closest('[data-a]'); if (!b) return; const n = b.dataset.n, K = KINDS[tab];
+    if (b.dataset.a === 'rename') { editing = n; rowErr = ''; renderLabels(); }
+    else if (b.dataset.a === 'cancel') { editing = null; rowErr = ''; renderLabels(); }
+    else if (b.dataset.a === 'save') saveRename(n);
+    else if (b.dataset.a === 'delete') {
+      const c = P3.count(tab, n);
+      const ok = await P3.ask({ title: `Delete ${K.one} “${n}”?`, body: `<p class="muted" style="margin:0">${c ? `It will be removed from ${plural(c, 'session')}. The sessions themselves are not changed.` : 'No session uses it.'}</p>`,
+        buttons: [{ label: 'Cancel', value: false }, { label: 'Delete', cls: 'danger', value: true }] });
+      if (!ok) return;
+      const r = P3.labelBatch([{ op: 'delete', kind: tab, name: n }]);
+      r.ok ? P3.toast(`Deleted ${K.one} “${n}”`, c ? `Removed from ${plural(c, 'session')}` : '') : P3.toast('Not deleted', r.error);
+    }
+  });
+  $('#lpanel').addEventListener('keydown', e => {
+    if (e.target.id === 'add-in' && e.key === 'Enter') addName();
+    if (e.target.id === 'rn-in') { if (e.key === 'Enter') saveRename(editing); if (e.key === 'Escape') { editing = null; renderLabels(); } }
+  });
+  function addName() {
+    const v = $('#add-in').value, err = P3.validateName(tab, v);
+    if (err) { addErr = err; renderLabels(); $('#add-in').value = v; $('#add-in').focus(); return; }
+    addErr = ''; P3.labelBatch([{ op: 'add', kind: tab, name: v }]); P3.toast(`Added ${KINDS[tab].one} “${P3.norm(v)}”`, 'No session uses it yet. It stays until you delete it.');
+  }
+  function saveRename(from) {
+    const v = $('#rn-in').value, err = P3.validateName(tab, v, from);
+    if (err) { rowErr = err; renderLabels(); return; }
+    if (P3.norm(v) === from) { editing = null; renderLabels(); return; }
+    const c = P3.count(tab, from); editing = null; rowErr = '';
+    P3.labelBatch([{ op: 'rename', kind: tab, name: from, to: v }]); P3.toast(`Renamed to “${P3.norm(v)}”`, `Applied to ${plural(c, 'session')}`);
+  }
+
+  renderTable(); renderLabels();
+})();
+</script>
+</body>
+</html>

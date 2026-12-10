@@ -1,0 +1,57 @@
+/* Light is the default. Dark overrides these variables in dark.css (unlayered, so it wins). */
+:root,
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+/* `static` keeps every variable in the output, so dark.css can always override it. */
+@theme static {
+  --color-*: initial;
+
+  --color-canvas: var(--palette-white);
+  --color-page: var(--palette-gray-50);
+  --color-panel: var(--palette-white);
+  --color-ink: var(--palette-navy-900);
+  --color-ink-muted: var(--palette-slate-600);
+  --color-rule: var(--palette-gray-200);
+  --color-control-border: var(--palette-gray-500);
+  --color-accent: var(--palette-blue-600);
+  --color-accent-ink: var(--palette-white);
+  --color-accent-strong: var(--palette-blue-800);
+  --color-accent-soft: var(--palette-blue-100);
+  --color-focus: var(--color-accent);
+  --color-ok: var(--palette-green-700);
+  --color-warn: var(--palette-amber-700);
+  --color-bad: var(--palette-red-700);
+
+  --color-rail: var(--palette-navy-900);
+  --color-rail-ink: var(--palette-rail-ink);
+  --color-rail-label: var(--palette-rail-label);
+  --color-rail-hover: var(--palette-rail-hover);
+  --color-rail-current: var(--palette-rail-current);
+  --color-rail-brand: var(--palette-white);
+
+  /* tooltips: a dark overlay in both themes, so dark.css does not override them */
+  --color-tooltip: var(--palette-navy-1000);
+  --color-tooltip-ink: var(--palette-white);
+
+  --color-series-1: var(--palette-blue-600);
+  --color-series-2: var(--palette-teal-600);
+  --color-series-3: var(--palette-orange-600);
+  --color-series-4: var(--palette-purple-600);
+
+  --color-ok-soft: #dff5ea;
+  --color-on-ok-soft: #145c39;
+  --color-warn-soft: #fff4e0;
+  --color-on-warn-soft: #7a4b00;
+  --color-bad-soft: #fdecea;
+  --color-on-bad-soft: #912018;
+  --color-neutral-soft: #eef0f4;
+  --color-on-neutral-soft: #37404f;
+  --color-violet-soft: #efe7fb;
+  --color-on-violet-soft: #5b2e8a;
+  --color-sky-soft: #e6f1fb;
+  --color-on-sky-soft: #1b4f7a;
+
+  --shadow-overlay: 0 8px 24px rgba(29, 35, 48, 0.16);
+}

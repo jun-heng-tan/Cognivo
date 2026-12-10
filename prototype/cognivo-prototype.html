@@ -1,0 +1,2518 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cognivo Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* ---------- Tokens ---------- */
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --ink: #1d2330;
+  --muted: #5b6474;
+  --line: #e2e5ea;
+  --accent: #2f5bd3;
+  --accent-ink: #1d3f9e;
+  --accent-soft: #e7edfc;
+  --smooth: #1f7a4d;
+  --mixed: #8a5a00;
+  --rough: #b42318;
+  --na: #5b6474;
+  --side: #1d2330;
+  --side-ink: #d7dce5;
+  --side-hover: #2a3244;
+  --side-current: #33405a;
+  /* categorical series (models, token types) */
+  --s1: #2f5bd3; --s2: #0e8f8a; --s3: #c4730a; --s4: #7a3fb0;
+  --radius: 10px;
+  --gap: 16px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12161f; --surface: #1a202c; --ink: #e8ebf1; --muted: #9aa3b2;
+    --line: #2d3547; --accent: #7b9cf0; --accent-ink: #b9c9f7; --accent-soft: #253253;
+    --smooth: #5fd39a; --mixed: #f0c05a; --rough: #ff8a80; --na: #9aa3b2;
+    --side: #0d1017; --side-ink: #c5ccd8; --side-hover: #1e2431; --side-current: #2b3446;
+    --s1: #7b9cf0; --s2: #4cc7c0; --s3: #f0a64a; --s4: #c39af0;
+  }
+}
+:root[data-theme="dark"] {
+  --s1: #7b9cf0; --s2: #4cc7c0; --s3: #f0a64a; --s4: #c39af0;
+  --bg: #12161f; --surface: #1a202c; --ink: #e8ebf1; --muted: #9aa3b2;
+  --line: #2d3547; --accent: #7b9cf0; --accent-ink: #b9c9f7; --accent-soft: #253253;
+  --smooth: #5fd39a; --mixed: #f0c05a; --rough: #ff8a80; --na: #9aa3b2;
+  --side: #0d1017; --side-ink: #c5ccd8; --side-hover: #1e2431; --side-current: #2b3446;
+}
+
+/* ---------- Base ---------- */
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Inter, system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--ink); font-size: 14px; line-height: 1.45; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+h1 { font-size: 22px; margin: 0; }
+h2 { font-size: 15px; margin: 0 0 12px; }
+h3 { font-size: 14px; margin: 0 0 8px; }
+p { margin: 0 0 10px; }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+
+/* ---------- Shell ---------- */
+.shell { display: grid; grid-template-columns: 224px 1fr; min-height: 100vh; }
+.side { background: var(--side); color: var(--side-ink); padding: 20px 12px; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+.brand { color: #fff; font-weight: 700; font-size: 17px; padding: 0 10px 14px; }
+.side-group { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #8b95a7; padding: 14px 10px 6px; }
+.side button { display: block; width: 100%; text-align: left; background: none; border: 0; color: inherit; font: inherit; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+.side button:hover { background: var(--side-hover); }
+.side button[aria-current="page"] { background: var(--side-current); color: #fff; font-weight: 600; }
+.side-foot { margin-top: 18px; padding: 10px; font-size: 12px; color: #8b95a7; }
+.main { padding: 24px 32px 48px; min-width: 0; max-width: 1200px; }
+.topbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+.legend { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+
+/* ---------- Layout helpers ---------- */
+.grid { display: grid; gap: var(--gap); }
+.g4 { grid-template-columns: repeat(4, 1fr); }
+.g3 { grid-template-columns: 2fr 1fr; }
+.g2 { grid-template-columns: 1fr 1fr; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--gap); margin-bottom: var(--gap); }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.spread { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+@media (max-width: 1000px) { .g4 { grid-template-columns: 1fr 1fr; } .g3, .g2 { grid-template-columns: 1fr; } .shell { grid-template-columns: 1fr; } .side { position: static; height: auto; } .main { padding: 20px 16px; } }
+
+/* ---------- Components ---------- */
+.kpi .v { font-size: 24px; font-weight: 700; }
+.kpi .l { color: var(--muted); font-size: 12px; }
+.tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border: 1px solid currentColor; border-radius: 999px; white-space: nowrap; vertical-align: 1px; }
+.tag.m { color: #1f7a4d; }
+.tag.d { color: #2f5bd3; }
+.tag.i { color: #7a3fb0; }
+.tag.e { color: #8a5a00; }
+.tag.u { color: var(--muted); }
+.dark-theme-tags .tag.m { color: #5fd39a; }
+.health { font-weight: 600; white-space: nowrap; }
+.health.smooth { color: var(--smooth); }
+.health.mixed { color: var(--mixed); }
+.health.rough { color: var(--rough); }
+.health.na { color: var(--na); }
+.bar { height: 12px; background: var(--line); border-radius: 6px; overflow: hidden; display: flex; }
+.bar span { display: block; height: 100%; }
+.seg-smooth { background: var(--smooth); } .seg-mixed { background: var(--mixed); } .seg-rough { background: var(--rough); } .seg-na { background: var(--na); opacity: .5; }
+.pbar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
+.pbar span { display: block; height: 100%; background: var(--accent); }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; color: var(--muted); font-weight: 600; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+tr.link { cursor: pointer; }
+tr.link:hover td { background: var(--accent-soft); }
+tr.link:focus-visible { outline-offset: -3px; }
+.btn { background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 8px 14px; font: inherit; font-weight: 600; cursor: pointer; }
+.btn.ghost { background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
+.btn.danger { background: var(--surface); color: var(--rough); border: 1px solid var(--rough); }
+.back { background: none; border: 0; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; padding: 0; margin-bottom: 10px; }
+input[type="text"], input[type="number"], select, textarea { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); }
+input[type="search"] { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); min-width: 220px; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip { font: inherit; font-size: 13px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 5px 12px; cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.note { background: var(--accent-soft); border-left: 3px solid var(--accent); padding: 10px 12px; border-radius: 6px; font-size: 13px; color: var(--ink); }
+.warn { background: #fff4e0; border-left: 3px solid var(--mixed); color: #4a3000; }
+.dark-theme-tags .warn { color: var(--ink); }
+.status { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: var(--line); color: var(--ink); }
+.status.active { background: #dff5ea; color: #145c39; }
+.status.wait { background: #e9edf5; color: #34405a; }
+.status.stale { background: #fff4e0; color: #7a4b00; }
+.status.off { background: var(--line); color: var(--muted); }
+.flag { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 4px; background: #fdecea; color: #912018; margin: 0 4px 2px 0; }
+.flag.rw { background: #fff4e0; color: #7a4b00; }
+.flag.int { background: #eef0f4; color: #37404f; }
+.flag.cor { background: #efe7fb; color: #5b2e8a; }
+.flag.cmp { background: #e6f1fb; color: #1b4f7a; }
+.turns { font-size: 13px; }
+.turn { display: grid; grid-template-columns: 56px 1fr 90px; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); align-items: start; }
+.turn .n { color: var(--muted); font-variant-numeric: tabular-nums; }
+.turn .c { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+.bars { display: flex; align-items: flex-end; gap: 3px; height: 120px; border-bottom: 1px solid var(--line); padding-top: 6px; }
+.bars i { flex: 1; background: var(--accent); opacity: .85; border-radius: 3px 3px 0 0; min-height: 2px; }
+.bars i.gap { background: repeating-linear-gradient(45deg, var(--line), var(--line) 3px, transparent 3px, transparent 6px); opacity: 1; }
+.axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 4px; }
+.gauge { height: 18px; background: var(--line); border-radius: 9px; overflow: hidden; position: relative; }
+.gauge span { display: block; height: 100%; background: var(--accent); }
+.gauge .band { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(90deg, transparent 0 4px, rgba(0,0,0,.12) 4px 5px); }
+.range { position: relative; height: 10px; background: var(--line); border-radius: 5px; margin: 8px 0 4px; }
+.range span { position: absolute; top: 0; bottom: 0; background: var(--accent); opacity: .45; border-radius: 5px; }
+.stepper { display: grid; gap: 10px; counter-reset: step; }
+.step { display: grid; grid-template-columns: 32px 1fr; gap: 12px; }
+.step b.dot { width: 28px; height: 28px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-ink); display: grid; place-items: center; font-size: 13px; }
+.diff { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; white-space: pre-wrap; overflow-x: auto; }
+.diff .add { color: var(--smooth); }
+.diff .del { color: var(--rough); }
+.toggle { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.switch { font: inherit; border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; background: var(--surface); color: var(--ink); cursor: pointer; }
+.switch[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+.radio-card { border: 1px solid var(--line); border-radius: 10px; padding: 12px; cursor: pointer; background: var(--surface); }
+.radio-card[aria-checked="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.radio-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.view { display: none; }
+.view.active { display: block; }
+.panel { display: none; }
+.panel.active { display: block; }
+.hint { font-size: 12px; color: var(--muted); }
+/* ---------- Page header ---------- */
+.pagebar { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+.sync { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.sync-btn { display: inline-flex; align-items: center; gap: 8px; }
+.sync-btn svg { width: 15px; height: 15px; }
+.sync-btn[aria-busy="true"] { opacity: .85; cursor: progress; }
+.sync-btn[aria-busy="true"] svg { animation: spin .9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .sync-btn[aria-busy="true"] svg { animation: none; } }
+.sync-status { font-size: 12px; color: var(--muted); min-height: 17px; }
+.sync-status.ok { color: var(--smooth); }
+.filters { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
+
+/* ---------- Layout helpers ---------- */
+.grid { display: grid; gap: var(--gap); }
+.g4 { grid-template-columns: repeat(4, 1fr); }
+.g3 { grid-template-columns: 2fr 1fr; }
+.g2 { grid-template-columns: 1fr 1fr; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--gap); margin-bottom: var(--gap); }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.spread { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+@media (max-width: 1000px) { .g4 { grid-template-columns: 1fr 1fr; } .g3, .g2 { grid-template-columns: 1fr; } .shell { grid-template-columns: 1fr; } .side { position: static; height: auto; } .main { padding: 20px 16px; } .sync { align-items: flex-start; } }
+
+/* ---------- Components ---------- */
+.kpi .v { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.kpi .l { color: var(--muted); font-size: 12px; }
+.tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border: 1px solid currentColor; border-radius: 999px; white-space: nowrap; vertical-align: 1px; }
+.tag.m { color: #1f7a4d; } .tag.d { color: #2f5bd3; } .tag.i { color: #7a3fb0; } .tag.e { color: #8a5a00; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tag.m { color: #5fd39a; } :root:not([data-theme="light"]) .tag.d { color: #7b9cf0; } :root:not([data-theme="light"]) .tag.e { color: #f0c05a; } :root:not([data-theme="light"]) .tag.i { color: #c39af0; } }
+.health { font-weight: 600; white-space: nowrap; }
+.health.smooth { color: var(--smooth); } .health.mixed { color: var(--mixed); } .health.rough { color: var(--rough); }
+.bar { height: 12px; background: var(--line); border-radius: 6px; overflow: hidden; display: flex; }
+.bar span { display: block; height: 100%; }
+.seg-smooth { background: var(--smooth); } .seg-mixed { background: var(--mixed); } .seg-rough { background: var(--rough); }
+.pbar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
+.pbar span { display: block; height: 100%; background: var(--accent); transition: width .4s; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; color: var(--muted); font-weight: 600; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+tbody tr:last-child td { border-bottom: 0; }
+.btn { background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 8px 14px; font: inherit; font-weight: 600; cursor: pointer; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip { font: inherit; font-size: 13px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 5px 12px; cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.note { background: var(--accent-soft); border-left: 3px solid var(--accent); padding: 10px 12px; border-radius: 6px; font-size: 13px; color: var(--ink); }
+.bars { display: flex; align-items: flex-end; gap: 3px; height: 120px; border-bottom: 1px solid var(--line); padding-top: 6px; }
+.bars i { flex: 1; background: var(--accent); opacity: .85; border-radius: 3px 3px 0 0; min-height: 2px; }
+.bars i.gap { background: repeating-linear-gradient(45deg, var(--line), var(--line) 3px, transparent 3px, transparent 6px); opacity: 1; }
+.axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+/* series swatches + stacked bar */
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 7px; vertical-align: -1px; }
+.c1 { background: var(--s1); } .c2 { background: var(--s2); } .c3 { background: var(--s3); } .c4 { background: var(--s4); }
+.stack { height: 14px; border-radius: 7px; overflow: hidden; display: flex; gap: 2px; background: var(--line); }
+.stack span { display: block; height: 100%; transition: width .4s; }
+
+/* token tiles */
+.tok { border: 1px solid var(--line); border-radius: 10px; padding: 12px; border-top: 3px solid var(--line); }
+.tok.c1 { border-top-color: var(--s1); background: var(--surface); }
+.tok.c2 { border-top-color: var(--s2); background: var(--surface); }
+.tok.c3 { border-top-color: var(--s3); background: var(--surface); }
+.tok.c4 { border-top-color: var(--s4); background: var(--surface); }
+.tok .l { font-size: 12px; color: var(--muted); font-weight: 600; }
+.tok .v { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 2px 0; }
+.tok .s { font-size: 12px; color: var(--muted); }
+
+/* ---------- Tokens ---------- */
+:root {
+  --bg: #f6f7f9; --surface: #ffffff; --ink: #1d2330; --muted: #5b6474; --line: #e2e5ea;
+  --accent: #2f5bd3; --accent-ink: #1d3f9e; --accent-soft: #e7edfc;
+  --smooth: #1f7a4d; --mixed: #8a5a00; --rough: #b42318; --na: #5b6474;
+  --side: #1d2330; --side-ink: #d7dce5; --side-hover: #2a3244; --side-current: #33405a;
+  --ok-bg: #dff5ea; --ok-ink: #145c39; --wait-bg: #e9edf5; --wait-ink: #34405a;
+  --warn-bg: #fff4e0; --warn-ink: #4a3000; --warn-line: #8a5a00; --bad-bg: #fdecea; --bad-ink: #912018;
+  --s1: #2f5bd3; --s2: #0e8f8a; --s3: #c4730a; --s4: #7a3fb0;
+  --radius: 10px; --gap: 16px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12161f; --surface: #1a202c; --ink: #e8ebf1; --muted: #9aa3b2;
+    --line: #2d3547; --accent: #7b9cf0; --accent-ink: #b9c9f7; --accent-soft: #253253;
+    --smooth: #5fd39a; --mixed: #f0c05a; --rough: #ff8a80; --na: #9aa3b2;
+    --side: #0d1017; --side-ink: #c5ccd8; --side-hover: #1e2431; --side-current: #2b3446;
+    --ok-bg: #173a2b; --ok-ink: #5fd39a; --wait-bg: #252d3f; --wait-ink: #b9c4dc;
+    --warn-bg: #3a2e12; --warn-ink: #f4dca4; --warn-line: #f0c05a; --bad-bg: #3d1d1a; --bad-ink: #ffb4ab;
+    --s1: #7b9cf0; --s2: #4cc7c0; --s3: #f0a64a; --s4: #c39af0;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12161f; --surface: #1a202c; --ink: #e8ebf1; --muted: #9aa3b2;
+  --line: #2d3547; --accent: #7b9cf0; --accent-ink: #b9c9f7; --accent-soft: #253253;
+  --smooth: #5fd39a; --mixed: #f0c05a; --rough: #ff8a80; --na: #9aa3b2;
+  --side: #0d1017; --side-ink: #c5ccd8; --side-hover: #1e2431; --side-current: #2b3446;
+  --ok-bg: #173a2b; --ok-ink: #5fd39a; --wait-bg: #252d3f; --wait-ink: #b9c4dc;
+  --warn-bg: #3a2e12; --warn-ink: #f4dca4; --warn-line: #f0c05a; --bad-bg: #3d1d1a; --bad-ink: #ffb4ab;
+  --s1: #7b9cf0; --s2: #4cc7c0; --s3: #f0a64a; --s4: #c39af0;
+}
+
+/* ---------- Base ---------- */
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Inter, system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--ink); font-size: 14px; line-height: 1.45; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+h1 { font-size: 22px; margin: 0; }
+h2 { font-size: 15px; margin: 0 0 12px; }
+p { margin: 0 0 10px; }
+a { color: var(--accent); }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+[hidden] { display: none !important; }
+
+/* ---------- Shell ---------- */
+.shell { display: grid; grid-template-columns: 224px 1fr; min-height: 100vh; }
+.side { background: var(--side); color: var(--side-ink); padding: 20px 12px; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+.brand { color: #fff; font-weight: 700; font-size: 17px; padding: 0 10px 14px; letter-spacing: .01em; }
+.side-group { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #8b95a7; padding: 14px 10px 6px; }
+.side button { display: block; width: 100%; text-align: left; background: none; border: 0; color: inherit; font: inherit; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+.side button:hover { background: var(--side-hover); }
+.side button[aria-current="page"] { background: var(--side-current); color: #fff; font-weight: 600; }
+.side-foot { margin-top: 18px; padding: 10px; font-size: 12px; color: #8b95a7; }
+.main { padding: 24px 32px 96px; min-width: 0; max-width: 1200px; }
+
+/* ---------- Page header ---------- */
+.pagebar { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+.sync { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.sync-btn { display: inline-flex; align-items: center; gap: 8px; }
+.sync-btn svg { width: 15px; height: 15px; }
+.sync-btn[aria-busy="true"] { opacity: .85; cursor: progress; }
+.sync-btn[aria-busy="true"] svg { animation: spin .9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .sync-btn[aria-busy="true"] svg, .spinner { animation: none; } }
+.sync-status { font-size: 12px; color: var(--muted); min-height: 17px; }
+.sync-status.ok { color: var(--smooth); }
+
+/* ---------- Layout helpers ---------- */
+.grid { display: grid; gap: var(--gap); }
+.g4 { grid-template-columns: repeat(4, 1fr); }
+.g3 { grid-template-columns: 2fr 1fr; }
+.g2 { grid-template-columns: 1fr 1fr; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--gap); margin-bottom: var(--gap); }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.spread { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.end { justify-content: flex-end; }
+@media (max-width: 1000px) { .g4 { grid-template-columns: 1fr 1fr; } .g3, .g2 { grid-template-columns: 1fr; } .shell { grid-template-columns: 1fr; } .side { position: static; height: auto; } .main { padding: 20px 16px 96px; } .sync { align-items: flex-start; } }
+
+/* ---------- Components ---------- */
+.kpi .v { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.kpi .l { color: var(--muted); font-size: 12px; }
+.tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border: 1px solid currentColor; border-radius: 999px; white-space: nowrap; vertical-align: 1px; }
+.tag.m { color: var(--smooth); } .tag.d { color: var(--accent); } .tag.i { color: var(--s4); } .tag.e { color: var(--mixed); }
+.pbar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
+.pbar span { display: block; height: 100%; background: var(--accent); transition: width .3s; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; color: var(--muted); font-weight: 600; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+tbody tr:last-child td { border-bottom: 0; }
+.btn { background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 8px 14px; font: inherit; font-weight: 600; cursor: pointer; }
+:root[data-theme="dark"] .btn:not(.ghost):not(.danger) { color: #12161f; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn:not(.ghost):not(.danger) { color: #12161f; } }
+.btn.ghost { background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
+.btn.danger { background: var(--surface); color: var(--rough); border: 1px solid var(--rough); }
+.btn.sm { padding: 4px 10px; font-size: 12px; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+input[type="text"], input[type="number"], select { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); }
+input:disabled, select:disabled { opacity: .5; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip { font: inherit; font-size: 13px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 5px 12px; cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.note { background: var(--accent-soft); border-left: 3px solid var(--accent); padding: 10px 12px; border-radius: 6px; font-size: 13px; color: var(--ink); }
+.note.warn { background: var(--warn-bg); border-left-color: var(--warn-line); color: var(--warn-ink); }
+.note.bad { background: var(--bad-bg); border-left-color: var(--rough); color: var(--bad-ink); }
+.status { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: var(--line); color: var(--ink); white-space: nowrap; }
+.status.active { background: var(--ok-bg); color: var(--ok-ink); }
+.status.wait { background: var(--wait-bg); color: var(--wait-ink); }
+.status.stale { background: var(--warn-bg); color: var(--warn-ink); }
+.status.bad { background: var(--bad-bg); color: var(--bad-ink); }
+.status.off { background: var(--line); color: var(--muted); }
+.radio-card { border: 1px solid var(--line); border-radius: 10px; padding: 12px; cursor: pointer; background: var(--surface); }
+.radio-card[aria-checked="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.radio-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.kv td:first-child { color: var(--muted); width: 36%; }
+.field-msg { font-size: 12px; margin-top: 6px; min-height: 17px; }
+.field-msg.err { color: var(--rough); } .field-msg.warn { color: var(--mixed); } .field-msg.ok { color: var(--smooth); }
+.lbl { display: block; font-size: 12px; color: var(--muted); font-weight: 600; margin-bottom: 4px; }
+ul.tight { margin: 0 0 10px; padding-left: 18px; } ul.tight li { margin-bottom: 4px; }
+.inert-wrap.off { opacity: .55; }
+
+/* ---------- Dialog (shared) ---------- */
+.scrim { position: fixed; inset: 0; background: rgba(13,16,23,.55); display: grid; place-items: center; padding: 16px; z-index: 50; }
+.dialog { background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; width: min(560px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; padding: 22px; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+.dialog h2 { font-size: 17px; margin-bottom: 10px; }
+.dialog .actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
+.spinner { width: 18px; height: 18px; border: 3px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .9s linear infinite; display: inline-block; vertical-align: -3px; }
+
+/* ---------- Toast + prototype bar ---------- */
+.toast { position: fixed; left: 50%; bottom: 76px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 9px 16px; border-radius: 8px; font-size: 13px; z-index: 70; box-shadow: 0 6px 24px rgba(0,0,0,.3); max-width: calc(100vw - 32px); }
+.demo { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; background: #0d1017; color: #e8ebf1; padding: 8px 12px; border-radius: 999px; box-shadow: 0 6px 24px rgba(0,0,0,.35); font-size: 12px; max-width: calc(100vw - 24px); }
+.demo b { font-weight: 600; color: #8b95a7; text-transform: uppercase; letter-spacing: .05em; font-size: 11px; }
+.demo button { font: inherit; font-size: 12px; background: transparent; color: #e8ebf1; border: 1px solid #3a4560; border-radius: 999px; padding: 3px 11px; cursor: pointer; }
+.demo button[aria-pressed="true"] { background: #7b9cf0; border-color: #7b9cf0; color: #12161f; font-weight: 700; }
+
+.ptable input { width: 76px; text-align: right; font-variant-numeric: tabular-nums; padding: 6px 8px; }
+.ptable input.changed { border-color: var(--accent); background: var(--accent-soft); }
+.ptable input.invalid { border-color: var(--rough); }
+.ptable .def { font-size: 11px; color: var(--muted); text-align: right; margin-top: 2px; }
+.ptable td { vertical-align: top; }
+.ptable code { font-size: 13px; }
+.ptable tr.tier td { background: var(--bg); border-top: 0; }
+.ptable tr.tier td:first-child { padding-left: 28px; color: var(--muted); font-size: 12px; }
+.ptable tr.model-tier td { border-bottom: 0; }
+.savebar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+.bg { transition: filter .3s; }
+.bg.dim { filter: blur(3px) saturate(.7); opacity: .75; }
+.cm { width: min(640px, 100%); padding: 26px; }
+.cm h2 { font-size: 19px; margin-bottom: 6px; }
+.cm .kv td { font-size: 13px; padding: 9px 8px; }
+.cm .step-tag { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; margin-bottom: 6px; }
+.big-ok { font-size: 34px; line-height: 1; color: var(--smooth); }
+
+.rec { width: min(600px, 100%); }
+.rec .brand-top { font-weight: 700; font-size: 17px; margin-bottom: 18px; }
+.rec .icon { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--warn-bg); color: var(--warn-ink); font-weight: 700; font-size: 22px; margin-bottom: 12px; }
+.rec .icon.bad { background: var(--bad-bg); color: var(--bad-ink); }
+.rec code.big { font-size: 15px; padding: 4px 10px; }
+
+/* ---------- Prototype overlays (SPA) ---------- */
+.rec-overlay { position: fixed; inset: 0; background: var(--bg); z-index: 80; overflow: auto; display: grid; place-items: center; padding: 24px 16px 96px; }
+#cm-scrim { backdrop-filter: blur(3px); z-index: 40; }
+#scrim, #relaunch, #rc-relaunch { z-index: 95; }
+.toast { z-index: 100; }
+.demo.top { z-index: 90; }
+
+/* ---------- Sessions (Sessions_Spec) ---------- */
+.scard { display: grid; grid-template-columns: 28px 1fr; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 10px; cursor: pointer; }
+.scard:hover { border-color: var(--accent); }
+.scard .sel { margin-top: 3px; width: 16px; height: 16px; }
+.flag.cmp, .flag.cor, .flag.int { margin-bottom: 2px; }
+.bulk { position: sticky; top: 0; z-index: 5; }
+.rate { min-width: 36px; text-align: center; padding: 5px 0; }
+.trow { border-bottom: 1px solid var(--line); }
+.thead { display: grid; grid-template-columns: 36px 1fr 80px; gap: 10px; width: 100%; text-align: left; background: none; border: 0; color: inherit; font: inherit; padding: 9px 4px; cursor: pointer; align-items: start; }
+.thead:hover { background: var(--accent-soft); }
+.thead .n { color: var(--muted); font-variant-numeric: tabular-nums; }
+.thead .c { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tbody { padding: 4px 8px 14px 46px; font-size: 13px; }
+.tbody .tl { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 600; margin: 10px 0 3px; }
+.tcall { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-top: 8px; background: var(--bg); }
+.tcall.err { border-color: var(--rough); background: var(--bad-bg); }
+.tcall.sub { border-left: 3px solid var(--s4); }
+.tcall pre { margin: 4px 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; white-space: pre-wrap; }
+mark { background: #ffe58a; color: #1d2330; border-radius: 2px; }
+mark.cur { outline: 2px solid var(--accent); }
+.flag { margin-right: 4px; }
+
+.sbar { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+.sbar input[type="search"] { flex: 1; min-width: 240px; }
+.fwrap { position: relative; }
+.fcount { display: inline-block; min-width: 18px; padding: 0 6px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 11px; line-height: 18px; text-align: center; margin-left: 4px; }
+:root[data-theme="dark"] .fcount { color: #12161f; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .fcount { color: #12161f; } }
+.fpanel { position: absolute; right: 0; top: calc(100% + 8px); width: min(640px, calc(100vw - 32px)); background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 16px 48px rgba(0,0,0,.28); z-index: 30; display: flex; flex-direction: column; max-height: min(620px, 78vh); }
+.fpanel[hidden] { display: none !important; }
+.fscroll { overflow-y: auto; padding: 8px 20px 4px; }
+.fgroup { margin: 12px 0 14px; }
+.fgroup h3 { margin: 0 0 4px; font-size: 14px; }
+.fline { border-top: 1px solid var(--line); margin-bottom: 10px; }
+.ffoot { display: flex; gap: 10px; align-items: center; padding: 12px 20px; border-top: 1px solid var(--line); }
+.fpanel .chip { display: inline-flex; align-items: center; gap: 8px; padding: 5px 14px 5px 8px; }
+.fpanel .chip::before { content: ""; width: 16px; height: 16px; border: 1.5px solid var(--line); border-radius: 50%; flex: none; }
+.fpanel .chip[aria-pressed="true"]::before { background: var(--accent); border-color: var(--accent); box-shadow: inset 0 0 0 3px var(--surface); }
+.applied { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.applied:empty { display: none; }
+.applied .chip { cursor: default; background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
+.applied .chip button { background: none; border: 0; color: inherit; cursor: pointer; font: inherit; padding: 0 0 0 6px; }
+.applied .lab { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-right: 4px; }
+.scard .bottom { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
+/* ---------- Aligned with the built app: certainty marks, shared table bits ---------- */
+.small-md { font-size: 13px; }
+.cap { text-align: left; font-size: 12px; color: var(--muted); padding-bottom: 8px; caption-side: top; }
+.cert { position: relative; display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; line-height: 1.45; padding: 1px 8px; border: 1px solid currentColor; border-radius: 999px; white-space: nowrap; vertical-align: 1px; }
+.cert::before { content: ""; width: .8em; height: .8em; flex: none; box-sizing: border-box; }
+.cert.measured { color: var(--smooth); } .cert.measured::before { background: currentColor; border-radius: 50%; }
+.cert.estimated { color: var(--accent); } .cert.estimated::before { background: currentColor; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.cert.inferred { color: var(--s4); } .cert.inferred::before { border: 2px dashed currentColor; border-radius: 50%; }
+.cert[data-rule] { cursor: help; }
+.cert[data-rule]::after { content: attr(data-rule); position: absolute; right: 0; bottom: calc(100% + 4px); width: max-content; max-width: 320px; white-space: normal; text-align: left; background: rgba(13,16,23,.88); color: #fff; font-weight: 400; font-size: 12px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 10px; z-index: 10; opacity: 0; pointer-events: none; transition: opacity .12s; }
+.cert[data-rule]:hover::after, .cert[data-rule]:focus-visible::after { opacity: 1; }
+.kpi { display: flex; flex-direction: column; gap: 4px; margin-bottom: 0; }
+.kpi-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.kpi .v.na-v { font-size: 15px; color: var(--muted); font-weight: 600; }
+.period { align-items: center; }
+.period #period-span { margin-left: 4px; }
+.share { display: flex; align-items: center; gap: 8px; }
+.share .pbar { flex: 1; }
+.share .pct { min-width: 4ch; text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; }
+.na-card .na-t { font-size: 15px; margin: 8px 0 6px; }
+.na-card .na-p { margin: 0; max-width: 72ch; }
+.tok { border: 1px solid var(--line); border-top-width: 3px; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.tok.c1 { border-top-color: var(--s1); } .tok.c2 { border-top-color: var(--s2); } .tok.c3 { border-top-color: var(--s3); } .tok.c4 { border-top-color: var(--s4); }
+.tok .l { font-size: 12px; font-weight: 600; color: var(--muted); }
+.tok .v { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tok .s { font-size: 12px; color: var(--muted); }
+.card.danger-card { border-color: color-mix(in srgb, var(--rough) 40%, transparent); }
+.skill { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 4px; background: var(--accent-soft); color: var(--accent-ink); }
+.fgroup { border: 0; padding: 0; min-width: 0; }
+.fgroup legend { padding: 0; margin: 0 0 4px; font-size: 14px; font-weight: 700; }
+.num-pill { font-variant-numeric: tabular-nums; }
+.stat-grid { display: grid; grid-template-columns: 1fr 1fr 1fr 2fr; gap: 16px; align-items: start; }
+.stat-grid .l { font-size: 12px; color: var(--muted); }
+.stat-grid .v { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.status-found { color: var(--smooth); font-weight: 600; } .status-no_history { color: var(--muted); font-weight: 600; } .status-not_found { color: var(--mixed); font-weight: 600; }
+@media (max-width: 1000px) { .stat-grid { grid-template-columns: 1fr 1fr; } }
+.gone { display: none !important; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.pr-custom { font-weight: 600; color: var(--accent-ink); }
+.scard { display: flex; flex-direction: column; gap: 6px; padding: 12px 16px; cursor: default; }
+.scard:hover { border-color: var(--line); }
+.stitle { font-size: 15px; margin: 0; }
+.scost { margin: 0; font-variant-numeric: tabular-nums; }
+.skills { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <!-- ============ Sidebar navigation ============ -->
+  <nav class="side" aria-label="Main">
+    <div class="brand">Cognivo</div>
+
+    <div class="side-group">See</div>
+    <button type="button" data-go="overview" aria-current="page">Overview</button>
+    <button type="button" data-go="sessions">Sessions</button>
+    <button type="button" data-go="projects">Projects</button>
+    <button type="button" data-go="usage">Usage &amp; limits</button>
+
+    <div class="side-group">Improve</div>
+    <button type="button" data-go="insights">Prompt insights</button>
+    <button type="button" data-go="skills">Skills</button>
+    <button type="button" data-go="ai">AI tagging</button>
+
+    <div class="side-group">Setup &amp; control</div>
+    <button type="button" data-go="privacy">Data &amp; privacy</button>
+    <button type="button" data-go="sources">Sources &amp; sync</button>
+    <button type="button" data-go="pricing">Pricing</button>
+    <button type="button" data-go="diagnostics">Diagnostics</button>
+
+    <div class="side-foot" id="side-foot">Runs only on this computer. Last read <span data-last-read>2 min ago</span>.</div>
+  </nav>
+
+  <main class="main">
+
+    <!-- =====================================================
+         VIEW 1 — Overview (F2)
+         ===================================================== -->
+    <section class="view active" id="overview" aria-labelledby="overview-h">
+      <div class="topbar">
+        <div>
+          <h1 id="overview-h">Overview</h1>
+          <p class="muted">Where your spend went, and whether it was worth it.</p>
+        </div>
+        <div class="sync">
+          <button class="btn sync-btn" id="sync-btn" type="button" aria-describedby="sync-status">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/><path d="M3 12A9 9 0 0 1 18.5 5.8L21 8"/><path d="M21 3v5h-5"/></svg>
+            <span id="sync-label">Sync now</span>
+          </button>
+          <div class="sync-status" id="sync-status" role="status" aria-live="polite">Last synced <span data-last-read>2 min ago</span></div>
+        </div>
+      </div>
+
+      <div class="note warn consent-notice" role="status" hidden style="margin-bottom:16px">
+        <div class="spread"><span class="msg"></span><button class="btn" type="button">Grant consent</button></div>
+      </div>
+
+      <div class="filters period">
+        <div class="chips" role="radiogroup" aria-label="Period">
+          <button class="chip" type="button" role="radio" aria-checked="false" data-period="Nov 14, 2026, 12:00 AM to Nov 14, 2026, 9:41 AM">Today</button>
+          <button class="chip" type="button" role="radio" aria-checked="false" data-period="Nov 8, 2026 to Nov 14, 2026">7 days</button>
+          <button class="chip" type="button" role="radio" aria-checked="true" data-period="Oct 16, 2026 to Nov 14, 2026">30 days</button>
+          <button class="chip" type="button" role="radio" aria-checked="false" data-period="Everything up to Nov 14, 2026">All history</button>
+          <button class="chip" type="button" aria-pressed="false" aria-haspopup="dialog" data-period-custom>Custom…</button>
+        </div>
+        <span class="small-md muted" id="period-span">Oct 16, 2026 to Nov 14, 2026</span>
+      </div>
+
+      <div class="grid g4" style="margin-bottom:16px">
+        <div class="card kpi"><div class="kpi-head"><span class="l">Spend</span><span class="cert estimated" tabindex="0" data-rule="The cost Claude Code recorded for sessions that have ended (USD). Running sessions are not included. For a subscription this is a comparison, not a bill.">Estimated</span></div><div class="v" data-sync="$419.27">$412.75</div><div class="small muted">Not a bill, for subscribers</div></div>
+        <div class="card kpi"><div class="kpi-head"><span class="l">Sessions</span><span class="cert measured" tabindex="0" data-rule="Sessions with activity in this range.">Measured</span></div><div class="v" data-sync="88">86</div><div class="small muted">Across 6 projects</div></div>
+        <div class="card kpi"><div class="kpi-head"><span class="l">Tool error rate</span><span class="cert measured" tabindex="0" data-rule="Failed tool calls divided by all 4,812 tool calls in this range.">Measured</span></div><div class="v">9%</div><div class="small muted">Failed actions ÷ all actions</div></div>
+        <div class="card kpi"><div class="kpi-head"><span class="l">Rated sessions</span><span class="cert measured" tabindex="0" data-rule="Rating sessions is not available in this version.">Measured</span></div><div class="v na-v">Not available</div><div class="small muted">Not available yet. You cannot rate sessions in this version.</div></div>
+      </div>
+
+      <div class="card">
+        <div class="spread"><h2>Spend per day</h2><span class="cert estimated" tabindex="0" data-rule="Estimated from token usage at API list prices, summed per period. A dashed bar means no priced usage in that period.">Estimated</span></div>
+        <p class="small-md muted" style="margin:0 0 8px">Dashed bars mean no priced usage in that day.</p>
+        <div class="bars" role="img" aria-label="Daily spend bars for the last 30 days. Two days have no data.">
+          <i style="height:22%"></i><i style="height:35%"></i><i style="height:18%"></i><i style="height:52%"></i><i style="height:40%"></i><i style="height:0" class="gap"></i><i style="height:0" class="gap"></i><i style="height:61%"></i><i style="height:33%"></i><i style="height:28%"></i><i style="height:70%"></i><i style="height:45%"></i><i style="height:12%"></i><i style="height:58%"></i><i style="height:66%"></i><i style="height:31%"></i><i style="height:24%"></i><i style="height:80%"></i><i style="height:52%"></i><i style="height:38%"></i><i style="height:44%"></i><i style="height:27%"></i><i style="height:63%"></i><i style="height:74%"></i><i style="height:36%"></i><i style="height:20%"></i><i style="height:49%"></i><i style="height:57%"></i><i style="height:42%"></i><i style="height:30%" data-sync-height="46%"></i>
+        </div>
+        <div class="axis"><span>Oct 16</span><span>Oct 31</span><span>Nov 14</span></div>
+      </div>
+
+      <div class="grid g2">
+        <div class="card na-card">
+          <div class="spread"><h2>Spend by session health</h2></div>
+          <h3 class="na-t">Not available yet</h3>
+          <p class="muted na-p">Session health needs signals such as errors and interruptions to be scored per session. That is not calculated in this version.</p>
+        </div>
+        <div class="card na-card">
+          <div class="spread"><h2>Good vs Poor (your ratings)</h2></div>
+          <h3 class="na-t">Not available yet</h3>
+          <p class="muted na-p">This compares spend on sessions you rated Good with those you rated Poor. Rating sessions is not available in this version.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="spread"><h2>Spend by project</h2></div>
+        <table>
+          <caption class="cap">Spend by project, highest first</caption>
+          <thead><tr><th>Project</th><th class="num">Spend</th><th>Share</th></tr></thead>
+          <tbody>
+            <tr><td><b>payments-api</b></td><td class="num">$190.43 <span class="cert estimated" tabindex="0" data-rule="Estimated from token usage at API list prices.">Estimated</span></td><td style="width:34%"><div class="share"><div class="pbar"><span style="width:46.1%"></span></div><span class="pct">46.1%</span></div></td></tr>
+            <tr><td><b>data-pipeline</b></td><td class="num">$82.11 <span class="cert estimated" tabindex="0" data-rule="Estimated from token usage at API list prices.">Estimated</span></td><td><div class="share"><div class="pbar"><span style="width:19.9%"></span></div><span class="pct">19.9%</span></div></td></tr>
+            <tr><td><b>docs-site</b></td><td class="num">$59.87 <span class="cert estimated" tabindex="0" data-rule="Estimated from token usage at API list prices.">Estimated</span></td><td><div class="share"><div class="pbar"><span style="width:14.5%"></span></div><span class="pct">14.5%</span></div></td></tr>
+            <tr><td><b>mobile-onboarding</b></td><td class="num">$51.04 <span class="cert estimated" tabindex="0" data-rule="Estimated from token usage at API list prices.">Estimated</span></td><td><div class="share"><div class="pbar"><span style="width:12.4%"></span></div><span class="pct">12.4%</span></div></td></tr>
+            <tr><td><b>Other</b></td><td class="num">$29.30 <span class="cert estimated" tabindex="0" data-rule="Estimated from token usage at API list prices.">Estimated</span></td><td><div class="share"><div class="pbar"><span style="width:7.1%"></span></div><span class="pct">7.1%</span></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card" aria-labelledby="model-h">
+        <div class="spread"><h2 id="model-h">Spend by model</h2></div>
+        <div class="stack" role="img" aria-label="Spend by model: claude-opus-5-5 57.3%, claude-sonnet-5-5 31.0%, claude-haiku-5-5 11.7%">
+          <span class="c1" style="width:57.3%"></span><span class="c2" style="width:31%"></span><span class="c3" style="width:11.7%"></span>
+        </div>
+        <table style="margin-top:8px">
+          <caption class="cap">Spend by model</caption>
+          <thead><tr><th>Model</th><th class="num">Spend</th><th style="width:28%">Share</th><th class="num">Sessions</th><th class="num">Avg per session</th></tr></thead>
+          <tbody>
+            <tr><td><span class="sw c1"></span><b>claude-opus-5-5</b></td><td class="num">$236.40 <span class="cert estimated" tabindex="0" data-rule="Estimated from token usage at API list prices.">Estimated</span></td><td><div class="share"><div class="pbar"><span style="width:57.3%"></span></div><span class="pct">57.3%</span></div></td><td class="num">41</td><td class="num">$5.77 <span class="cert estimated" tabindex="0" data-rule="Estimated from token usage at API list prices.">Estimated</span></td></tr>
+            <tr><td><span class="sw c2"></span><b>claude-sonnet-5-5</b></td><td class="num">$128.10 <span class="cert estimated" tabindex="0" data-rule="Estimated from token usage at API list prices.">Estimated</span></td><td><div class="share"><div class="pbar"><span style="width:31%"></span></div><span class="pct">31.0%</span></div></td><td class="num">37</td><td class="num">$3.46 <span class="cert estimated" tabindex="0" data-rule="Estimated from token usage at API list prices.">Estimated</span></td></tr>
+            <tr><td><span class="sw c3"></span><b>claude-haiku-5-5</b></td><td class="num">$48.25 <span class="cert estimated" tabindex="0" data-rule="Estimated from token usage at API list prices.">Estimated</span></td><td><div class="share"><div class="pbar"><span style="width:11.7%"></span></div><span class="pct">11.7%</span></div></td><td class="num">8</td><td class="num">$6.03 <span class="cert estimated" tabindex="0" data-rule="Estimated from token usage at API list prices.">Estimated</span></td></tr>
+          </tbody>
+        </table>
+        <p class="small-md muted" style="margin:12px 0 0">A session that used more than one model is counted under each of them, so these counts can add up to more than your total sessions. Spend is an estimate at API list prices from your token usage. Pro and Max subscribers do not pay these amounts.</p>
+      </div>
+
+      <div class="card" aria-labelledby="token-h">
+        <div class="spread"><h2 id="token-h">Token usage</h2><span class="cert measured" tabindex="0" data-rule="Token counts as recorded in your Claude Code history.">Measured</span></div>
+        <div class="grid g4" style="margin-bottom:14px">
+          <div class="tok c1"><div class="l"><span class="sw c1"></span>Input</div><div class="v">18.4M</div><span class="cert measured">Measured</span><div class="s">New tokens sent to the model</div></div>
+          <div class="tok c2"><div class="l"><span class="sw c2"></span>Output</div><div class="v">6.2M</div><span class="cert measured">Measured</span><div class="s">Tokens the model wrote</div></div>
+          <div class="tok c3"><div class="l"><span class="sw c3"></span>Cache reads</div><div class="v">412.0M</div><span class="cert measured">Measured</span><div class="s">Reused from cache</div></div>
+          <div class="tok c4"><div class="l"><span class="sw c4"></span>Cache writes</div><div class="v">31.5M</div><span class="cert measured">Measured</span><div class="s">Stored for reuse</div></div>
+        </div>
+
+        <p class="small-md muted" style="margin:0 0 8px">Share of tokens by type</p>
+        <div class="stack" role="img" aria-label="Tokens by type: Input 3.9%, Output 1.3%, Cache reads 88.0%, Cache writes 6.7%">
+          <span class="c1" style="width:3.9%"></span><span class="c2" style="width:1.3%"></span><span class="c3" style="width:88%"></span><span class="c4" style="width:6.7%"></span>
+        </div>
+
+        <table style="margin-top:12px">
+          <caption class="cap">Tokens by model</caption>
+          <thead><tr><th>Model</th><th class="num">Input</th><th class="num">Output</th><th class="num">Cache reads</th><th class="num">Cache writes</th></tr></thead>
+          <tbody>
+            <tr><td><span class="sw c1"></span><b>claude-opus-5-5</b></td><td class="num">7.9M</td><td class="num">3.1M</td><td class="num">198.0M</td><td class="num">15.2M</td></tr>
+            <tr><td><span class="sw c2"></span><b>claude-sonnet-5-5</b></td><td class="num">7.6M</td><td class="num">2.4M</td><td class="num">156.0M</td><td class="num">12.1M</td></tr>
+            <tr><td><span class="sw c3"></span><b>claude-haiku-5-5</b></td><td class="num">2.9M</td><td class="num">0.7M</td><td class="num">58.0M</td><td class="num">4.2M</td></tr>
+          </tbody>
+        </table>
+        <p class="small-md muted" style="margin:12px 0 0"><b>Cache reads are 88.0% of your tokens. Reusing context from cache is far cheaper per token than fresh input.</b></p>
+      </div>
+
+      <div class="card na-card">
+        <div class="spread"><h2>Your current usage window</h2></div>
+        <h3 class="na-t">Not available yet</h3>
+        <p class="muted na-p">Your current usage window is not available yet. It needs your plan limits, which are not read in this version.</p>
+      </div>
+
+      <div class="card">
+        <h2>Summary</h2>
+        <p class="small-md muted" style="margin:0">Data last updated <span data-last-read>2 minutes ago</span>. Figures are measured from your Claude Code history. Spend is the cost Claude Code recorded for sessions that have ended and is not a bill.</p>
+      </div>
+    </section>
+
+    <!-- Health help (F6) -->
+    <section class="view" id="health-help" aria-labelledby="health-help-h">
+      <button class="back" type="button" data-go="sessions">← Back</button>
+      <h1 id="health-help-h">How smoothness is decided</h1>
+      <p class="muted" style="margin:6px 0 16px">Smoothness measures friction only: whether anything visibly went wrong. It does not say whether the work got done, and it never uses your ratings. Thresholds are starting values, tuned against your ratings over time.</p>
+      <div class="grid g2">
+        <div class="card">
+          <h2>Signals</h2>
+          <table>
+            <thead><tr><th>Signal</th><th>Mixed</th><th>Rough</th><th>Type</th></tr></thead>
+            <tbody>
+              <tr><td>Tool error rate (needs 20 tool calls; failing tests, lint and builds excluded)</td><td>10%+</td><td>25%+</td><td><span class="tag m">Measured</span></td></tr>
+              <tr><td>Failed-again retries (same key in a row)</td><td>2</td><td>3+</td><td><span class="tag d">Derived</span></td></tr>
+              <tr><td>Edit churn (same region edited 3+ times)</td><td>1+ files</td><td>3+ files and 30% of edited files (needs 5 edited files)</td><td><span class="tag d">Derived</span></td></tr>
+              <tr><td>Rejections (you declined a tool call)</td><td>1+</td><td>2+ and another signal at Mixed. Never Rough alone</td><td><span class="tag m">Measured</span></td></tr>
+              <tr><td>Context pressure (share of the context window)</td><td>80%+</td><td>95%+</td><td><span class="tag d">Derived</span></td></tr>
+              <tr><td>Correction-like prompts (needs 5 typed prompts)</td><td>1+</td><td>3+</td><td><span class="tag d">Approximate</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card">
+          <h2>Label</h2>
+          <p><span class="health rough">Rough</span>: any scored signal is at its Rough level.</p>
+          <p><span class="health mixed">Mixed</span>: not Rough, and any scored signal is at its Mixed level.</p>
+          <p><span class="health smooth">Smooth</span>: everything else. A session with too little activity to score is Smooth, and says "too little activity to judge".</p>
+          <div class="note" style="margin-top:12px">A signal below its activity floor shows "not enough activity". A missing signal is named in the "why" and never counted as zero. Interruptions are not a signal yet.</div>
+          <h2 style="margin-top:16px">Outcome is separate</h2>
+          <p class="small muted" style="margin:0">Ended clean or on an error, last verification, and commit are shown beside the label and never change it.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================
+         VIEW 2 — Sessions list (docs/features/Sessions_Spec.md §6)
+         ===================================================== -->
+    <section class="view" id="sessions" aria-labelledby="sessions-h">
+      <div class="topbar">
+        <div>
+          <h1 id="sessions-h">Sessions</h1>
+          <p class="muted">Claude Code sessions only. Find any session and see what happened.</p>
+        </div>
+        <div class="sync">
+          <button class="btn sync-btn" id="sync-btn-s" type="button" aria-describedby="sync-status-s">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/><path d="M3 12A9 9 0 0 1 18.5 5.8L21 8"/><path d="M21 3v5h-5"/></svg>
+            <span id="sync-label-s">Sync now</span>
+          </button>
+          <div class="sync-status" id="sync-status-s" role="status" aria-live="polite">Last synced <span data-last-read>2 min ago</span></div>
+        </div>
+      </div>
+
+      <div class="note warn consent-notice" role="status" hidden style="margin-bottom:16px">
+        <div class="spread"><span class="msg"></span><button class="btn" type="button">Grant consent</button></div>
+      </div>
+
+      <div class="sbar">
+        <input type="search" id="s-search" aria-label="Search sessions" placeholder="Search by project or title" maxlength="200">
+        <div class="fwrap">
+          <button class="btn ghost" type="button" id="f-btn" aria-haspopup="dialog" aria-expanded="false">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" style="vertical-align:-2px;margin-right:6px"><path d="M3 5h18M6 12h12M10 19h4"/></svg>Filter <span class="fcount" id="f-badge" hidden>0</span>
+          </button>
+          <div class="fpanel" id="f-panel" role="dialog" aria-label="Filters" hidden>
+            <div class="fscroll">
+              <fieldset class="fgroup"><legend>Project</legend><div class="fline"></div><div class="chips" role="group" aria-label="Project"><button class="chip" type="button" data-g="project" data-v="payments-api" aria-pressed="false">payments-api</button><button class="chip" type="button" data-g="project" data-v="docs-site" aria-pressed="false">docs-site</button><button class="chip" type="button" data-g="project" data-v="data-pipeline" aria-pressed="false">data-pipeline</button><button class="chip" type="button" data-g="project" data-v="mobile-onboarding" aria-pressed="false">mobile-onboarding</button><button class="chip" type="button" data-g="project" data-v="Unknown" aria-pressed="false">Unknown</button></div></fieldset>
+              <fieldset class="fgroup"><legend>Model</legend><div class="fline"></div><div class="chips" role="group" aria-label="Model"><button class="chip" type="button" data-g="model" data-v="claude-opus-5-5" aria-pressed="false">claude-opus-5-5</button><button class="chip" type="button" data-g="model" data-v="claude-sonnet-5-5" aria-pressed="false">claude-sonnet-5-5</button><button class="chip" type="button" data-g="model" data-v="claude-haiku-5-5" aria-pressed="false">claude-haiku-5-5</button></div></fieldset>
+              <fieldset class="fgroup"><legend>Date range (session start)</legend><div class="fline"></div>
+                <div class="row" style="gap:16px">
+                  <label class="row" style="gap:8px">From <input type="date" id="f-from"></label>
+                  <label class="row" style="gap:8px">To <input type="date" id="f-to"></label>
+                </div>
+                <p class="small muted" id="f-date-msg" style="margin:8px 0 0">Both are optional and include the whole day.</p>
+              </fieldset>
+              <fieldset class="fgroup"><legend>Sort by</legend><div class="fline"></div><div class="chips" role="radiogroup" aria-label="Sort by">
+                <button class="chip" type="button" role="radio" data-g="sort" data-v="start" aria-checked="true" aria-pressed="true">Start date</button>
+                <button class="chip" type="button" role="radio" data-g="sort" data-v="cost" aria-checked="false" aria-pressed="false">Estimated cost</button>
+                <button class="chip" type="button" role="radio" data-g="sort" data-v="tokens" aria-checked="false" aria-pressed="false">Total tokens</button>
+                <button class="chip" type="button" role="radio" data-g="sort" data-v="errors" aria-checked="false" aria-pressed="false">Errored tool calls</button>
+              </div></fieldset>
+            </div>
+            <div class="ffoot"><button class="btn" type="button" id="f-show">Show 10 results</button><button class="btn ghost" type="button" id="f-clear">Clear all</button></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="applied" id="f-applied" aria-label="Applied filters"></div>
+      <p class="small-md muted" id="s-count" style="margin:10px 0 12px" aria-live="polite"></p>
+
+      <div id="s-list"></div>
+
+      <div class="row" style="justify-content:center;gap:12px;margin:12px 0 16px" id="s-pages">
+        <button class="btn ghost" type="button" disabled>← Newer</button>
+        <span class="small-md muted">Page 1 of 9 · 10 per page</span>
+        <button class="btn ghost" type="button">Older →</button>
+      </div>
+      <p class="small-md muted">Sessions still running appear after the next sync with data so far, and fill in on later syncs. Cards never show conversation text.</p>
+    </section>
+
+    <!-- =====================================================
+         VIEW 3 — Session detail (docs/features/Sessions_Spec.md §5, §7, §8)
+         ===================================================== -->
+    <section class="view" id="session-detail" aria-labelledby="session-h">
+      <div class="spread">
+        <button class="back" type="button" data-go="sessions">← Back to Sessions</button>
+        <div class="row small">Prototype: source file
+          <div class="chips" role="group" aria-label="Source file state">
+            <button class="chip" type="button" id="src-on" aria-pressed="true">Available</button>
+            <button class="chip" type="button" id="src-off" aria-pressed="false">Missing</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="note warn" id="src-missing" hidden style="margin:6px 0 14px"><b>Message text is not available.</b> The source file for this session was deleted or moved, for example by Claude Code's own cleanup. Cognivo never stores message text, so only the editable fields, the summary and the turn list from stored figures are shown.</div>
+
+      <!-- Management -->
+      <div class="card">
+        <div class="spread"><h2 style="margin:0">Manage this session</h2><span class="small muted">Saved only in Cognivo's database. Claude's files are never changed.</span></div>
+        <div class="grid g2" style="margin-top:12px">
+          <div>
+            <label class="lbl" for="d-title">Title</label>
+            <input type="text" id="d-title" value="Fix login redirect" style="width:100%">
+            <div class="small muted" style="margin-top:4px">Claude Code's title is "Login redirect loop". Yours wins. With neither, "Untitled session · date, time".</div>
+          </div>
+          <div>
+            <label class="lbl" for="d-project">Project</label>
+            <div class="row"><select id="d-project" style="flex:1"><option>payments-api</option><option>docs-site</option><option>data-pipeline</option><option>mobile-onboarding</option><option>Unknown</option><option value="__new">+ New project…</option></select>
+            <button class="btn ghost sm" type="button" data-rename="project">Rename</button></div>
+            <div class="small muted" style="margin-top:4px">Default from folder <code>~/code/payments-api</code>. Changing it affects this session only.</div>
+          </div>
+          <div>
+            <div class="lbl">Task types</div>
+            <div class="chips" id="d-types"></div>
+            <div class="small muted" style="margin-top:4px">Never auto-classified. Edit the list in Settings → Labels.</div>
+          </div>
+          <div>
+            <label class="lbl" for="d-task">Task</label>
+            <div class="row"><input type="text" id="d-task" value="JIRA-123" list="task-list" style="flex:1"><button class="btn ghost sm" type="button" data-rename="task">Rename</button></div>
+            <datalist id="task-list"><option>JIRA-123</option><option>JIRA-140</option><option>DOC-12</option></datalist>
+          </div>
+          <div>
+            <div class="lbl">Tags</div>
+            <div class="chips" id="d-tags" style="margin-bottom:8px"></div>
+            <div class="row"><input type="text" id="d-tag-in" list="tag-list" placeholder="Add a tag" style="flex:1"><button class="btn ghost sm" type="button" id="d-tag-add">Add</button><button class="btn ghost sm" type="button" data-rename="tag">Rename tag…</button></div>
+            <datalist id="tag-list"><option>bugfix</option><option>auth</option><option>refactor</option><option>docs</option><option>tests</option></datalist>
+          </div>
+          <div>
+            <div class="lbl">Rating</div>
+            <div class="row" style="gap:6px" id="d-rating" role="group" aria-label="Rating">
+              <span class="small muted">1 = Poor</span>
+              <button class="chip rate" type="button" aria-pressed="false">1</button><button class="chip rate" type="button" aria-pressed="false">2</button><button class="chip rate" type="button" aria-pressed="false">3</button><button class="chip rate" type="button" aria-pressed="false">4</button><button class="chip rate" type="button" aria-pressed="false">5</button>
+              <span class="small muted">5 = Excellent</span>
+              <button class="btn ghost sm" type="button" id="d-rate-clear">Clear</button>
+            </div>
+            <div class="small muted" id="d-rate-state" style="margin:4px 0 6px">Not rated</div>
+            <label class="lbl" for="d-note">Rating note</label>
+            <input type="text" id="d-note" placeholder="Optional" style="width:100%">
+          </div>
+        </div>
+        <div class="field-msg ok" id="d-saved" role="status" aria-live="polite"></div>
+      </div>
+
+      <!-- Summary -->
+      <div class="grid g3">
+        <div>
+          <div class="card">
+            <h2>Summary</h2>
+            <table class="kv">
+              <tbody>
+                <tr><td>Estimated cost</td><td><b>≈ $6.20</b> <span class="tag e">Estimated</span><br><span class="small muted">Main thread ≈ $5.10 · subagents ≈ $1.10</span></td></tr>
+                <tr><td>Tokens</td><td>Input 182K · output 41K · cache read 2.31M · cache write 96K <span class="tag m">Measured</span></td></tr>
+                <tr><td>Duration</td><td>1 h 12 min first to last activity · 48 min active <span class="tag m">Measured</span></td></tr>
+                <tr><td>Turns</td><td>8 typed prompts <span class="tag m">Measured</span></td></tr>
+                <tr><td>Tool calls</td><td>40 · Read 14 · Edit 9 · Bash 11 · Grep 4 · Skill 2 <span class="tag m">Measured</span></td></tr>
+                <tr><td>Errored tool calls</td><td>2 of 40 <span class="tag m">Measured</span></td></tr>
+                <tr><td>Skills used</td><td>debugging, test-driven-development <span class="tag m">Measured</span></td></tr>
+                <tr><td>MCP servers</td><td>None <span class="tag m">Measured</span></td></tr>
+                <tr><td>Subagent runs</td><td>1 · Explore, "Find existing auth tests" <span class="tag m">Measured</span></td></tr>
+                <tr><td>Models</td><td>Opus, Haiku <span class="tag m">Measured</span></td></tr>
+                <tr><td>Files touched</td><td>7 files <span class="tag m">Measured</span> <span class="small muted">(paths are stored hashed, so only a count)</span></td></tr>
+                <tr><td>Lines</td><td><span style="color:var(--smooth)">+112</span> / <span style="color:var(--rough)">−48</span> <span class="tag m">Measured</span></td></tr>
+                <tr><td>Git branches</td><td><code>fix/login-redirect</code> (6 turns), <code>main</code> (2 turns) <span class="tag m">Measured</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="card">
+            <div class="spread"><h2 style="margin:0">Extra figures</h2><span class="small muted">Shown here only. They never change the label.</span></div>
+            <table class="kv" style="margin-top:8px">
+              <tbody>
+                <tr><td>Compactions</td><td>1 · tool error rate 4% before, 7% after the first <span class="tag d">Derived</span></td></tr>
+                <tr><td>Step count</td><td>40 tool calls, beside context pressure 82% <span class="tag m">Measured</span></td></tr>
+                <tr><td>Waste share</td><td>Turns with an errored call or failed-again chain: ≈ $0.74 · 12% of cost, 10% of tokens <span class="tag d">Derived</span></td></tr>
+                <tr><td>Autonomy ratio</td><td>5.0 tool calls per typed prompt <span class="tag d">Derived</span></td></tr>
+                <tr><td>Loops</td><td>1 run (Read ×3 on <code>auth.ts</code>) <span class="tag d">Derived</span></td></tr>
+                <tr><td>Time to first edit</td><td>9 min active, 2 turns <span class="tag d">Derived</span></td></tr>
+                <tr><td>Cache hit ratio</td><td>89% <span class="tag d">Derived</span></td></tr>
+                <tr><td>Subagent error rate</td><td>0 of 6 tool calls <span class="tag d">Derived</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div>
+          <div class="card">
+            <div class="spread"><h2 style="margin:0">Smoothness</h2><span class="health mixed" style="font-size:15px">Mixed</span></div>
+            <p class="small muted" style="margin:6px 0 10px">Measures friction only: whether anything visibly went wrong. It does not say whether the work got done.</p>
+            <table>
+              <thead><tr><th>Signal</th><th>Value</th><th>Level</th></tr></thead>
+              <tbody>
+                <tr><td>Tool error rate <span class="tag m">Measured</span></td><td>5% (2 of 40)<br><span class="small muted">Mixed ≥10%, Rough ≥25%</span></td><td>OK</td></tr>
+                <tr><td>Failed-again retries <span class="tag d">Derived</span></td><td>2 in a row<br><span class="small muted">Edit <code>auth.ts</code>, turn 3</span></td><td class="health mixed">Mixed</td></tr>
+                <tr><td>Edit churn <span class="tag d">Derived</span></td><td>1 file<br><span class="small muted">Same region of <code>auth.ts</code> edited 3 times</span></td><td class="health mixed">Mixed</td></tr>
+                <tr><td>Rejections <span class="tag m">Measured</span></td><td>1 declined tool call<br><span class="small muted">Never Rough alone</span></td><td class="health mixed">Mixed</td></tr>
+                <tr><td>Context pressure <span class="tag d">Derived</span></td><td>82% of window<br><span class="small muted">Mixed ≥80%, Rough ≥95%</span></td><td class="health mixed">Mixed</td></tr>
+                <tr><td>Correction-like prompts <span class="tag d">Approximate</span></td><td>1 of 8 prompts<br><span class="small muted">Needs 5 typed prompts</span></td><td class="health mixed">Mixed</td></tr>
+              </tbody>
+            </table>
+            <div class="note" style="margin-top:12px"><b>Why Mixed:</b> no signal reached Rough, and five reached Mixed. The correction-like prompt signal is approximate (English patterns). Edits made through shell commands such as <code>sed</code> cannot be seen.</div>
+          </div>
+
+          <div class="card">
+            <h2>Outcome <span class="small muted" style="font-weight:400">Never changes the label</span></h2>
+            <p style="margin:0 0 8px"><b>Ended clean · tests passed · not committed</b></p>
+            <table class="kv">
+              <tbody>
+                <tr><td>Ended</td><td>Clean<br><span class="small muted">Last main-thread tool result was not an error</span></td></tr>
+                <tr><td>Last verification</td><td>Passed<br><span class="small muted"><code>pnpm test auth</code> in turn 7 (type-check ran earlier and passed)</span></td></tr>
+                <tr><td>Commit</td><td>None<br><span class="small muted">Informational only. Many good sessions do not commit.</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Turn list -->
+      <div class="card">
+        <div class="spread"><h2 style="margin:0">Turns</h2><span class="small muted" id="t-count"></span></div>
+        <div class="row" style="margin:10px 0">
+          <div class="chips" id="t-filters" role="group" aria-label="Turn filters">
+            <button class="chip" type="button" data-tf="all" aria-pressed="true">All</button>
+            <button class="chip" type="button" data-tf="prompts" aria-pressed="false">Prompts</button>
+            <button class="chip" type="button" data-tf="slash" aria-pressed="false">Slash commands</button>
+            <button class="chip" type="button" data-tf="tools" aria-pressed="false">Tool calls</button>
+            <button class="chip" type="button" data-tf="errors" aria-pressed="false">Errors</button>
+            <button class="chip" type="button" data-tf="subagents" aria-pressed="false">Subagents</button>
+            <button class="chip" type="button" data-tf="compaction" aria-pressed="false">Compaction</button>
+          </div>
+          <select id="t-tool" aria-label="Specific tool" hidden><option value="">Any tool</option><option>Read</option><option>Edit</option><option>Bash</option><option>Grep</option><option>Skill</option></select>
+        </div>
+        <div class="row" style="margin-bottom:6px">
+          <input type="search" id="t-find" placeholder="Find in this session" style="min-width:240px" aria-label="Find in this session">
+          <button class="btn ghost sm" type="button" id="t-prev" aria-label="Previous match">↑</button>
+          <button class="btn ghost sm" type="button" id="t-next" aria-label="Next match">↓</button>
+          <span class="small muted" id="t-find-n"></span>
+        </div>
+        <p class="small muted" style="margin:0 0 6px">Filters combine and are kept when you move to another session. Long sessions load progressively and scroll virtually, so 500+ turns stay responsive.</p>
+        <div id="t-list"></div>
+      </div>
+    </section>
+
+    <!-- =====================================================
+         VIEW 4 — Projects list (F4)
+         ===================================================== -->
+    <section class="view" id="projects" aria-labelledby="projects-h">
+      <div class="topbar">
+        <div>
+          <h1 id="projects-h">Projects</h1>
+          <p class="muted">Sessions grouped by the work they belong to. Your choices always override the defaults.</p>
+        </div>
+        <div class="row">
+          <button class="btn ghost" type="button" data-go="project-rules">Folder rules</button>
+          <button class="btn" type="button" data-toggle aria-pressed="false" style="cursor:pointer">+ New project</button>
+        </div>
+      </div>
+
+      <div class="card" style="padding:0;overflow-x:auto">
+        <table>
+          <thead><tr><th>Project</th><th class="num">Spend (30 days)</th><th class="num">Sessions</th><th>Health mix</th><th>Signals</th><th>Last activity</th></tr></thead>
+          <tbody>
+            <tr class="link" tabindex="0" data-go="project-detail"><td><b>payments-api</b><br><span class="small muted">~/code/payments-api, ~/code/payments-api-branch</span></td><td class="num">≈ $190</td><td class="num">24</td><td><div class="bar" style="width:180px"><span class="seg-smooth" style="width:25%"></span><span class="seg-mixed" style="width:38%"></span><span class="seg-rough" style="width:37%"></span></div></td><td class="small">2 interruptions · 6 rework</td><td class="small">Today 14:05</td></tr>
+            <tr class="link" tabindex="0" data-go="project-detail"><td><b>docs-site</b><br><span class="small muted">~/code/docs-site</span></td><td class="num">≈ $60</td><td class="num">18</td><td><div class="bar" style="width:180px"><span class="seg-smooth" style="width:70%"></span><span class="seg-mixed" style="width:20%"></span><span class="seg-rough" style="width:10%"></span></div></td><td class="small">1 interruption · 2 rework</td><td class="small">Mon 16:48</td></tr>
+            <tr class="link" tabindex="0" data-go="project-detail"><td><b>data-pipeline</b><br><span class="small muted">~/code/data-pipeline</span></td><td class="num">≈ $82</td><td class="num">17</td><td><div class="bar" style="width:180px"><span class="seg-smooth" style="width:12%"></span><span class="seg-mixed" style="width:41%"></span><span class="seg-rough" style="width:47%"></span></div></td><td class="small">3 compactions · 4 rework</td><td class="small">Fri 09:05</td></tr>
+            <tr class="link" tabindex="0" data-go="project-detail"><td><b>mobile-onboarding</b><br><span class="small muted">~/code/mobile-onboarding</span></td><td class="num">≈ $51</td><td class="num">14</td><td><div class="bar" style="width:180px"><span class="seg-smooth" style="width:64%"></span><span class="seg-mixed" style="width:29%"></span><span class="seg-rough" style="width:7%"></span></div></td><td class="small">1 rejection</td><td class="small">Sun 19:30</td></tr>
+            <tr class="link" tabindex="0" data-go="project-detail"><td><b>Unassigned</b><br><span class="small muted">Could not be matched to a folder</span></td><td class="num">≈ $29</td><td class="num">13</td><td><div class="bar" style="width:180px"><span class="seg-na" style="width:100%"></span></div></td><td class="small">Not enough data</td><td class="small">Sat 09:12</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="small muted">Sessions in "Unassigned" can be moved to a project from their session record.</p>
+    </section>
+
+    <!-- =====================================================
+         VIEW 5 — Project detail (F4)
+         ===================================================== -->
+    <section class="view" id="project-detail" aria-labelledby="pd-h">
+      <button class="back" type="button" data-go="projects">← Back to Projects</button>
+      <div class="topbar">
+        <div>
+          <h1 id="pd-h">payments-api</h1>
+          <p class="muted">Folders: ~/code/payments-api and ~/code/payments-api-branch (merged by you)</p>
+        </div>
+        <div class="row">
+          <button class="btn ghost" type="button">Rename</button>
+          <button class="btn ghost" type="button" data-go="project-rules">Edit folder rules</button>
+          <button class="btn ghost" type="button" data-toggle aria-pressed="false">Undo last change</button>
+        </div>
+      </div>
+
+      <div class="grid g4" style="margin-bottom:16px">
+        <div class="card kpi"><div class="l">Spend (30 days) <span class="tag m">Measured</span></div><div class="v">$190</div><div class="small muted">46% of total</div></div>
+        <div class="card kpi"><div class="l">Sessions <span class="tag m">Measured</span></div><div class="v">24</div></div>
+        <div class="card kpi"><div class="l">Average cost per session <span class="tag d">Derived</span></div><div class="v">$7.90</div></div>
+        <div class="card kpi"><div class="l">Rated sessions <span class="tag m">Measured</span></div><div class="v">6 of 24</div></div>
+      </div>
+
+      <div class="grid g2">
+        <div class="card">
+          <h2>Session health</h2>
+          <div class="bar"><span class="seg-smooth" style="width:25%"></span><span class="seg-mixed" style="width:38%"></span><span class="seg-rough" style="width:37%"></span></div>
+          <div class="row small" style="margin-top:10px;gap:18px">
+            <span><span class="health smooth">Smooth</span> 25%</span><span><span class="health mixed">Mixed</span> 38%</span><span><span class="health rough">Rough</span> 37%</span>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Signals over time</h2>
+          <table>
+            <thead><tr><th>Signal</th><th class="num">This period</th><th class="num">Previous</th><th>Type</th></tr></thead>
+            <tbody>
+              <tr><td>Tool errors (rate)</td><td class="num">11%</td><td class="num">14%</td><td><span class="tag m">Measured</span></td></tr>
+              <tr><td>Interruptions</td><td class="num">2</td><td class="num">4</td><td><span class="tag d">Derived</span></td></tr>
+              <tr><td>Rework events</td><td class="num">6</td><td class="num">9</td><td><span class="tag d">Derived</span></td></tr>
+              <tr><td>Possible corrections</td><td class="num">3</td><td class="num">5</td><td><span class="tag i">Inferred</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="spread"><h2>Spend trend</h2><span class="small muted">Last 30 days</span></div>
+        <div class="bars" role="img" aria-label="Daily spend for payments-api over 30 days">
+          <i style="height:30%"></i><i style="height:12%"></i><i style="height:48%"></i><i style="height:55%"></i><i style="height:20%"></i><i style="height:72%"></i><i style="height:40%"></i><i style="height:66%"></i><i style="height:88%"></i><i style="height:52%"></i><i style="height:35%"></i><i style="height:61%"></i><i style="height:44%"></i><i style="height:76%"></i><i style="height:58%"></i><i style="height:27%"></i><i style="height:33%"></i><i style="height:70%"></i><i style="height:50%"></i><i style="height:46%"></i><i style="height:24%"></i><i style="height:64%"></i><i style="height:83%"></i><i style="height:39%"></i><i style="height:31%"></i><i style="height:57%"></i><i style="height:62%"></i><i style="height:42%"></i><i style="height:28%"></i>
+        </div>
+        <div class="axis"><span>Oct 1</span><span>Oct 15</span><span>Oct 28</span></div>
+      </div>
+
+      <div class="card">
+        <div class="spread"><h2>Sessions in this project</h2><span class="small muted">Click to open</span></div>
+        <table>
+          <thead><tr><th>Session</th><th>When</th><th class="num">Cost</th><th>Health</th><th>Rating</th></tr></thead>
+          <tbody>
+            <tr class="link" tabindex="0" data-go="session-detail"><td>Fix login redirect</td><td>Tue 14:05</td><td class="num">≈ $6.20</td><td><span class="health mixed">Mixed (2)</span></td><td class="small">Not yet rated</td></tr>
+            <tr class="link" tabindex="0" data-go="session-detail"><td>Refactor webhook retries</td><td>Tue 10:20</td><td class="num">≈ $18.40</td><td><span class="health rough">Rough (4)</span></td><td class="small">Poor</td></tr>
+            <tr class="link" tabindex="0" data-go="session-detail"><td>Add retry tests</td><td>Fri 15:44</td><td class="num">≈ $4.90</td><td><span class="health mixed">Mixed (1)</span></td><td class="small">Good</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h2>Improve this project</h2>
+        <p class="small muted">Prompt patterns for this project are in Prompt insights.</p>
+        <button class="btn ghost" type="button" data-go="insights" style="padding:6px 12px">See prompt insights</button>
+      </div>
+    </section>
+
+    <!-- Project folder rules (F4) -->
+    <section class="view" id="project-rules" aria-labelledby="rules-h">
+      <button class="back" type="button" data-go="projects">← Back to Projects</button>
+      <h1 id="rules-h">Folder rules</h1>
+      <p class="muted" style="margin:6px 0 16px">Rules say which folders belong to a project. They apply to past and future sessions, and every change can be undone.</p>
+      <div class="card">
+        <table>
+          <thead><tr><th>Folder</th><th>Belongs to project</th><th>Created by</th></tr></thead>
+          <tbody>
+            <tr><td>~/code/payments-api</td><td>payments-api</td><td class="small">Default</td></tr>
+            <tr><td>~/code/payments-api-branch</td><td>payments-api</td><td class="small">You merged it</td></tr>
+            <tr><td>~/code/docs-site</td><td>docs-site</td><td class="small">Default</td></tr>
+            <tr><td>~/code/data-pipeline</td><td>data-pipeline</td><td class="small">Default</td></tr>
+          </tbody>
+        </table>
+        <div class="row" style="margin-top:14px">
+          <input type="text" aria-label="Folder path" placeholder="~/code/new-folder" style="flex:1;min-width:200px">
+          <select aria-label="Project"><option>payments-api</option><option>docs-site</option><option>data-pipeline</option><option>mobile-onboarding</option></select>
+          <button class="btn" type="button">Add rule</button>
+        </div>
+        <div class="note" style="margin-top:14px">Merging <b>payments-api-branch</b> into <b>payments-api</b> re-sorted 4 past sessions. <button class="btn ghost" type="button" style="padding:4px 10px;font-size:12px;margin-left:6px">Undo</button></div>
+      </div>
+    </section>
+
+    <!-- =====================================================
+         VIEW 6 — Usage & limits (F8, F9 status)
+         ===================================================== -->
+    <section class="view" id="usage" aria-labelledby="usage-h">
+      <div class="topbar">
+        <div>
+          <h1 id="usage-h">Usage &amp; limits</h1>
+          <p class="muted">Where you stand against your plan, what filled it, and where you are heading.</p>
+        </div>
+      </div>
+
+      <div class="chips" role="tablist" aria-label="Usage view" data-scope="usage" style="margin-bottom:16px">
+        <button class="chip" role="tab" type="button" data-tab="u-activity" data-group="usage" aria-pressed="true">Subscription · activity only</button>
+        <button class="chip" role="tab" type="button" data-tab="u-official" data-group="usage" aria-pressed="false">Subscription · official numbers</button>
+        <button class="chip" role="tab" type="button" data-tab="u-payg" data-group="usage" aria-pressed="false">Pay per use (API)</button>
+      </div>
+
+      <div data-scope="usage">
+        <!-- F8a -->
+        <div class="panel active" id="u-activity" data-group="usage">
+          <div class="note warn" style="margin-bottom:16px"><b>Activity only.</b> These figures compare your activity with your own history. They are not an official limit. Activity in the Claude chat apps also counts toward your limit but is not visible here, so this may understate real usage.</div>
+          <div class="grid g3">
+            <div class="card">
+              <div class="spread"><h2>Current 5-hour window</h2><span class="tag i">Activity only</span></div>
+              <div class="row" style="gap:28px;margin-bottom:12px">
+                <div><div class="small muted">Estimated cost <span class="tag e">Estimate</span></div><div style="font-size:22px;font-weight:700">≈ $11.30</div></div>
+                <div><div class="small muted">Messages <span class="tag m">Measured</span></div><div style="font-size:22px;font-weight:700">42</div></div>
+                <div><div class="small muted">Sessions <span class="tag m">Measured</span></div><div style="font-size:22px;font-weight:700">3</div></div>
+              </div>
+              <div class="small muted" style="margin-bottom:6px">Compared with your busiest windows (top 10% of the last 90 days): <b>74%</b></div>
+              <div class="gauge" role="img" aria-label="74 percent of your busiest windows"><span style="width:74%"></span><div class="band" style="left:99%;width:1px;display:none"></div></div>
+              <div class="axis"><span>0%</span><span>Your typical busy window</span><span>100%</span></div>
+              <p class="small muted" style="margin:10px 0 0">Window start and reset times are estimates. Exact window rules are still being confirmed.</p>
+            </div>
+            <div class="card">
+              <h2>Pace</h2>
+              <div style="font-size:22px;font-weight:700">≈ $3.10 / hour</div>
+              <p class="small muted">Spend over the last hour. <span class="tag d">Derived</span></p>
+              <div class="note">Your window averages about $2.10 per hour. You are running faster than usual.</div>
+            </div>
+          </div>
+          <div class="grid g2">
+            <div class="card">
+              <h2>What filled this window</h2>
+              <table>
+                <thead><tr><th>Project</th><th class="num">Estimate</th><th>Session</th></tr></thead>
+                <tbody>
+                  <tr class="link" tabindex="0" data-go="session-detail"><td><b>payments-api</b></td><td class="num">≈ $8.40</td><td class="small">Fix login redirect</td></tr>
+                  <tr class="link" tabindex="0" data-go="project-detail"><td><b>docs-site</b></td><td class="num">≈ $2.90</td><td class="small">Update getting-started guide</td></tr>
+                </tbody>
+              </table>
+              <p class="small muted" style="margin:10px 0 0">Click a project or session to see its detail. <span class="tag d">Derived</span></p>
+            </div>
+          </div>
+          <div class="card">
+            <h2>Not enough history for comparison?</h2>
+            <p class="small muted" style="margin:0">The busiest-window comparison needs at least 10 past windows. You have 23, so the comparison is shown.</p>
+          </div>
+        </div>
+
+        <!-- F8b -->
+        <div class="panel" id="u-official" data-group="usage">
+          <div class="grid g2">
+            <div class="card">
+              <div class="spread"><h2>5-hour limit</h2><span class="tag m">Official</span></div>
+              <div style="font-size:24px;font-weight:700;margin-bottom:6px">62% used</div>
+              <div class="gauge" role="img" aria-label="62 percent used"><span style="width:62%"></span></div>
+              <p class="small muted" style="margin:8px 0 0">Resets 7:42 PM (in 2 h 10 min). Provided by Claude Code.</p>
+            </div>
+            <div class="card">
+              <div class="spread"><h2>Weekly limit</h2><span class="tag m">Official</span></div>
+              <div style="font-size:24px;font-weight:700;margin-bottom:6px">38% used</div>
+              <div class="gauge" role="img" aria-label="38 percent used"><span style="width:38%"></span></div>
+              <p class="small muted" style="margin:8px 0 0">Resets Saturday 9:00 AM.</p>
+            </div>
+          </div>
+          <div class="grid g2">
+            <div class="card">
+              <h2>Forecast at reset (5-hour)</h2>
+              <div class="range" role="img" aria-label="Forecast range 78 to 91 percent"><span style="left:78%;width:13%"></span></div>
+              <div class="axis"><span>0%</span><span>78%–91%</span><span>100%</span></div>
+              <p style="margin:10px 0 6px"><b>Medium confidence.</b> <span class="tag d">Derived</span></p>
+              <p class="small muted" style="margin:0">Based on your pace over the last 15 and 60 minutes. A forecast is an estimate, not a promise.</p>
+            </div>
+            <div class="card">
+              <h2>Freshness</h2>
+              <p><span class="status active">Active</span> Updated 3 minutes ago.</p>
+              <p class="small muted">Official numbers update only while Claude Code is running. If it stops, this will show Stale, and then Reset since update when a window has passed.</p>
+              <div class="small muted" style="margin-top:10px">States: Fresh · Stale · Reset since update · Not receiving limit data</div>
+            </div>
+          </div>
+          <div class="card">
+            <h2>Which projects filled this window</h2>
+            <p class="small">payments-api ≈ $8.40 · docs-site ≈ $2.90 <span class="tag d">Derived</span></p>
+          </div>
+        </div>
+
+        <!-- F8c -->
+        <div class="panel" id="u-payg" data-group="usage">
+          <div class="card" style="margin-bottom:16px">
+            <div class="spread"><h2>Monthly budget (October)</h2><span class="status active">Set</span></div>
+            <div class="row" style="gap:28px;margin:6px 0 12px">
+              <div><div class="small muted">Budget</div><div style="font-size:22px;font-weight:700">$150</div></div>
+              <div><div class="small muted">Spent so far <span class="tag e">Estimate</span></div><div style="font-size:22px;font-weight:700">$96 (64%)</div></div>
+              <div><div class="small muted">Projected month-end <span class="tag d">Derived</span></div><div style="font-size:22px;font-weight:700">$138 to $171</div></div>
+            </div>
+            <div class="gauge" role="img" aria-label="64 percent of budget spent"><span style="width:64%"></span><div class="band" style="left:80%;width:1px"></div></div>
+            <div class="axis"><span>$0</span><span>80% alert</span><span>$150</span></div>
+            <div class="note warn" style="margin-top:12px"><b>You have used 64% of your budget.</b> You will be alerted when the product is open at 80% and at 100%. There are no notifications outside the product.</div>
+          </div>
+          <div class="grid g2">
+            <div class="card">
+              <h2>Daily spend</h2>
+              <div class="bars" role="img" aria-label="Daily spend for October">
+                <i style="height:30%"></i><i style="height:42%"></i><i style="height:25%"></i><i style="height:55%"></i><i style="height:38%"></i><i style="height:60%"></i><i style="height:33%"></i><i style="height:48%"></i><i style="height:52%"></i><i style="height:36%"></i><i style="height:44%"></i><i style="height:58%"></i><i style="height:29%"></i><i style="height:41%"></i>
+              </div>
+              <div class="axis"><span>Oct 1</span><span>Oct 14</span></div>
+            </div>
+            <div class="card">
+              <h2>Top projects</h2>
+              <table>
+                <thead><tr><th>Project</th><th class="num">Spend</th></tr></thead>
+                <tbody>
+                  <tr class="link" tabindex="0" data-go="project-detail"><td>payments-api</td><td class="num">≈ $51</td></tr>
+                  <tr class="link" tabindex="0" data-go="projects"><td>data-pipeline</td><td class="num">≈ $27</td></tr>
+                  <tr class="link" tabindex="0" data-go="projects"><td>mobile-onboarding</td><td class="num">≈ $18</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="card">
+            <div class="spread"><h2>Set or change budget</h2></div>
+            <div class="row"><label class="small">Monthly budget (US$) <input type="number" value="150" min="0" aria-label="Monthly budget in US dollars" style="width:140px;margin-left:6px"></label><button class="btn" type="button">Save budget</button></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================
+         VIEW 7 — Prompt insights (F10)
+         ===================================================== -->
+    <section class="view" id="insights" aria-labelledby="ins-h">
+      <div class="topbar">
+        <div>
+          <h1 id="ins-h">Prompt insights</h1>
+          <p class="muted">Patterns between how your sessions start and how they went. These are patterns, not proof of cause.</p>
+        </div>
+        <div class="chips" role="group" aria-label="Project">
+          <button class="chip" type="button" data-toggle aria-pressed="true">All projects</button>
+          <button class="chip" type="button" data-toggle aria-pressed="false">payments-api</button>
+          <button class="chip" type="button" data-toggle aria-pressed="false">docs-site</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="spread"><h2>Pattern found</h2><span class="tag d">Derived</span></div>
+        <p style="font-size:15px;margin:4px 0 14px">In <b>payments-api</b>, sessions that began by naming files had fewer repeated edits.</p>
+        <div class="grid g2">
+          <div class="card" style="margin:0;background:var(--bg)">
+            <div class="small muted">Named files in the opening prompt</div>
+            <div style="font-size:22px;font-weight:700">0.8 repeated edits</div>
+            <div class="small muted">per session · 31 sessions</div>
+          </div>
+          <div class="card" style="margin:0;background:var(--bg)">
+            <div class="small muted">Did not name files</div>
+            <div style="font-size:22px;font-weight:700">2.1 repeated edits</div>
+            <div class="small muted">per session · 27 sessions</div>
+          </div>
+        </div>
+        <p class="small muted" style="margin:12px 0">How this was calculated: each session is grouped by whether its opening prompt mentions a file path or file name. Repeated edits are files edited 4 or more times in one session. The opening prompt's text is not stored.</p>
+        <div class="row">
+          <button class="btn ghost" type="button" data-go="sessions" style="padding:6px 12px">View the 58 supporting sessions</button>
+          <button class="btn ghost" type="button" data-toggle aria-pressed="false" style="padding:6px 12px">Dismiss this insight</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Opening prompt features tracked</h2>
+        <table>
+          <thead><tr><th>Feature</th><th>How it is recorded</th><th>Insight status</th></tr></thead>
+          <tbody>
+            <tr><td>Opening length</td><td>Short (under 200 characters), Medium (200–1,000), Long (over 1,000)</td><td><span class="status active">2 patterns</span></td></tr>
+            <tr><td>Names files</td><td>Mentions at least one file path or name</td><td><span class="status active">1 pattern</span></td></tr>
+            <tr><td>Requirements list</td><td>Contains a bulleted or numbered list</td><td><span class="status wait">Need 15 sessions per group (has 11)</span></td></tr>
+            <tr><td>Example or code</td><td>Contains a code block</td><td><span class="status wait">Need 15 sessions per group (has 9)</span></td></tr>
+            <tr><td>Early follow-ups</td><td>User messages in the first 5 turns</td><td><span class="status active">1 pattern</span></td></tr>
+          </tbody>
+        </table>
+        <p class="small muted" style="margin:10px 0 0">The product never calls a prompt good or bad from length or structure alone.</p>
+      </div>
+
+      <div class="card">
+        <h2>Calibration: do the warning signs match your ratings?</h2>
+        <p class="small muted">Based on 21 rated sessions. Requires at least 20.</p>
+        <table>
+          <thead><tr><th>Signal</th><th>In Poor-rated sessions</th><th>In Good-rated sessions</th><th>Reading</th></tr></thead>
+          <tbody>
+            <tr><td>Interruptions</td><td>7 of 9</td><td>1 of 12</td><td><b>A strong warning sign for you.</b></td></tr>
+            <tr><td>Rework</td><td>5 of 9</td><td>4 of 12</td><td>A weak match.</td></tr>
+            <tr><td>Compaction</td><td>3 of 9</td><td>3 of 12</td><td>No clear link to your ratings.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <div class="spread"><h2>Dismissed insights</h2><span class="small muted">Hidden from view</span></div>
+        <div class="row small"><span>"Long openings: fewer follow-ups" (dismissed 3 Oct)</span><button class="btn ghost" type="button" style="padding:4px 10px;font-size:12px">Restore</button></div>
+      </div>
+    </section>
+
+    <!-- =====================================================
+         VIEW 8 — Skills usage (F11)
+         ===================================================== -->
+    <section class="view" id="skills" aria-labelledby="skills-h">
+      <div class="topbar">
+        <div>
+          <h1 id="skills-h">Skills</h1>
+          <p class="muted">Which skills you use, how often, and what they cost. This shows no verdict on effectiveness.</p>
+        </div>
+      </div>
+      <div class="card" style="padding:0;overflow-x:auto">
+        <table>
+          <thead><tr><th>Skill</th><th class="num">Uses</th><th class="num">Cost attributed</th><th class="num">Per use</th><th>Last used</th><th>Projects</th></tr></thead>
+          <tbody>
+            <tr><td><b>code-review</b><br><span class="small muted">Use count <span class="tag m">Measured</span> · cost <span class="tag d">Derived</span></span></td><td class="num">24</td><td class="num">≈ $38</td><td class="num">≈ $1.60</td><td>2 days ago</td><td class="small">payments-api, docs-site</td></tr>
+            <tr><td><b>spec-to-prototype</b></td><td class="num">6</td><td class="num">≈ $9</td><td class="num">≈ $1.50</td><td>Yesterday</td><td class="small">docs-site</td></tr>
+            <tr><td><b>simplify</b></td><td class="num">5</td><td class="num">≈ $4</td><td class="num">≈ $0.80</td><td>5 days ago</td><td class="small">payments-api</td></tr>
+            <tr><td><b>release-notes</b> <span class="status off">Unused 30+ days</span></td><td class="num">0</td><td class="num">—</td><td class="num">—</td><td class="small muted">41 days ago</td><td class="small">docs-site</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="note">Cost attribution rule: the cost of each response that used a skill, shared equally across the skills it used. Shown as derived.</div>
+      <p class="small muted" style="margin-top:12px">If skill use could not be detected from your history, this page would say so and show no estimated figures.</p>
+    </section>
+
+    <!-- =====================================================
+         VIEW 9 — AI tagging (F13)
+         ===================================================== -->
+    <section class="view" id="ai" aria-labelledby="ai-h">
+      <div class="topbar">
+        <div>
+          <h1 id="ai-h">AI-assisted tagging</h1>
+          <p class="muted">Optional. An AI reads selected prompts and adds labels such as "clear goal" or "missing context". Off by default.</p>
+        </div>
+        <div class="row">
+          <span class="small">Feature</span><button class="switch" type="button" data-toggle aria-pressed="false">Off</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Choose a provider</h2>
+        <div class="radio-grid" role="radiogroup" aria-label="Provider">
+          <div class="radio-card" role="radio" tabindex="0" aria-checked="true" data-radio>
+            <b>A model on this computer</b><br><span class="small muted">Where your data goes: nowhere. It stays on this computer.</span><br>
+            <span class="tag m" style="margin-top:6px">Available</span>
+            <div style="margin-top:10px"><input type="text" aria-label="Local model address" value="http://localhost:11434" style="width:100%"></div>
+          </div>
+          <div class="radio-card" role="radio" tabindex="0" aria-checked="false" data-radio style="opacity:.75">
+            <b>Your Claude Code</b><br><span class="small muted">Where your data goes: prompt content goes to Anthropic.</span><br>
+            <span class="status wait" style="margin-top:6px">Not available yet</span>
+            <p class="small muted" style="margin:8px 0 0">Waiting for confirmation that this use is permitted.</p>
+          </div>
+        </div>
+        <p class="small muted" style="margin:12px 0 0">Paid-key providers are not offered in this version.</p>
+      </div>
+
+      <div class="card">
+        <h2>Prepare a run</h2>
+        <p class="small muted">Nothing runs until you preview and confirm.</p>
+        <div class="grid g2">
+          <label class="small">Scope
+            <select style="width:100%;margin-top:4px"><option>Selected sessions</option><option>Whole project: payments-api</option></select>
+          </label>
+          <label class="small">Sessions to read
+            <select style="width:100%;margin-top:4px"><option>Opening prompts only (34 prompts)</option><option>Opening prompts and follow-ups (112 prompts)</option></select>
+          </label>
+        </div>
+        <div class="note" style="margin-top:14px"><b>Preview:</b> 34 prompts will be analysed on this computer. Estimated cost: none. Estimated time: about 2 minutes. These analysis runs are excluded from your spend, sessions and signals.</div>
+        <div class="row" style="margin-top:12px"><button class="btn" type="button">Confirm and run</button><button class="btn ghost" type="button">Cancel</button></div>
+      </div>
+
+      <div class="card">
+        <h2>Past runs</h2>
+        <table>
+          <thead><tr><th>Run</th><th>Provider</th><th>Scope</th><th class="num">Prompts</th><th>Result</th></tr></thead>
+          <tbody>
+            <tr><td>Oct 24, 10:12</td><td>On this computer</td><td>payments-api</td><td class="num">34</td><td class="small">Tags added <span class="tag i">Inferred</span></td></tr>
+            <tr><td>Oct 12, 16:40</td><td>On this computer</td><td>docs-site</td><td class="num">18</td><td class="small"><span class="status wait">Cancelled by you</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h2>Sample AI labels <span class="tag i">Inferred</span></h2>
+        <p class="small muted">AI labels never affect session health.</p>
+        <div class="chips"><span class="chip" style="cursor:default">clear goal</span><span class="chip" style="cursor:default">missing context</span><span class="chip" style="cursor:default">asks for a plan first</span></div>
+      </div>
+    </section>
+
+    <!-- =====================================================
+         Setup & control: Data & privacy, Sources & sync, Diagnostics
+         (spec: docs/SETTINGS_SPEC.md)
+         ===================================================== -->
+<section class="view" id="privacy">
+    <section aria-labelledby="priv-h">
+      <div class="pagebar">
+        <div>
+          <h1 id="priv-h">Data &amp; privacy</h1>
+          <p class="muted" style="margin:4px 0 0">What Cognivo reads and keeps, and the controls for consent, retention and deletion.</p>
+        </div>
+      </div>
+
+      <div class="note warn consent-notice" role="status" hidden style="margin-bottom:16px">
+        <div class="spread"><span class="msg"></span><button class="btn" type="button">Grant consent</button></div>
+      </div>
+
+      <!-- ===== Consent ===== -->
+      <div class="card" aria-labelledby="consent-h">
+        <h2 id="consent-h">Consent</h2>
+        <table class="kv"><tbody>
+          <tr><td>State</td><td id="c-state"></td></tr>
+          <tr><td>Granted on</td><td id="c-date"></td></tr>
+          <tr><td>Policy version</td><td id="c-ver"></td></tr>
+        </tbody></table>
+
+        <h2 style="margin:18px 0 8px">What the app reads and stores</h2>
+        <table class="kv"><tbody>
+          <tr><td>What is read</td><td>Claude Code history files in your Claude folder(s). Only metadata is extracted: timestamps, model names, token counts, tool usage and similar usage fields. <b>Message text is not stored.</b></td></tr>
+          <tr><td>What is stored locally</td><td>Usage records and the costs Claude Code recorded (per session and per model), <b>session titles</b> and <b>full working-directory paths</b> (these may include your account name and project names), git branch names, skill and MCP server names, and file-path fingerprints.</td></tr>
+          <tr><td>Where it lives</td><td>On this device only. Nothing is uploaded or made available to any cloud service.</td></tr>
+          <tr><td>How to control it</td><td>Revoke consent, set the retention period, or delete the database.</td></tr>
+        </tbody></table>
+        <div class="row end" style="margin-top:14px"><button class="btn" type="button" id="grant-btn">Grant consent</button></div>
+      </div>
+
+      <!-- ===== Stored data summary ===== -->
+      <div class="card" aria-labelledby="stored-h">
+        <div class="spread"><h2 id="stored-h">Stored on this computer</h2></div>
+        <p class="small-md muted" id="stored-msg" style="margin:0" hidden></p>
+        <div id="stored-rev" class="row end" hidden style="margin-top:12px"><button class="btn danger" type="button" id="del-now">Delete it now</button></div>
+        <div id="stored-body">
+          <dl class="stat-grid" style="margin:0">
+            <div><dt class="l">Database size</dt><dd class="v" id="s-size" style="margin:0"></dd></div>
+            <div><dt class="l">Sessions</dt><dd class="v" id="s-sess" style="margin:0"></dd></div>
+            <div><dt class="l">Messages</dt><dd class="v" id="s-msg" style="margin:0"></dd></div>
+            <div><dt class="l">Oldest to newest activity</dt><dd class="v" id="s-range" style="margin:0"></dd></div>
+          </dl>
+          <dl class="stat-grid" style="margin:24px 0 0">
+            <div><dt class="l">Sessions with unpriced usage</dt><dd class="v" id="s-nocost" style="margin:0"></dd></div>
+          </dl>
+          <ul class="tight small" style="margin:20px 0 0;border-top:1px solid var(--line);padding:12px 0 0 0;list-style:none;color:var(--muted)">
+            <li><b>Sessions with unpriced usage:</b> sessions that used a model without a price, so their cost is not fully counted.</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- ===== Retention ===== -->
+      <div class="card" aria-labelledby="ret-h">
+        <div class="spread"><h2 id="ret-h">Retention</h2><span class="small muted">Current: <b id="ret-cur">Forever</b></span></div>
+        <p class="small-md">Retention works on whole sessions: a session is deleted when its last activity is older than the period. A session with recent activity is kept in full, including its older messages.</p>
+        <div class="lbl" id="ret-lbl">Keep data for</div>
+        <div class="row">
+          <div class="chips" role="group" aria-labelledby="ret-lbl" id="ret-chips">
+            <button class="chip" type="button" data-d="forever" aria-pressed="true">Forever</button>
+            <button class="chip" type="button" data-d="30" aria-pressed="false">30 days</button>
+            <button class="chip" type="button" data-d="90" aria-pressed="false">90 days</button>
+            <button class="chip" type="button" data-d="180" aria-pressed="false">180 days</button>
+            <button class="chip" type="button" data-d="365" aria-pressed="false">365 days</button>
+            <button class="chip" type="button" data-d="custom" aria-pressed="false">Custom</button>
+          </div>
+          <span id="custom-wrap" hidden><input type="number" id="custom-days" min="1" value="45" aria-label="Custom number of days" style="width:90px"> <span class="small muted">days</span></span>
+          <button class="btn" type="button" id="ret-save" disabled>Save retention</button>
+        </div>
+        <div class="field-msg" id="ret-msg" role="status" aria-live="polite"></div>
+        <div class="note warn" style="margin-top:6px"><b>Deletion is permanent.</b> Claude Code may itself remove old history, so a deleted session may not be recoverable from Claude's files.</div>
+        <p class="small-md muted" style="margin:12px 0 0">Retention runs after every sync, including the startup sync, and immediately when you save a new period. Sessions older than the cutoff are not imported again, even if they are still in Claude's files. Sessions without a recorded activity time are never removed.</p>
+        <p class="small-md" style="margin:12px 0 0"><b>Longer periods bring back anything still in Claude's files. Anything Claude has already removed cannot be recovered.</b></p>
+      </div>
+
+      <h2 style="margin:24px 0 16px">Danger zone</h2>
+      <div class="card danger-card" id="revoke-card" aria-labelledby="rev-h">
+        <h3 id="rev-h" style="font-size:15px">Revoke consent</h3>
+        <p class="small-md muted" style="margin:0"><b style="color:var(--ink)">Revoking stops syncing and hides your data.</b> It deletes nothing. There is no pause option: syncing runs whenever consent is granted.</p>
+        <div class="row end" style="margin-top:14px"><button class="btn danger" type="button" id="revoke-btn">Revoke consent</button></div>
+      </div>
+      <div class="card danger-card" aria-labelledby="del-h">
+        <h3 id="del-h" style="font-size:15px">Delete database</h3>
+        <ul class="tight small-md" style="margin:0;list-style:none;padding:0;display:flex;flex-direction:column;gap:8px">
+          <li><b>Deletes</b> all imported data: the database and its companion files.</li>
+          <li><b>Keeps</b> consent, sources, the retention setting and logs. Claude's own history files are never touched.</li>
+          <li><b>Cognivo relaunches automatically.</b> Because consent stays granted, the startup sync re-imports what your retention setting allows.</li>
+        </ul>
+        <p class="small muted" style="margin:16px 0 0;border-top:1px solid var(--line);padding-top:12px">Tip: for a full reset, revoke consent first, then delete the database.</p>
+        <div class="row end" style="margin-top:14px"><button class="btn danger" type="button" id="del-btn">Delete database…</button></div>
+      </div>
+    </section>
+</section>
+<section class="view" id="sources">
+    <section aria-labelledby="src-h">
+      <div class="pagebar">
+        <div>
+          <h1 id="src-h">Sources &amp; sync</h1>
+          <p class="muted" style="margin:4px 0 0">Where Cognivo finds your Claude history, and when it reads it.</p>
+        </div>
+        <div class="sync">
+          <button class="btn sync-btn" id="src-sync-btn" type="button" aria-describedby="src-sync-status" data-gated>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/><path d="M3 12A9 9 0 0 1 18.5 5.8L21 8"/><path d="M21 3v5h-5"/></svg>
+            <span id="src-sync-label">Sync now</span>
+          </button>
+          <div class="sync-status" id="src-sync-status" role="status" aria-live="polite"></div>
+        </div>
+      </div>
+
+      <div class="note warn consent-notice" role="status" hidden style="margin-bottom:16px">
+        <div class="spread"><span class="msg"></span><button class="btn" type="button">Grant consent</button></div>
+      </div>
+
+      <div class="card" aria-labelledby="sync-h">
+        <h2 id="sync-h">How syncing works</h2>
+        <ul class="small-md" style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px">
+          <li>A sync runs <b>automatically on every app start</b> while consent is granted.</li>
+          <li><b>Sync now</b> runs one on demand.</li>
+          <li>One sync runs after you set up your first source.</li>
+          <li>Adding or removing a source never starts a sync. A running sync finishes with the sources it started with.</li>
+          <li>There is no background sync and no pause switch. Syncing stops only when consent is revoked.</li>
+          <li>A session that is still running has no cost yet. Its spend appears after it ends and the next sync reads it.</li>
+        </ul>
+      </div>
+
+      <div class="card inert-wrap" data-gated aria-labelledby="srcs-h">
+        <div class="spread"><h2 id="srcs-h" style="margin:0">Claude</h2><button class="btn" type="button" id="add-open" data-provider="Claude">Add source</button></div>
+        <p class="small-md muted" style="margin:12px 0 12px">Sources are for Claude today. Support for other AI providers are planned.</p>
+        <p class="small-md muted" style="margin:0 0 12px">Only .jsonl history files under a source's projects folder are read. Removing a source keeps its data. A session found under two sources is stored once.</p>
+        <table>
+          <caption class="cap">Claude sources</caption>
+          <thead><tr><th>Source</th><th>Status</th><th class="num">Session files</th><th>Last synced</th><th>Actions</th></tr></thead>
+          <tbody id="src-body"></tbody>
+        </table>
+        <div class="note" id="src-empty" hidden><b>Note.</b> No sources yet. Add your Claude folder (the .claude folder) so Cognivo has history to read. Nothing is synced until you add one.</div>
+      </div>
+
+    </section>
+
+    </section>
+<section class="view" id="pricing">
+    <section aria-labelledby="pr-h">
+      <div class="pagebar">
+        <div>
+          <h1 id="pr-h">Pricing</h1>
+          <p class="muted" style="margin:4px 0 0">The prices Cognivo uses to estimate what your usage would cost.</p>
+        </div>
+      </div>
+
+      <div class="note warn consent-notice" role="status" hidden style="margin-bottom:16px">
+        <div class="spread"><span class="msg"></span><button class="btn" type="button">Grant consent</button></div>
+      </div>
+
+      <p class="small-md muted" style="margin:0 0 16px;max-width:72ch">All figures are estimates at API list prices. Pro and Max subscribers do not pay these amounts. Default prices are as of 2026-10-06. Source: https://claude.com/pricing#api.</p>
+
+      <div id="pr-stale" class="note" hidden style="margin-bottom:16px">
+        <div class="spread"><span><b>Note.</b> Prices have changed. Costs shown elsewhere in Cognivo still use the previous prices. Recalculate costs to apply the new prices to all stored usage. This uses token counts already stored in Cognivo, including sessions Claude has since removed. It does not read or change Claude’s files, and it deletes nothing. Past cost figures will change.</span><button class="btn" type="button" id="pr-recalc">Recalculate costs</button></div>
+      </div>
+      <p class="small-md muted" id="pr-recalced" role="status" style="margin:0 0 16px" hidden>Costs recalculated <span title="Nov 14, 2026, 9:41 AM">just now</span></p>
+
+      <div class="card" aria-labelledby="pr-claude-h">
+        <div class="spread" style="margin-bottom:12px"><h2 id="pr-claude-h" style="margin:0">Claude</h2><button class="btn ghost" type="button" id="pr-reset-all" disabled>Reset all prices</button></div>
+        <p class="small-md muted" style="margin:0 0 12px">Prices are for Claude today. Other AI providers are planned. Rates are in US dollars per million tokens (MTok). Changes apply to costs only after you recalculate.</p>
+        <table>
+          <caption class="cap">Claude prices</caption>
+          <thead><tr><th>Model</th><th class="num">Input, $/MTok</th><th class="num">Output, $/MTok</th><th class="num">Cache write (5 min), $/MTok</th><th class="num">Cache write (1 hour), $/MTok</th><th class="num">Cache read, $/MTok</th><th>Actions</th></tr></thead>
+          <tbody id="pr-body"></tbody>
+        </table>
+
+        <div style="margin-top:18px">
+          <h3 style="font-size:15px;margin:0 0 4px">Detected models</h3>
+          <p class="small-md muted" style="margin:0 0 8px">These models appear in your history but have no exact price.</p>
+          <table>
+            <caption class="cap">Detected models</caption>
+            <thead><tr><th>Model</th><th>Status</th><th class="num">Requests</th><th>Actions</th></tr></thead>
+            <tbody>
+              <tr><td><code>claude-sonnet-4-7</code></td><td>Using Claude Sonnet 5.5 prices</td><td class="num">1,204</td><td><button class="btn ghost sm" type="button" data-setprice="claude-sonnet-4-7">Set price</button></td></tr>
+              <tr><td><code>claude-nova-1</code></td><td>Unpriced: usage from this model has no cost</td><td class="num">37</td><td><button class="btn ghost sm" type="button" data-setprice="claude-nova-1">Set price</button></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div style="margin-top:18px">
+          <h3 style="font-size:15px;margin:0 0 4px">Pricing rules</h3>
+          <p class="small-md muted" style="margin:0 0 8px">These come with the app and cannot be edited.</p>
+          <ul class="tight small-md" style="margin:0">
+            <li>Claude Opus 5.5: fast mode costs ×2.</li>
+            <li>Claude Haiku 5.5: above 100,000 input tokens, input is ×5 and output is ×5.</li>
+            <li>Web search: $0.01 per request.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+</section>
+<section class="view" id="diagnostics">
+    <section aria-labelledby="dg-h">
+      <div class="pagebar">
+        <div>
+          <h1 id="dg-h">Diagnostics</h1>
+          <p class="muted" style="margin:4px 0 0">Logs and version information for troubleshooting. Always available, whatever the consent state.</p>
+        </div>
+      </div>
+
+      <div class="note warn consent-notice" role="status" hidden style="margin-bottom:16px">
+        <div class="spread"><span class="msg"></span><button class="btn" type="button">Grant consent</button></div>
+      </div>
+
+      <div>
+        <div class="card">
+          <h2>Logs</h2>
+          <label class="lbl">Log folder</label>
+          <div class="row"><code style="flex:1;min-width:200px;padding:7px 9px">~/Library/Logs/Cognivo</code><button class="btn ghost" type="button" id="reveal">Reveal in Finder</button></div>
+        </div>
+
+        <div class="card">
+          <h2>Version information</h2>
+          <table class="kv"><tbody>
+            <tr><td>App version</td><td><code>0.4.0</code></td></tr>
+            <tr><td>Database schema version</td><td><code>12</code></td></tr>
+          </tbody></table>
+        </div>
+      </div>
+
+    </section>
+</section>
+
+  </main>
+</div>
+
+<div class="scrim" id="scrim" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-t">
+    <h2 id="dlg-t"></h2>
+    <div id="dlg-body"></div>
+    <div id="dlg-typed-wrap" hidden style="margin-top:12px"><label class="lbl" for="dlg-typed" id="dlg-typed-lbl"></label><input type="text" id="dlg-typed" autocomplete="off" style="width:100%"></div>
+    <div class="actions" id="dlg-actions"></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<div class="scrim" id="relaunch" hidden>
+  <div class="dialog" role="alertdialog" aria-labelledby="rl-t" style="text-align:center">
+    <h2 id="rl-t"><span class="spinner"></span>&nbsp; <span id="rl-text">Relaunching Cognivo…</span></h2>
+    <p class="small muted" style="margin:0" id="rl-sub">Database files are being deleted. Your settings are kept.</p>
+  </div>
+</div>
+<div class="scrim" id="cm-scrim" hidden>
+  <div class="dialog cm" role="dialog" aria-modal="true" aria-labelledby="cm-t" id="cm"></div>
+</div>
+<div class="rec-overlay" id="rc-screen" hidden>
+<main class="rec" aria-labelledby="rc-h">
+  <div class="brand-top">Cognivo</div>
+  <div class="card" style="padding:26px">
+    <div class="icon" id="rc-icon" aria-hidden="true">!</div>
+    <h1 id="rc-h"></h1>
+    <p class="muted" id="rc-lead" style="margin:6px 0 16px"></p>
+
+    <label class="lbl">Error code</label>
+    <div class="row" style="margin-bottom:16px"><code class="big" id="rc-code"></code><button class="btn ghost sm" type="button" id="rc-copy">Copy</button></div>
+
+    <div class="note" id="rc-note" style="margin-bottom:16px"></div>
+
+    <ul class="tight small" style="margin-bottom:16px">
+      <li><b>Reset database and relaunch</b> deletes only the database files. Your settings and logs are kept.</li>
+      <li>Imported data is rebuilt from Claude's files after the reset, subject to your retention setting. Claude's own files are never touched.</li>
+    </ul>
+
+    <div class="row end">
+      <button class="btn ghost" type="button" id="rc-quit" hidden>Quit</button>
+      <button class="btn danger" type="button" id="rc-reset">Reset database and relaunch</button>
+    </div>
+  </div>
+  <p class="small muted" style="text-align:center">The normal interface is not shown while the database cannot be used.</p>
+</main>
+
+<div class="scrim" id="rc-relaunch" hidden>
+  <div class="dialog" role="alertdialog" aria-labelledby="rc-rl-t" style="text-align:center">
+    <h2 id="rc-rl-t"><span class="spinner"></span>&nbsp; <span id="rc-rl-text">Resetting database…</span></h2>
+    <p class="small muted" style="margin:0" id="rc-rl-sub">Deleting database files only. Settings and logs are kept.</p>
+  </div>
+</div>
+<div class="demo top" id="rc-demo" role="group" aria-label="Prototype controls">
+  <b>Prototype · failure</b>
+  <button type="button" data-k="open" aria-pressed="false">Cannot open</button>
+  <button type="button" data-k="migrate" aria-pressed="false">Migration failed</button>
+  <button type="button" data-k="newer" aria-pressed="false">Newer version</button>
+  <button type="button" id="rc-exit" aria-pressed="false">Exit</button>
+</div>
+</div>
+<div class="demo" id="demo" role="group" aria-label="Prototype controls">
+  <b>Prototype · consent</b>
+  <button type="button" data-c="none" aria-pressed="false">Not granted</button>
+  <button type="button" data-c="granted" aria-pressed="false">Granted</button>
+  <button type="button" data-c="revoked" aria-pressed="false">Revoked</button>
+  <button type="button" data-c="outdated" aria-pressed="false">Outdated</button>
+  <button type="button" id="rc-open" aria-pressed="false">Recovery screen</button>
+</div>
+
+<script>
+  // View switching: show the view named by data-go, update sidebar state.
+  (function () {
+    var views = document.querySelectorAll('.view');
+    var navButtons = document.querySelectorAll('.side button[data-go]');
+
+    function show(id) {
+      var target = document.getElementById(id);
+      if (!target) return;
+      views.forEach(function (v) { v.classList.toggle('active', v === target); });
+      navButtons.forEach(function (b) {
+        if (b.dataset.go === id) { b.setAttribute('aria-current', 'page'); }
+        else { b.removeAttribute('aria-current'); }
+      });
+      window.scrollTo(0, 0);
+    }
+
+    document.addEventListener('click', function (e) {
+      var go = e.target.closest('[data-go]');
+      if (go) { e.preventDefault(); show(go.dataset.go); return; }
+
+      var toggle = e.target.closest('[data-toggle]');
+      if (toggle) { toggle.setAttribute('aria-pressed', toggle.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'); return; }
+
+      var tab = e.target.closest('[data-tab]');
+      if (tab) {
+        var scope = tab.closest('.chips').nextElementSibling;
+        tab.parentElement.querySelectorAll('[data-tab]').forEach(function (t) { t.setAttribute('aria-pressed', 'false'); });
+        tab.setAttribute('aria-pressed', 'true');
+        scope.querySelectorAll('.panel').forEach(function (p) { p.classList.toggle('active', p.id === tab.dataset.tab); });
+        return;
+      }
+
+      var radio = e.target.closest('[data-radio]');
+      if (radio) {
+        radio.parentElement.querySelectorAll('[data-radio]').forEach(function (r) { r.setAttribute('aria-checked', 'false'); });
+        radio.setAttribute('aria-checked', 'true');
+      }
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      var row = e.target.closest('tr.link, [data-radio]');
+      if (row && e.target === row) { e.preventDefault(); row.click(); }
+    });
+  })();
+
+  /* Sync now: simulated refresh. First sync pulls in "new" data (values in data-sync / data-sync-width / data-sync-height). */
+  var btn = document.getElementById('sync-btn'), label = document.getElementById('sync-label'), status = document.getElementById('sync-status'), pulled = false;
+  btn.addEventListener('click', function () {
+    if (btn.getAttribute('aria-busy') === 'true') return;
+    btn.setAttribute('aria-busy', 'true'); label.textContent = 'Syncing…'; status.className = 'sync-status'; status.textContent = 'Reading Claude Code history…';
+    setTimeout(function () {
+      var msg = 'Already up to date';
+      if (!pulled) {
+        document.querySelectorAll('[data-sync]').forEach(function (e) { e.textContent = e.dataset.sync; });
+        document.querySelectorAll('[data-sync-width]').forEach(function (e) { e.style.width = e.dataset.syncWidth; });
+        document.querySelectorAll('[data-sync-height]').forEach(function (e) { e.style.height = e.dataset.syncHeight; });
+        pulled = true; msg = 'Synced · 2 new sessions imported';
+      }
+      document.querySelectorAll('[data-last-read]').forEach(function (e) { e.textContent = 'just now'; });
+      btn.removeAttribute('aria-busy'); label.textContent = 'Sync now'; status.className = 'sync-status ok'; status.innerHTML = msg + ' · <span>just now</span>';
+    }, 1300);
+  });
+</script>
+<script>
+
+/* ===== Setup & control: shared state, consent gating, dialog helpers ===== */
+var $ = function (s, r) { return (r || document).querySelector(s); };
+var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+var CONSENT = 'granted';               /* none | granted | revoked | outdated */
+var HOOKS = {};                        /* per-page re-render hooks, run when consent changes */
+var SETTINGS = ['privacy', 'sources', 'pricing', 'diagnostics'];
+var VIEW_FOR = { 'data_privacy_page.html': 'privacy', 'sources_sync_page.html': 'sources', 'diagnostics_page.html': 'diagnostics' };
+function granted() { return CONSENT === 'granted'; }
+function scenarioFor() { return CONSENT === 'none' ? 'first' : CONSENT === 'outdated' ? 'outdated' : 'returning'; }
+function currentView() { var v = $('.view.active'); return v ? v.id : 'overview'; }
+function showView(id) { var b = $('.side button[data-go="' + id + '"]') || $('[data-go="' + id + '"]'); if (b) b.click(); }
+function viewLabel(id) { var b = $('.side button[data-go="' + id + '"]'); return b ? b.textContent : id; }
+function go(href, extra) {
+  if (href === 'consent_flow_page.html') { openConsent((extra && extra.target) || null); return; }
+  if (VIEW_FOR[href]) showView(VIEW_FOR[href]);
+}
+function setConsent(s) {
+  CONSENT = s; applyConsentChrome();
+  Object.keys(HOOKS).forEach(function (k) { HOOKS[k](); });
+  if (granted()) { if (cmOpen && cmStep === 'consent') closeConsent(); }
+  else if (SETTINGS.indexOf(currentView()) < 0) openConsent(currentView());
+  else if (cmOpen) openConsent(cmTarget);
+}
+function applyConsentChrome() {
+  $$('#demo [data-c]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.c === CONSENT ? 'true' : 'false'); });
+  var foot = $('#side-foot');
+  foot.innerHTML = granted() ? 'Runs only on this computer. Last read <span data-last-read>2 min ago</span>.' : 'Runs only on this computer. <b>Not reading history</b> until consent is granted.';
+  $$('[data-gated]').forEach(function (e) { e.inert = !granted(); e.classList.toggle('off', !granted()); });
+  var msg = { none: ['Consent has not been granted yet.', 'Cognivo is not reading your Claude history. Grant consent to set up a source and start syncing.'],
+    revoked: ['Consent was revoked.', 'Your stored data and settings are kept, but hidden until you grant consent again. Syncing is stopped.'],
+    outdated: ['The consent policy has changed.', 'Review what is read and stored, then consent again. Until then, Cognivo is treated as not granted.'] }[CONSENT];
+  $$('#overview > :not(.topbar):not(.consent-notice), #sessions > :not(.topbar):not(.consent-notice)').forEach(function (e) { e.classList.toggle('gone', !granted()); });
+  $$('.consent-notice').forEach(function (n) {
+    n.hidden = granted();
+    if (msg) n.querySelector('.msg').innerHTML = '<b>' + msg[0] + '</b> ' + msg[1];
+    n.querySelector('button').textContent = CONSENT === 'none' ? 'Grant consent' : 'Re-grant consent';
+  });
+}
+
+/* ---- Toast ---- */
+var toastTimer;
+function toast(msg) {
+  var t = $('#toast'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, 3200);
+}
+
+/* ---- Dialog: openDialog({title, body, confirm, danger, typed, cancel, onConfirm}) ---- */
+var dlgOpts = null, dlgReturn = null;
+function openDialog(o) {
+  dlgOpts = o; dlgReturn = document.activeElement;
+  $('#dlg-t').textContent = o.title;
+  $('#dlg-body').innerHTML = o.body;
+  var tw = $('#dlg-typed-wrap'), ti = $('#dlg-typed');
+  tw.hidden = !o.typed; ti.value = '';
+  if (o.typed) $('#dlg-typed-lbl').innerHTML = 'Type <b>' + o.typed + '</b> to confirm';
+  var a = $('#dlg-actions'); a.innerHTML = '';
+  if (o.cancel !== false) { var c = document.createElement('button'); c.type = 'button'; c.className = 'btn ghost'; c.textContent = o.cancel || 'Cancel'; c.onclick = closeDialog; a.appendChild(c); }
+  var ok = document.createElement('button'); ok.type = 'button'; ok.className = 'btn' + (o.danger ? ' danger' : ''); ok.textContent = o.confirm || 'Confirm'; ok.id = 'dlg-ok';
+  ok.disabled = !!o.typed;
+  ok.onclick = function () { var f = o.onConfirm; closeDialog(true); if (f) f(); };
+  a.appendChild(ok);
+  ti.oninput = function () { ok.disabled = ti.value !== o.typed; };
+  $('#scrim').hidden = false;
+  (o.typed ? ti : $('#dlg-actions button')).focus();
+}
+function closeDialog(keepFocus) { $('#scrim').hidden = true; dlgOpts = null; if (dlgReturn && dlgReturn.focus && keepFocus !== true) dlgReturn.focus(); }
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && dlgOpts && dlgOpts.cancel !== false) closeDialog(); });
+
+
+/* ===== Consent pop-up (non-dismissible) and first-run source setup ===== */
+var cmOpen = false, cmStep = 'consent', cmTarget = null, cmEmpty = false, cmTimer = null;
+var CM_HOME = '/Users/austintan';
+var CM_DETAILS = '<table class="kv"><tbody>' +
+  '<tr><td>What is read</td><td>Claude Code history files in your Claude folder(s). Only metadata is extracted: timestamps, model names, token counts, tool usage and similar usage fields. <b>Message text is not stored.</b></td></tr>' +
+  '<tr><td>What is stored locally</td><td>Usage records and the costs Claude Code recorded (per session and per model), <b>session titles</b> and <b>full working-directory paths</b> (these may include your account name and project names), git branch names, skill and MCP server names, and file-path fingerprints.</td></tr>' +
+  '<tr><td>Where it lives</td><td>On this device only. Nothing is uploaded or made available to any cloud service.</td></tr>' +
+  '<tr><td>How to control it</td><td>Revoke consent, set the retention period, or delete the database.</td></tr></tbody></table>';
+
+function openConsent(target) {
+  cmTarget = target; cmOpen = true; cmStep = 'consent'; clearInterval(cmTimer);
+  $('#cm-scrim').hidden = false; cmDraw();
+}
+function closeConsent() { cmOpen = false; clearInterval(cmTimer); $('#cm-scrim').hidden = true; }
+
+function cmDraw() {
+  var m = $('#cm'), h = '', sc = scenarioFor(), label = cmTarget ? viewLabel(cmTarget) : null;
+  if (cmStep === 'consent') {
+    var out = sc === 'outdated';
+    h = '<div class="step-tag">' + (sc === 'first' ? 'Step 1 of 2 · Consent' : 'Consent') + '</div>' +
+      '<h2 id="cm-t">Before Cognivo reads anything</h2>' +
+      CM_DETAILS +
+      (sc === 'first' ? '' : '<p class="small muted" style="margin:10px 0 0">Without consent, Settings, Delete database, Retention and Diagnostics still work.</p>') +
+      '<div class="actions"><button class="btn ghost" type="button" id="cm-settings">Not now</button><button class="btn" type="button" id="cm-grant">Grant consent</button></div>' +
+      '';
+  } else if (cmStep === 'setup') {
+    h = '<div class="step-tag">Step 2 of 2 · Source setup</div><h2 id="cm-t">Where is your Claude history?</h2>' +
+      '<p class="small muted">Sources are for <b>Claude</b>. Support for other AI providers is planned. Enter your <code>.claude</code> folder. Cognivo reads its <code>projects</code> subfolder.</p>' +
+      '<label class="lbl" for="cm-sp">Claude folder <span class="tag d">Default</span></label>' +
+      '<div class="row"><input type="text" id="cm-sp" value="' + CM_HOME + '/.claude" style="flex:1;min-width:220px" autocomplete="off" spellcheck="false"><button class="btn ghost" type="button" id="cm-browse">Browse…</button></div>' +
+      '<div class="field-msg" id="cm-smsg" role="status" aria-live="polite"></div>' +
+      '<p class="small muted" style="margin:4px 0 0">Prefilled from <code>$CLAUDE_CONFIG_DIR</code> if set, otherwise <code>~/.claude</code>. You can add more sources later in Sources &amp; sync.</p>' +
+      '<div class="row small" style="margin-top:12px"><span class="muted">Demo:</span><button class="chip" type="button" id="cm-empty" aria-pressed="' + cmEmpty + '">Pretend no history exists here yet</button></div>' +
+      '<div class="actions"><button class="btn" type="button" id="cm-cont">Save and start sync</button></div>';
+  } else if (cmStep === 'sync') {
+    h = '<h2 id="cm-t"><span class="spinner"></span>&nbsp; <span id="cm-sy-t">Starting sync…</span></h2>' +
+      '<p class="small muted" id="cm-sy-s">Reading Claude Code history on this computer.</p>' +
+      '<div class="pbar" style="margin-top:8px"><span id="cm-sy-bar" style="width:0%"></span></div>';
+  } else {
+    var none = cmEmpty && sc === 'first';
+    h = '<div class="big-ok" aria-hidden="true">✓</div><h2 id="cm-t" style="margin-top:10px">' + (none ? 'All set. No history found yet' : 'Synced · 214 sessions imported') + '</h2>' +
+      '<p class="small muted">' + (none ? 'Cognivo will pick up history as soon as Claude Code writes some. Syncing runs on every app start.' : 'Syncing now runs on every app start. Stored data stays on this device.') + '</p>' +
+      '<div class="actions"><button class="btn" type="button" id="cm-done">Go to ' + esc(label || 'Overview') + '</button></div>';
+  }
+  m.innerHTML = h;
+  var f = m.querySelector('#cm-grant, #cm-sp, #cm-done, button'); if (f) f.focus();
+  cmBind();
+}
+function cmCheck() {
+  var v = $('#cm-sp').value.trim(), m = $('#cm-smsg'), c = $('#cm-cont');
+  if (!v) { m.className = 'field-msg err'; m.textContent = 'Enter a folder, or use Browse.'; c.disabled = true; return; }
+  c.disabled = false;
+  var r = v.replace(/\/+$/, ''); if (!/\/projects$/.test(r)) r += '/projects';
+  if (cmEmpty) { m.className = 'field-msg warn'; m.innerHTML = 'Reads <code>' + esc(r) + '</code>. <b>No history found here yet.</b> You can continue anyway.'; }
+  else { m.className = 'field-msg ok'; m.innerHTML = 'Reads <code>' + esc(r) + '</code>. Found 202 session files.'; }
+}
+function cmBind() {
+  var sc = scenarioFor();
+  var g = $('#cm-grant'); if (g) g.onclick = function () {
+    cmStep = sc === 'first' ? 'setup' : 'sync'; cmFirst = sc === 'first';
+    CONSENT = 'granted'; applyConsentChrome(); Object.keys(HOOKS).forEach(function (k) { HOOKS[k](); });
+    cmDraw(); if (cmStep === 'sync') cmSync(); };
+  var st = $('#cm-settings'); if (st) st.onclick = function () { closeConsent(); };
+  var sp = $('#cm-sp'); if (sp) { sp.oninput = cmCheck; cmCheck(); }
+  var b = $('#cm-browse'); if (b) b.onclick = function () { $('#cm-sp').value = CM_HOME + '/Documents/backup/.claude'; cmCheck(); toast('A folder picker opens here'); };
+  var t = $('#cm-empty'); if (t) t.onclick = function () { cmEmpty = !cmEmpty; t.setAttribute('aria-pressed', cmEmpty); cmCheck(); };
+  var c = $('#cm-cont'); if (c) c.onclick = function () { cmStep = 'sync'; cmDraw(); cmSync(); };
+  var d = $('#cm-done'); if (d) d.onclick = function () { var t2 = cmTarget; closeConsent(); showView(t2 && SETTINGS.indexOf(t2) < 0 ? t2 : (t2 || currentView())); };
+}
+var cmFirst = false;
+function cmSync() {
+  var p = 0, total = cmEmpty && cmFirst ? 0 : 214;
+  clearInterval(cmTimer);
+  cmTimer = setInterval(function () {
+    p = Math.min(100, p + 9 + Math.round(Math.random() * 8));
+    var bar = $('#cm-sy-bar'); if (!bar) { clearInterval(cmTimer); return; }
+    bar.style.width = p + '%'; $('#cm-sy-t').textContent = 'Syncing…';
+    $('#cm-sy-s').textContent = total ? 'Imported ' + Math.round(total * p / 100) + ' of ' + total + ' sessions' : 'Looking for history…';
+    if (p >= 100) { clearInterval(cmTimer); setTimeout(function () { cmStep = 'done'; cmDraw(); }, 400); }
+  }, 260);
+}
+/* Non-dismissible: swallow Escape and clicks on the backdrop. */
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && cmOpen && cmStep !== 'done') e.preventDefault(); }, true);
+$('#cm-scrim').addEventListener('mousedown', function (e) { if (e.target === this) e.preventDefault(); });
+
+/* ---- Data & privacy ---- */
+(function () {
+
+var TODAY = new Date(2026, 10, 14), DAY = 864e5;
+var D0 = { sess: 214, msg: 9870, mb: 38.6, nocost: 6, oldest: new Date(2026, 0, 12) };
+var D = Object.assign({}, D0);
+var retDays = null;           /* saved: null = forever */
+var picked = 'forever';       /* chip selection */
+
+function fmtDate(d) { return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); }
+function fmtNum(n) { return n.toLocaleString('en-US'); }
+/* Sessions whose last activity is older than d days (piecewise-linear demo curve). */
+function olderThan(d) {
+  var pts = [[0, D0.sess], [30, 171], [90, 118], [180, 47], [306, 0]];
+  if (d >= 306) return 0;
+  for (var i = 1; i < pts.length; i++) if (d <= pts[i][0]) {
+    var a = pts[i - 1], b = pts[i]; return Math.round(a[1] + (b[1] - a[1]) * (d - a[0]) / (b[0] - a[0]));
+  }
+  return 0;
+}
+function limitState() { return granted() || true; }
+function viewDays() { return picked === 'forever' ? null : picked === 'custom' ? parseInt($('#custom-days').value, 10) : parseInt(picked, 10); }
+function label(d) { return d == null ? 'Forever' : d + ' days'; }
+
+function renderConsent() {
+  $('#c-state').textContent = { none: 'Not granted', granted: 'Granted', revoked: 'Revoked', outdated: 'Outdated' }[CONSENT];
+  $('#c-date').textContent = { none: 'Never', granted: 'Oct 3, 2026', revoked: 'Oct 3, 2026', outdated: 'Aug 2, 2026' }[CONSENT];
+  $('#c-ver').textContent = { none: 'None', granted: 'v4', revoked: 'v4', outdated: 'v3 (current: v4)' }[CONSENT];
+  $('#revoke-card').hidden = CONSENT !== 'granted';
+  $('#grant-btn').hidden = CONSENT === 'granted';
+  $('#grant-btn').textContent = CONSENT === 'none' ? 'Grant consent' : 'Re-grant consent';
+}
+function renderStored() {
+  var hidden = CONSENT === 'none' || CONSENT === 'outdated', rev = CONSENT === 'revoked', msg = $('#stored-msg');
+  $('#stored-body').hidden = hidden || rev;
+  msg.hidden = !(hidden || rev); $('#stored-rev').hidden = !rev;
+  msg.innerHTML = hidden ? 'Hidden until consent is granted.' : rev ? 'Consent is revoked, but <b>' + fmtNum(D.sess) + ' ' + (D.sess === 1 ? 'session' : 'sessions') + '</b> (' + D.mb.toFixed(1) + ' MB) are still stored on this device. They are hidden until you grant consent again.' : '';
+  $('#s-size').textContent = D.mb.toFixed(1) + ' MB';
+  $('#s-sess').textContent = fmtNum(D.sess);
+  $('#s-msg').textContent = fmtNum(D.msg);
+  $('#s-nocost').textContent = fmtNum(D.nocost);
+  $('#s-range').textContent = D.sess === 0 ? 'No activity yet' : fmtDate(D.oldest) + ' to ' + fmtDate(TODAY);
+}
+function renderRetention() {
+  $('#ret-cur').textContent = label(retDays);
+  $$('#ret-chips .chip').forEach(function (c) { c.setAttribute('aria-pressed', c.dataset.d === picked ? 'true' : 'false'); });
+  $('#custom-wrap').hidden = picked !== 'custom';
+  var d = viewDays(), bad = picked === 'custom' && !(d >= 1);
+  var changed = !bad && d !== retDays;
+  $('#ret-save').disabled = !changed;
+  var m = $('#ret-msg'); m.className = 'field-msg';
+  if (bad) { m.className += ' err'; m.textContent = 'Enter a whole number of days, 1 or more.'; }
+  else if (changed) {
+    var shorter = d != null && (retDays == null || d < retDays);
+    if (shorter) { m.className += ' warn'; m.textContent = 'Shorter than current: would delete ' + olderThan(d) + ' of ' + D.sess + ' sessions. You will be asked to confirm.'; }
+    else { m.textContent = 'Longer than current: nothing is deleted. The next sync re-imports sessions that are inside the new period and still in Claude\'s files.'; }
+  } else m.textContent = '';
+}
+HOOKS.privacy = function () { renderConsent(); renderStored(); renderRetention(); };
+
+$$('#ret-chips .chip').forEach(function (c) { c.addEventListener('click', function () { picked = c.dataset.d; renderRetention(); }); });
+$('#custom-days').addEventListener('input', renderRetention);
+
+$('#ret-save').addEventListener('click', function () {
+  var d = viewDays(); if (d === retDays) return;
+  var shorter = d != null && (retDays == null || d < retDays);
+  var apply = function (n) { retDays = d; renderRetention(); };
+  if (shorter) {
+    var n = olderThan(d);
+    openDialog({
+      title: 'Delete ' + n + ' sessions?', danger: true, typed: 'DELETE', confirm: 'Delete ' + n + ' sessions',
+      body: '<p><b>' + n + ' sessions</b> whose last activity is older than <b>' + d + ' days</b> will be permanently deleted, with all of their messages.</p>' +
+        '<ul class="tight small"><li><b>Kept:</b> sessions with activity inside the period (in full), consent, sources and logs.</li><li>Claude\'s own history files are not modified or deleted.</li><li>This cannot be undone. Claude Code may already have removed the original history.</li></ul>' +
+        (granted() ? '' : '<p class="small muted">Consent is not granted, so this deletes now and shapes the next sync, but no automatic enforcement runs until syncing resumes.</p>'),
+      onConfirm: function () {
+        var keep = (D.sess - n) / D.sess;
+        D.nocost = Math.round(D.nocost * keep); D.msg = Math.round(D.msg * keep); D.mb = +(D.mb * Math.max(keep, .02)).toFixed(1); D.sess -= n;
+        D.oldest = new Date(TODAY.getTime() - d * DAY);
+        apply(); renderStored(); toast('Retention set to ' + d + ' days · ' + n + ' sessions deleted');
+      }
+    });
+  } else {
+    openDialog({
+      title: 'Keep data ' + (d == null ? 'forever' : 'for ' + d + ' days') + '?', confirm: 'Save' + (granted() ? ' and sync' : ''),
+      body: '<p>Nothing is deleted.</p><p class="small">' + (granted() ? 'The next sync re-imports sessions inside the new period that are still present in Claude\'s files.' : 'Consent is not granted, so no sync runs yet. Once it does, sessions inside the new period that are still in Claude\'s files are re-imported.') + ' Anything Claude has already removed cannot be recovered.</p>',
+      onConfirm: function () { apply(); toast(granted() ? 'Retention saved · syncing now' : 'Retention saved'); }
+    });
+  }
+});
+
+$('#revoke-btn').addEventListener('click', function () {
+  openDialog({
+    title: 'Revoke consent?', danger: true, confirm: 'Revoke consent',
+    body: '<ul class="tight"><li>Any running sync stops, and no further syncing happens.</li><li><b>Nothing is deleted.</b> Your stored data, sources and settings are kept.</li><li>Stored data is <b>hidden</b> until you grant consent again.</li></ul><p class="small muted" style="margin:0">Settings stays available, including Delete database and Retention.</p>',
+    onConfirm: function () { setConsent('revoked'); toast('Consent revoked · sync stopped'); }
+  });
+});
+$('#del-now').addEventListener('click', function () { $('#del-btn').click(); });
+$('#grant-btn').addEventListener('click', function () { go('consent_flow_page.html', { scenario: scenarioFor() }); });
+
+$('#del-btn').addEventListener('click', function () {
+  openDialog({
+    title: 'Delete the database?', danger: true, typed: 'DELETE', confirm: 'Delete and relaunch',
+    body: '<p>This deletes <b>all imported data</b> (the database and its companion files).</p><ul class="tight small"><li><b>Kept:</b> consent, sources, retention setting and logs.</li><li>Claude\'s own history files are never touched.</li><li><b>Cognivo will relaunch automatically.</b> Any running sync is stopped first.</li><li>' + (granted() ? 'Consent stays granted, so the startup sync re-imports what your retention setting allows.' : 'Consent is not granted, so nothing is re-imported until you grant it.') + '</li></ul>',
+    onConfirm: function () {
+      var rl = $('#relaunch'); rl.hidden = false;
+      setTimeout(function () {
+        $('#rl-text').textContent = granted() ? 'Running startup sync…' : 'Relaunched';
+        $('#rl-sub').textContent = granted() ? 'Re-importing sessions allowed by your retention setting.' : 'Consent is not granted, so nothing is imported.';
+        D.sess = 0; D.msg = 0; D.mb = 0; D.nocost = 0; renderStored();
+      }, 1300);
+      setTimeout(function () {
+        rl.hidden = true;
+        if (granted()) {
+          var n = retDays == null ? D0.sess : D0.sess - olderThan(retDays);
+          D.sess = n; D.nocost = Math.round(D0.nocost * n / D0.sess); D.msg = Math.round(D0.msg * n / D0.sess); D.mb = +(D0.mb * n / D0.sess).toFixed(1);
+          D.oldest = retDays == null ? D0.oldest : new Date(TODAY.getTime() - retDays * DAY);
+          renderStored(); toast('Startup sync finished · ' + n + ' sessions re-imported');
+        } else toast('Database deleted · nothing re-imported');
+      }, 3200);
+    }
+  });
+});
+
+renderConsent(); renderStored(); renderRetention();
+
+})();
+/* ---- Sources & sync ---- */
+(function () {
+
+var HOME = '/Users/austintan';
+var src = [];
+var syncing = false, syncTimer = null, lastSynced = '2 min ago';
+
+function seed() {
+  src = CONSENT === 'none' ? [] : [
+    { path: HOME + '/.claude', status: 'found', files: 202, last: '2 min ago' },
+    { path: '/Volumes/Work/.claude', status: 'not_found', files: null, last: 'Never' },
+    { path: HOME + '/old-claude/.claude', status: 'found', files: 12, last: '2 min ago' }
+  ];
+}
+function resolveProjects(p) {
+  p = p.replace(/\/+$/, '');
+  if (/\/projects$/.test(p)) return p;
+  return p + '/projects';
+}
+function normalise(p) { p = p.trim(); if (p === '~' || p.indexOf('~/') === 0) p = HOME + p.slice(1); return p.replace(/\/+$/, ''); }
+
+function renderSources() {
+  $('#src-empty').hidden = src.length > 0;
+  $('#src-body').innerHTML = src.map(function (s, i) {
+    var st = { found: ['Found', 'found'], no_history: ['No history yet', 'no_history'], not_found: ['Not found', 'not_found'] }[s.status];
+    return '<tr><td><code style="overflow-wrap:anywhere">' + esc(s.path) + '</code></td>' +
+      '<td><span class="status-' + st[1] + '">' + st[0] + '</span></td>' +
+      '<td class="num">' + (s.status === 'not_found' ? 'Not available' : s.files) + '</td><td>' + esc(s.last) + '</td>' +
+      '<td><button class="btn ghost sm" type="button" data-rm="' + i + '">Remove<span class="sr-only"> ' + esc(s.path) + '</span></button></td></tr>';
+  }).join('');
+}
+
+/* ---- Add-source validation ---- */
+function check(raw) {
+  if (!raw.trim()) return { kind: 'empty' };
+  var p = normalise(raw), r = resolveProjects(p), res = { kind: 'ok', path: p, resolved: r };
+  for (var i = 0; i < src.length; i++) {
+    var o = resolveProjects(src[i].path);
+    if (r === o) return { kind: 'err', msg: 'Already added: this resolves to the same folder as ' + src[i].path + '.' };
+    if (r.indexOf(o + '/') === 0) return { kind: 'err', msg: 'Nested inside an existing source (' + src[i].path + '). Remove that one first, or add a different folder.' };
+    if (o.indexOf(r + '/') === 0) return { kind: 'err', msg: 'This folder contains an existing source (' + src[i].path + '). Remove that one first.' };
+  }
+  if (/^\/Volumes\//.test(p) || /missing/.test(p)) { res.kind = 'warn'; res.status = 'not_found'; res.msg = 'Folder not found. You can still add it: it is flagged and skipped until it is available.'; }
+  else if (/locked/.test(p)) { res.kind = 'warn'; res.status = 'not_found'; res.msg = 'Folder not found. You can still add it: it is flagged and skipped until it is available.'; }
+  else { res.status = 'found'; res.msg = 'Folder found.'; }
+  return res;
+}
+function renderPath() {
+  var c = check($('#path').value), m = $('#path-msg'), ok = $('#dlg-ok');
+  if (c.kind === 'empty') { m.className = 'field-msg'; m.textContent = ''; ok.disabled = true; return c; }
+  if (c.kind === 'err') { m.className = 'field-msg err'; m.textContent = c.msg; ok.disabled = true; return c; }
+  m.className = 'field-msg ' + (c.kind === 'warn' ? 'warn' : 'ok');
+  m.innerHTML = 'Resolved to <code>' + esc(c.resolved) + '</code>. ' + esc(c.msg);
+  ok.disabled = false; return c;
+}
+$('#add-open').addEventListener('click', function () {
+  var prov = this.dataset.provider;
+  openDialog({
+    title: 'Add source', confirm: 'Add',
+    body: '<p class="small muted">Enter your <code>.claude</code> folder. Cognivo reads its <code>projects</code> subfolder. Adding a source does not start a sync.</p>' +
+      '<label class="lbl" for="path">Claude folder</label>' +
+      '<div class="row"><input type="text" id="path" placeholder="~/.claude" style="flex:1;min-width:200px" autocomplete="off" spellcheck="false"><button class="btn ghost" type="button" id="browse">Browse…</button></div>' +
+      '<div class="field-msg" id="path-msg" role="status" aria-live="polite"></div>' +
+      '<p class="small muted" style="margin:6px 0 0">Type or paste a path, or browse. Cognivo looks in the <code>projects</code> subfolder and shows where it resolved. A folder that is already <code>projects</code>, or that directly holds <code>.jsonl</code> files, also works. The default is <code>$CLAUDE_CONFIG_DIR</code> if set, otherwise <code>~/.claude</code>.</p>' +
+      '<p class="small muted" style="margin:6px 0 0">Try: <a href="#" data-try="/Users/austintan/.claude">a duplicate</a> · <a href="#" data-try="/Users/austintan/.claude/projects/payments-api">a nested folder</a> · <a href="#" data-try="/Volumes/Archive/.claude">an offline drive</a> · <a href="#" data-try="/Users/austintan/work-laptop/.claude">a new folder</a></p>',
+    onConfirm: function () {
+      var c = check($('#path').value); if (c.kind !== 'ok' && c.kind !== 'warn') return;
+      src.push({ path: c.path, status: c.status, files: c.status === 'found' ? 9 + (c.path.length % 17) : null, last: 'Never' });
+      renderSources(); toast('Source added · no sync started');
+    }
+  });
+  $('#dlg-ok').disabled = true;
+  $('#path').addEventListener('input', renderPath);
+  $('#path').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !$('#dlg-ok').disabled) $('#dlg-ok').click(); });
+  $('#browse').addEventListener('click', function () { $('#path').value = HOME + '/Documents/backup/.claude'; renderPath(); toast('A folder picker opens here. Picked ~/Documents/backup/.claude'); });
+  $$('#dlg-body [data-try]').forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); $('#path').value = a.dataset.try; renderPath(); }); });
+  $('#path').focus();
+});
+
+/* ---- Remove ---- */
+$('#src-body').addEventListener('click', function (e) {
+  var b = e.target.closest('[data-rm]'); if (!b) return;
+  var s = src[+b.dataset.rm];
+  openDialog({
+    title: 'Remove this source?', confirm: 'Remove source',
+    body: '<p><code>' + esc(s.path) + '</code></p><p>Removing this source does not delete its stored data. Sessions already imported stay in Cognivo until you delete them or retention removes them.</p>',
+    onConfirm: function () { src.splice(+b.dataset.rm, 1); renderSources(); toast('Source removed · no sync started'); }
+  });
+});
+
+/* ---- Sync ---- */
+var btn = $('#src-sync-btn'), lab = $('#src-sync-label'), stat = $('#src-sync-status');
+function idleStatus() { stat.className = 'sync-status'; stat.textContent = !granted() ? (CONSENT === 'none' ? 'Never synced' : 'Stopped. Consent is not granted') : 'Last synced ' + lastSynced; }
+function runSync(reason) {
+  if (!granted()) return;
+  if (syncing) clearTimeout(syncTimer);
+  syncing = true; btn.setAttribute('aria-busy', 'true'); lab.textContent = 'Syncing…'; stat.className = 'sync-status';
+  stat.textContent = (reason ? reason + ' · ' : '') + 'Reading Claude Code history…';
+  syncTimer = setTimeout(function () {
+    syncing = false; btn.removeAttribute('aria-busy'); lab.textContent = 'Sync now'; lastSynced = 'just now';
+    src.forEach(function (s) { if (s.status === 'found') s.last = 'just now'; });
+    renderSources();
+    stat.className = 'sync-status ok'; stat.textContent = 'Synced · 2 new sessions imported · just now';
+  }, 1500);
+}
+btn.addEventListener('click', function () { if (!syncing) runSync(); });
+
+HOOKS.sources = function () {
+  if (!granted() && syncing) { clearTimeout(syncTimer); syncing = false; btn.removeAttribute('aria-busy'); lab.textContent = 'Sync now'; toast('Consent revoked · sync cancelled'); }
+  seed(); renderSources(); idleStatus();
+};
+seed(); renderSources(); idleStatus();
+$$('[data-link]').forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); go(a.getAttribute('href')); }); });
+
+})();
+/* ---- Pricing ---- */
+(function () {
+
+var FIELDS = [['input', 'Input'], ['output', 'Output'], ['cacheWrite5m', 'Cache write (5 min)'], ['cacheWrite1h', 'Cache write (1 hour)'], ['cacheRead', 'Cache read']];
+var M = [
+  { id: 'claude-opus-5-5', label: 'Claude Opus 5.5', d: { input: 4, output: 20, cacheWrite5m: 5, cacheWrite1h: 8, cacheRead: 0.2 }, c: {} },
+  { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', d: { input: 2, output: 10, cacheWrite5m: 2.5, cacheWrite1h: 4, cacheRead: 0.2 }, c: {} },
+  { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5', d: { input: 0.1, output: 0.5, cacheWrite5m: 0.125, cacheWrite1h: 0.2, cacheRead: 0.01 }, c: {} }
+];
+function rate(n) { return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 }); }
+function has(m) { return Object.keys(m.c).length > 0; }
+function eff(m, k) { return m.c[k] !== undefined ? m.c[k] : m.d[k]; }
+function render() {
+  $('#pr-body').innerHTML = M.map(function (m, i) {
+    var cells = FIELDS.map(function (f) {
+      var custom = m.c[f[0]] !== undefined;
+      return '<td class="num">' + rate(eff(m, f[0])) + '<br><span class="' + (custom ? 'pr-custom' : 'muted') + '">' + (custom ? 'Custom' : 'Default') + '</span>' + (custom ? '<span class="muted"> (default ' + rate(m.d[f[0]]) + ')</span>' : '') + '</td>';
+    }).join('');
+    return '<tr><td><b>' + esc(m.label) + '</b><br><code class="muted">' + esc(m.id) + '</code></td>' + cells +
+      '<td><span class="row" style="gap:8px"><button class="btn ghost sm" type="button" data-edit="' + i + '">Edit<span class="sr-only"> ' + esc(m.label) + '</span></button>' + (has(m) ? '<button class="btn ghost sm" type="button" data-reset="' + i + '">Reset<span class="sr-only"> ' + esc(m.label) + '</span></button>' : '') + '</span></td></tr>';
+  }).join('');
+  $('#pr-reset-all').disabled = !M.some(has);
+}
+function markStale() { $('#pr-stale').hidden = false; $('#pr-recalced').hidden = true; }
+function validate(v, label) {
+  v = v.trim();
+  if (v === '') return label + ' is required.';
+  if (!/^-?(\d+\.?\d*|\.\d+)$/.test(v)) return label + ' must be a number.';
+  if (Number(v) < 0) return label + ' must be 0 or more.';
+  if ((v.split('.')[1] || '').length > 4) return label + ' can have at most 4 decimal places.';
+  return null;
+}
+function editor(title, id, initial, onSave, requireAll) {
+  var body = '<p class="small muted"><code>' + esc(id) + '</code> · US dollars per million tokens.' + (requireAll ? ' All five prices are required.' : '') + '</p>' +
+    FIELDS.map(function (f) { return '<div style="margin-top:10px"><label class="lbl" for="pe-' + f[0] + '" style="font-size:14px;color:var(--ink)">' + f[1] + '</label><input type="text" id="pe-' + f[0] + '" inputmode="decimal" autocomplete="off" spellcheck="false" style="width:100%" value="' + (initial[f[0]] === undefined ? '' : initial[f[0]]) + '"><div class="field-msg err" id="pm-' + f[0] + '" style="min-height:0;margin-top:2px"></div></div>'; }).join('');
+  openDialog({
+    title: title, confirm: 'Save', body: body,
+    onConfirm: function () { var out = {}; FIELDS.forEach(function (f) { out[f[0]] = Number($('#pe-' + f[0]).value.trim()); }); onSave(out); }
+  });
+  function check() {
+    var ok = true;
+    FIELDS.forEach(function (f) { var e = validate($('#pe-' + f[0]).value, f[1]); $('#pm-' + f[0]).textContent = e || ''; if (e) ok = false; });
+    $('#dlg-ok').disabled = !ok;
+  }
+  FIELDS.forEach(function (f) { $('#pe-' + f[0]).addEventListener('input', check); });
+  check(); $('#pe-input').focus();
+}
+$('#pr-body').addEventListener('click', function (e) {
+  var ed = e.target.closest('[data-edit]'), rs = e.target.closest('[data-reset]');
+  if (ed) {
+    var m = M[+ed.dataset.edit], cur = {}; FIELDS.forEach(function (f) { cur[f[0]] = eff(m, f[0]); });
+    editor('Edit prices: ' + m.label, m.id, cur, function (out) {
+      m.c = {}; FIELDS.forEach(function (f) { if (out[f[0]] !== m.d[f[0]]) m.c[f[0]] = out[f[0]]; });
+      render(); markStale(); toast('Prices saved. Recalculate costs to apply them');
+    }, false);
+  }
+  if (rs) { var r = M[+rs.dataset.reset]; r.c = {}; render(); markStale(); toast('Prices reset to the defaults'); }
+});
+$('#pr-reset-all').addEventListener('click', function () {
+  openDialog({
+    title: 'Reset all prices?', danger: true, confirm: 'Reset all prices',
+    body: '<p>Reset all prices to the defaults? Your custom prices will be removed. Costs change after you recalculate.</p>',
+    onConfirm: function () { M.forEach(function (m) { m.c = {}; }); render(); markStale(); toast('All prices reset'); }
+  });
+});
+$$('[data-setprice]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var fb = M[1], init = {}; FIELDS.forEach(function (f) { init[f[0]] = eff(fb, f[0]); });
+    editor('Edit prices: ' + b.dataset.setprice, b.dataset.setprice, init, function () { markStale(); toast('Price saved. Recalculate costs to apply it'); }, true);
+  });
+});
+$('#pr-recalc').addEventListener('click', function () {
+  var btn = this; if (!granted()) { toast('Grant consent in Data & privacy to recalculate'); return; }
+  btn.disabled = true; btn.textContent = 'Recalculating…';
+  setTimeout(function () { btn.disabled = false; btn.textContent = 'Recalculate costs'; $('#pr-stale').hidden = true; $('#pr-recalced').hidden = false; toast('Costs recalculated'); }, 1500);
+});
+HOOKS.pricing = function () { $('#pr-recalc').textContent = granted() ? 'Recalculate costs' : 'Grant consent in Data & privacy to recalculate'; };
+render(); HOOKS.pricing();
+
+})();
+
+/* ---- Overview period ---- */
+(function () {
+var chips = $$('[data-period]'), custom = $('[data-period-custom]'), span = $('#period-span');
+chips.forEach(function (b) { b.addEventListener('click', function () {
+  chips.forEach(function (c) { c.setAttribute('aria-checked', String(c === b)); });
+  custom.setAttribute('aria-pressed', 'false'); custom.textContent = 'Custom…'; span.textContent = b.dataset.period;
+}); });
+function day(ymd) { return new Date(ymd + 'T00:00:00').toLocaleDateString('en-US', { dateStyle: 'medium' }); }
+custom.addEventListener('click', function () {
+  openDialog({
+    title: 'Choose a custom period', confirm: 'Apply',
+    body: '<div class="row" style="gap:16px"><label class="row" style="gap:8px">From <input type="date" id="cp-from" value="2026-11-01" max="2026-11-14"></label><label class="row" style="gap:8px">To <input type="date" id="cp-to" value="2026-11-14" max="2026-11-14"></label></div><p class="small muted" id="cp-msg" style="margin:10px 0 0">Whole days, up to today.</p>',
+    onConfirm: function () {
+      var f = $('#cp-from').value, t = $('#cp-to').value, txt = day(f) + ' to ' + day(t);
+      chips.forEach(function (c) { c.setAttribute('aria-checked', 'false'); });
+      custom.setAttribute('aria-pressed', 'true'); custom.textContent = txt; span.textContent = txt;
+    }
+  });
+  function chk() { var f = $('#cp-from').value, t = $('#cp-to').value, bad = !f || !t || f > t; $('#dlg-ok').disabled = bad; $('#cp-msg').textContent = bad ? 'Choose a first day that is not after the last day.' : 'Whole days, up to today.'; }
+  $('#cp-from').addEventListener('input', chk); $('#cp-to').addEventListener('input', chk); chk();
+});
+})();
+
+/* ---- Diagnostics ---- */
+(function () {
+
+$('#reveal').addEventListener('click', function () { toast('Finder opens at ~/Library/Logs/Cognivo'); });
+HOOKS.diagnostics = function () { /* diagnostics work in every consent state */ };
+
+
+})();
+
+/* ---- Recovery screen (opened from the prototype bar) ---- */
+(function () {
+
+var KINDS = {
+  open: { icon: '!', bad: true, title: 'Cognivo cannot open its database', code: 'DB_OPEN_FAILED',
+    lead: 'The database file could not be opened, so the app cannot show your data.', quit: false,
+    note: 'This can happen after an interrupted shutdown or a damaged file. Resetting gives you a fresh database.' },
+  migrate: { icon: '!', bad: true, title: 'Cognivo could not update its database', code: 'DB_MIGRATION_FAILED',
+    lead: 'The database could not be upgraded to the format this version of Cognivo needs.', quit: false,
+    note: 'Resetting gives you a fresh database in the current format. Your data is rebuilt from Claude\'s files.' },
+  newer: { icon: '↑', bad: false, title: 'This database is from a newer Cognivo', code: 'DB_NEWER_VERSION',
+    lead: 'It was written by a newer app version than the one you are running (schema 13, this app supports 12).', quit: true,
+    note: '<b>Your data is safe if you quit.</b> Reinstall the newer version of Cognivo to keep using it, or reset to start fresh with this version.' }
+};
+var kind = 'open';
+if (!KINDS[kind]) kind = 'open';
+
+function render() {
+  var k = KINDS[kind];
+  $$('#rc-demo [data-k]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.k === kind ? 'true' : 'false'); });
+  $('#rc-h').textContent = k.title; $('#rc-lead').textContent = k.lead; $('#rc-code').textContent = k.code;
+  $('#rc-note').innerHTML = k.note; $('#rc-quit').hidden = !k.quit;
+  var i = $('#rc-icon'); i.textContent = k.icon; i.className = 'icon' + (k.bad ? ' bad' : '');
+  $('#rc-note').className = 'note' + (k.bad ? ' bad' : ' warn');
+}
+$$('#rc-demo [data-k]').forEach(function (b) { b.addEventListener('click', function () { kind = b.dataset.k; render(); }); });
+$('#rc-copy').addEventListener('click', function () { try { navigator.clipboard.writeText(KINDS[kind].code); } catch (e) {} toast('Error code copied'); });
+$('#rc-quit').addEventListener('click', function () {
+  openDialog({ title: 'Quit Cognivo?', confirm: 'Quit', cancel: 'Stay',
+    body: '<p>Nothing is changed. Your database is left exactly as it is, so you can reinstall the newer version of Cognivo and carry on.</p>',
+    onConfirm: function () { toast('Cognivo would quit now'); } });
+});
+$('#rc-reset').addEventListener('click', function () {
+  openDialog({ title: 'Reset the database?', danger: true, confirm: 'Reset and relaunch',
+    body: '<p>This deletes <b>only the database files</b>.</p><ul class="tight small"><li><b>Kept:</b> consent, sources, retention setting and logs.</li><li>Claude\'s own history files are never touched.</li><li>After the relaunch, imported data is rebuilt from Claude\'s files, subject to your retention setting.</li></ul>',
+    onConfirm: function () {
+      var r = $('#rc-relaunch'); r.hidden = false;
+      setTimeout(function () { $('#rc-rl-text').textContent = 'Relaunching Cognivo…'; $('#rc-rl-sub').textContent = 'A fresh database is created, then the startup sync rebuilds your data.'; }, 1300);
+      setTimeout(function () { r.hidden = true; toast('Prototype: the app would now open normally'); }, 3000);
+    } });
+});
+render();
+
+$('#rc-open').addEventListener('click', function () { $('#rc-screen').hidden = false; document.body.style.overflow = 'hidden'; render(); });
+$('#rc-exit').addEventListener('click', function () { $('#rc-screen').hidden = true; document.body.style.overflow = ''; });
+})();
+
+
+/* ===== Consent gating: any non-Settings view needs consent, otherwise the pop-up opens ===== */
+document.addEventListener('click', function (e) {
+  var g = e.target.closest('[data-go]'); if (!g) return;
+  var id = g.dataset.go;
+  if (SETTINGS.indexOf(id) < 0 && !granted()) { e.preventDefault(); e.stopPropagation(); openConsent(id); }
+}, true);
+$$('.consent-notice button').forEach(function (b) { b.addEventListener('click', function () { openConsent(null); }); });
+$$('#demo [data-c]').forEach(function (b) { b.addEventListener('click', function () { setConsent(b.dataset.c); }); });
+
+applyConsentChrome();
+</script>
+<script>
+/* ===== Sessions prototype (docs/features/Sessions_Spec.md). All state in memory, nothing persists. ===== */
+(function () {
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  function toast(t) { var e = document.createElement('div'); e.className = 'toast'; e.textContent = t; document.body.appendChild(e); setTimeout(function () { e.remove(); }, 2400); }
+  function dlg(title, body, onOk, okLabel) {
+    var s = document.createElement('div'); s.className = 'scrim'; s.style.zIndex = 96;
+    s.innerHTML = '<div class="dialog" role="alertdialog" aria-labelledby="sd-t"><h2 id="sd-t">' + esc(title) + '</h2><div>' + body + '</div><div class="actions"><button class="btn ghost" type="button" data-x>Cancel</button><button class="btn" type="button" data-ok>' + esc(okLabel || 'Confirm') + '</button></div></div>';
+    document.body.appendChild(s);
+    s.querySelector('[data-x]').onclick = function () { s.remove(); };
+    s.querySelector('[data-ok]').onclick = function () { var r = onOk ? onOk(s) : true; if (r !== false) s.remove(); };
+    return s;
+  }
+
+  /* ---------- Sessions list ---------- */
+  var S = [
+    { id: 1, date: '2026-11-10', time: '14:05', title: 'Fix login redirect', project: 'payments-api', when: 'Tue 14:05', ts: 11, dur: '1 h 12 min', cost: 6.20, tok: '2.63M', tokN: 2630, errs: 2, rating: null, skills: ['debugging', 'test-driven-development'], task: 'JIRA-123', types: ['Bug fix'], tags: ['bugfix', 'auth'], sm: 'mixed', outcome: 'Ended clean · tests passed · not committed', branch: 'fix/login-redirect', model: 'claude-opus-5-5' },
+    { id: 2, date: '2026-11-10', time: '10:20', title: 'Refactor webhook retries', project: 'payments-api', when: 'Tue 10:20', ts: 10, dur: '2 h 05 min', cost: 18.40, tok: '9.8M', tokN: 9800, errs: 14, rating: 2, ratingNote: 'Kept looping on the retry key', skills: ['simplify', 'code-review', 'testing', 'architect'], task: 'JIRA-140', types: ['Refactor'], tags: ['refactor'], sm: 'rough', outcome: 'Ended on an error · tests failed · not committed', branch: 'refactor/webhook-retries', model: 'claude-opus-5-5' },
+    { id: 3, date: '2026-11-09', time: '16:48', title: 'Update getting-started guide', project: 'docs-site', when: 'Mon 16:48', ts: 9, dur: '31 min', cost: 1.10, tok: '640K', tokN: 640, errs: 0, rating: 5, skills: [], task: 'DOC-12', types: ['Docs'], tags: ['docs'], sm: 'smooth', outcome: 'Ended clean · no verification run · committed', branch: 'main', model: 'claude-sonnet-5-5' },
+    { id: 4, date: '2026-11-09', time: '11:02', title: 'Backfill invoice exports', project: 'data-pipeline', when: 'Mon 11:02', ts: 8, dur: '2 h 48 min', cost: 14.75, tok: '7.1M', tokN: 7100, errs: 9, rating: 3, skills: ['sql-review'], task: '', types: ['Development', 'Ops'], tags: ['data'], sm: 'rough', outcome: 'Ended clean · build passed · committed', branch: 'feat/backfill-exports', model: 'claude-opus-5-5' },
+    { id: 5, date: '2026-11-08', time: '19:30', title: 'Onboarding step copy', project: 'mobile-onboarding', when: 'Sun 19:30', ts: 7, dur: '19 min', cost: 0.85, tok: '310K', tokN: 310, errs: 0, rating: null, skills: [], task: '', types: [], tags: [], sm: 'smooth', outcome: 'Ended clean · no verification run · not committed', branch: 'main', model: 'claude-haiku-5-5' },
+    { id: 6, date: '2026-11-07', time: '09:12', title: 'Untitled session · Nov 7, 2026, 9:12 AM', project: 'Unknown', when: 'Sat 09:12', ts: 6, dur: '4 min', cost: 0.12, tok: '38K', tokN: 38, errs: 0, rating: null, skills: [], task: '', types: [], tags: [], sm: 'smooth', outcome: 'Ended clean · no verification run · not committed (too little activity to judge)', branch: 'not available', model: 'claude-haiku-5-5' },
+    { id: 7, date: '2026-11-06', time: '15:44', title: 'Add retry tests', project: 'payments-api', when: 'Fri 15:44', ts: 5, dur: '52 min', cost: 4.90, tok: '2.2M', tokN: 2200, errs: 3, rating: 4, skills: ['testing', 'tdd'], task: 'JIRA-140', types: ['Development'], tags: ['tests'], sm: 'mixed', outcome: 'Ended clean · tests passed · committed', branch: 'refactor/webhook-retries', model: 'claude-sonnet-5-5' },
+    { id: 8, date: '2026-11-06', time: '09:05', title: 'Migrate cron to queue', project: 'data-pipeline', when: 'Fri 09:05', ts: 4, dur: '3 h 41 min', cost: 23.60, tok: '12.4M', tokN: 12400, errs: 21, rating: null, skills: ['debugging', 'sql-review'], task: '', types: ['Ops', 'Refactor'], tags: [], sm: 'rough', outcome: 'Ended on an error · type-check failed · not committed', branch: 'chore/cron-queue', model: 'claude-opus-5-5' },
+    { id: 9, date: '2026-11-05', time: '13:20', title: 'Screen copy review', project: 'mobile-onboarding', when: 'Thu 13:20', ts: 3, dur: '33 min', cost: 2.40, tok: '1.1M', tokN: 1100, errs: 0, rating: 4, skills: ['code-review'], task: '', types: ['Review'], tags: ['copy'], sm: 'smooth', outcome: 'Ended clean · lint passed · not committed', branch: 'main', model: 'claude-sonnet-5-5' },
+    { id: 10, date: '2026-11-05', time: '10:01', title: 'Fix CSV date parsing', project: 'data-pipeline', when: 'Thu 10:01', ts: 2, dur: '45 min', cost: 3.70, tok: '1.8M', tokN: 1800, errs: 4, rating: 3, skills: ['debugging'], task: '', types: ['Bug fix'], tags: ['bugfix'], sm: 'mixed', outcome: 'Ended clean · tests passed · committed', branch: 'fix/csv-dates', model: 'claude-opus-5-5' }
+  ];
+  var DEF = { q: '', project: [], model: [], from: '', to: '', sort: 'start' };
+  var F = JSON.parse(JSON.stringify(DEF));
+  var SORTS = { start: 'Start date', cost: 'Estimated cost', tokens: 'Total tokens', errors: 'Errored tool calls' };
+  function fmtStart(s) { var d = new Date(s.date + 'T' + s.time + ':00'); return d.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }); }
+  function fmtDay(ymd) { return new Date(ymd + 'T00:00:00').toLocaleDateString('en-US', { dateStyle: 'medium' }); }
+
+  function matches(s) {
+    if (F.project.length && F.project.indexOf(s.project) < 0) return false;
+    if (F.model.length && F.model.indexOf(s.model) < 0) return false;
+    if (F.from && s.date < F.from) return false;
+    if (F.to && s.date > F.to) return false;
+    if (F.q) { var h = (s.title + ' ' + s.project).toLowerCase(); if (h.indexOf(F.q.toLowerCase()) < 0) return false; }
+    return true;
+  }
+  function sorted(list) {
+    var key = { start: function (s) { return s.ts; }, cost: function (s) { return s.cost; }, tokens: function (s) { return s.tokN; }, errors: function (s) { return s.errs; } }[F.sort];
+    return list.slice().sort(function (a, b) { return key(b) - key(a); });
+  }
+  /* One card per session: stored figures only, never conversation text. Not interactive yet. */
+  function card(s) {
+    var sk = s.skills.slice(0, 3).map(function (k) { return '<li class="skill">' + esc(k) + '</li>'; }).join('') + (s.skills.length > 3 ? '<li class="small muted">+' + (s.skills.length - 3) + '</li>' : '');
+    return '<article class="scard" aria-label="' + esc(s.title) + '">' +
+      '<div class="spread" style="align-items:baseline"><h2 class="stitle">' + esc(s.title) + ' <span class="small-md muted" style="font-weight:400">· ' + esc(s.project) + '</span></h2>' +
+      '<p class="scost"><b>≈ $' + s.cost.toFixed(2) + '</b> <span class="cert estimated" tabindex="0" data-rule="Cost from token counts at API list prices, subagents included. Not a bill.">Estimated</span> <span class="muted">· ' + s.tok + ' tokens</span></p></div>' +
+      '<p class="small-md muted" style="margin:0">' + fmtStart(s) + ' · ' + s.dur + ' · ' + s.errs + ' errored tool call' + (s.errs === 1 ? '' : 's') + '</p>' +
+      (s.skills.length ? '<ul class="skills" aria-label="Skills used">' + sk + '</ul>' : '') +
+      '<p class="small-md muted" style="margin:0">Main branch: ' + (s.branch === 'not available' ? '<span>not available</span>' : '<code>' + esc(s.branch) + '</code>') + '</p>' +
+    '</article>';
+  }
+  function renderList() {
+    var rows = sorted(S.filter(matches));
+    var filtered = F.q.trim() !== '' || F.project.length || F.model.length || F.from || F.to;
+    $('#s-list').innerHTML = rows.length ? rows.map(card).join('') : '<div class="card"><h3 style="margin:0 0 4px">No sessions match these filters</h3><p class="muted" style="margin:0 0 10px">Change or clear the search and filters to see more sessions.</p><button class="btn ghost" type="button" id="f-clear-empty">Clear search and filters</button></div>';
+    $('#s-count').textContent = (rows.length === 0 ? 'No sessions match.' : filtered ? 'Showing 1–' + rows.length + ' of ' + rows.length + (rows.length === 1 ? ' session' : ' sessions') : 'Showing 1–10 of 86 sessions') + ' · Subagent runs are not listed. Their cost is in the parent session.';
+    $('#s-pages').hidden = rows.length === 0 || !!filtered;
+    var chips = [], active = 0;
+    F.project.forEach(function (v) { active++; chips.push(['Project', v, 'project', v]); });
+    F.model.forEach(function (v) { active++; chips.push(['Model', v, 'model', v]); });
+    if (F.from || F.to) { active++; chips.push(['Date', F.from && F.to ? fmtDay(F.from) + ' to ' + fmtDay(F.to) : F.from ? 'From ' + fmtDay(F.from) : 'Up to ' + fmtDay(F.to), 'date']); }
+    if (F.sort !== 'start') { active++; chips.push(['Sort', SORTS[F.sort], 'sort']); }
+    var html = chips.map(function (c) { return '<span class="chip"><span class="lab">' + c[0] + '</span>' + esc(c[1]) + '<button type="button" data-rm-k="' + c[2] + '"' + (c[3] ? ' data-rm-v="' + esc(c[3]) + '"' : '') + ' aria-label="Remove ' + c[0].toLowerCase() + ' ' + esc(c[1]) + '">✕</button></span>'; });
+    if (chips.length) html.push('<button class="btn ghost sm" type="button" id="f-clear-top">Clear all</button>');
+    $('#f-applied').innerHTML = html.join('');
+    var bd = $('#f-badge'); bd.hidden = !active; bd.textContent = active;
+    $('#f-show').textContent = 'Show ' + rows.length + ' result' + (rows.length === 1 ? '' : 's');
+    $$('#f-panel .chip').forEach(function (c) {
+      var g = c.dataset.g, v = c.dataset.v, on = g === 'sort' ? F.sort === v : F[g].indexOf(v) >= 0;
+      c.setAttribute('aria-pressed', String(on)); if (g === 'sort') c.setAttribute('aria-checked', String(on));
+    });
+    var bad = F.from && F.to && F.from > F.to;
+    $('#f-date-msg').textContent = bad ? 'The From date is after the To date. Change one of them to filter by date.' : 'Both are optional and include the whole day.';
+    $('#f-date-msg').style.color = bad ? 'var(--mixed)' : '';
+  }
+  $('#s-list').addEventListener('click', function (e) { if (e.target.id === 'f-clear-empty') { $('#s-search').value = ''; clearAll(true); } });
+  $('#s-search').addEventListener('input', function (e) { F.q = e.target.value; renderList(); });
+  var fb = $('#f-btn'), fp = $('#f-panel');
+  function togglePanel(open) { fp.hidden = !open; fb.setAttribute('aria-expanded', String(open)); }
+  fb.addEventListener('click', function (e) { e.stopPropagation(); togglePanel(fp.hidden); });
+  document.addEventListener('click', function (e) { if (!fp.hidden && !e.target.closest('.fwrap')) togglePanel(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !fp.hidden) { togglePanel(false); fb.focus(); } });
+  fp.addEventListener('click', function (e) {
+    var c = e.target.closest('.chip'); if (!c) return; e.stopPropagation();
+    var g = c.dataset.g, v = c.dataset.v;
+    if (g === 'sort') F.sort = v;
+    else { var i = F[g].indexOf(v); if (i >= 0) F[g].splice(i, 1); else F[g].push(v); }
+    renderList();
+  });
+  /* Typed dates only filter once they form a valid range. */
+  function dates() { var f = $('#f-from').value, t = $('#f-to').value; F.from = f; F.to = t; if (f && t && f > t) { F.from = ''; F.to = ''; $('#f-date-msg').textContent = 'The From date is after the To date. Change one of them to filter by date.'; $('#f-date-msg').style.color = 'var(--mixed)'; renderListKeepMsg(); return; } renderList(); }
+  function renderListKeepMsg() { var m = $('#f-date-msg').textContent; renderList(); $('#f-date-msg').textContent = m; $('#f-date-msg').style.color = 'var(--mixed)'; }
+  $('#f-from').addEventListener('change', dates); $('#f-to').addEventListener('change', dates);
+  function clearAll(withSearch) { var q = withSearch ? '' : F.q; F = JSON.parse(JSON.stringify(DEF)); F.q = q; $('#f-from').value = ''; $('#f-to').value = ''; renderList(); }
+  $('#f-clear').addEventListener('click', function () { clearAll(false); });
+  $('#f-show').addEventListener('click', function () { togglePanel(false); fb.focus(); });
+  $('#f-applied').addEventListener('click', function (e) {
+    if (e.target.id === 'f-clear-top') { clearAll(false); return; }
+    var b = e.target.closest('[data-rm-k]'); if (!b) return; var k = b.dataset.rmK;
+    if (k === 'date') { F.from = ''; F.to = ''; $('#f-from').value = ''; $('#f-to').value = ''; } else if (k === 'sort') F.sort = 'start'; else F[k].splice(F[k].indexOf(b.dataset.rmV), 1);
+    renderList();
+  });
+  /* Sync now on the Sessions page: same simulation as Overview */
+  var sb = $('#sync-btn-s'), sl = $('#sync-label-s'), ss = $('#sync-status-s');
+  sb.addEventListener('click', function () {
+    if (sb.getAttribute('aria-busy') === 'true') return;
+    sb.setAttribute('aria-busy', 'true'); sl.textContent = 'Syncing…'; ss.className = 'sync-status'; ss.textContent = 'Reading Claude Code history…';
+    setTimeout(function () { sb.removeAttribute('aria-busy'); sl.textContent = 'Sync now'; ss.className = 'sync-status ok'; ss.innerHTML = 'Already up to date · <span>just now</span>'; }, 1300);
+  });
+  /* "How is smoothness decided" returns to the list; keep the filters (state lives in F) */
+  renderList();
+
+  /* ---------- Session detail: management fields ---------- */
+  var TYPES = ['Development', 'Bug fix', 'Research', 'Review', 'Refactor', 'Docs', 'Ops'], MYTYPES = { 'Bug fix': 1 }, MYTAGS = ['bugfix', 'auth'];
+  function saved() { var e = $('#d-saved'); e.textContent = 'Saved'; clearTimeout(saved.t); saved.t = setTimeout(function () { e.textContent = ''; }, 1500); }
+  function drawTypes() { $('#d-types').innerHTML = TYPES.map(function (t) { return '<button class="chip" type="button" data-t="' + esc(t) + '" aria-pressed="' + !!MYTYPES[t] + '">' + esc(t) + '</button>'; }).join(''); }
+  function drawTags() { $('#d-tags').innerHTML = MYTAGS.length ? MYTAGS.map(function (t, i) { return '<span class="chip" aria-pressed="true" style="cursor:default">' + esc(t) + ' <button type="button" data-rm="' + i + '" aria-label="Remove tag ' + esc(t) + '" style="background:none;border:0;color:inherit;cursor:pointer;font:inherit;padding:0 0 0 4px">✕</button></span>'; }).join('') : '<span class="small muted">No tags</span>'; }
+  drawTypes(); drawTags();
+  $('#d-types').addEventListener('click', function (e) { var b = e.target.closest('[data-t]'); if (!b) return; e.stopPropagation(); var t = b.dataset.t; if (MYTYPES[t]) delete MYTYPES[t]; else MYTYPES[t] = 1; drawTypes(); saved(); });
+  $('#d-tags').addEventListener('click', function (e) { var b = e.target.closest('[data-rm]'); if (!b) return; MYTAGS.splice(+b.dataset.rm, 1); drawTags(); saved(); });
+  function addTag() { var v = $('#d-tag-in').value.trim(); if (v && MYTAGS.indexOf(v) < 0) { MYTAGS.push(v); drawTags(); saved(); } $('#d-tag-in').value = ''; }
+  $('#d-tag-add').onclick = addTag; $('#d-tag-in').addEventListener('keydown', function (e) { if (e.key === 'Enter') addTag(); });
+  var RATE = null;
+  function drawRate() { $$('#d-rating .rate').forEach(function (b, i) { b.setAttribute('aria-pressed', RATE === i + 1 ? 'true' : 'false'); }); $('#d-rate-state').textContent = RATE ? 'Rated ' + RATE + ' of 5' : 'Not rated'; }
+  $$('#d-rating .rate').forEach(function (b, i) { b.addEventListener('click', function (e) { e.stopPropagation(); RATE = i + 1; drawRate(); saved(); }); });
+  $('#d-rate-clear').onclick = function () { RATE = null; drawRate(); saved(); };
+  ['#d-title', '#d-task', '#d-note'].forEach(function (s) { $(s).addEventListener('change', saved); });
+  $('#d-project').addEventListener('change', function (e) {
+    if (e.target.value !== '__new') { saved(); return; }
+    var prev = 'payments-api';
+    var d = dlg('New project', '<label class="lbl" for="np">Project name</label><input type="text" id="np" style="width:100%" placeholder="e.g. billing-ui"><p class="small muted">Changing the project affects this session only. Later sessions from the same folder still get the folder\'s default project.</p>', function (s) {
+      var v = $('#np', s).value.trim(); if (!v) return false;
+      var o = document.createElement('option'); o.textContent = v; e.target.insertBefore(o, e.target.lastElementChild); e.target.value = v; saved();
+    }, 'Create project');
+    d.querySelector('[data-x]').addEventListener('click', function () { e.target.value = prev; });
+  });
+  $$('[data-rename]').forEach(function (b) { b.addEventListener('click', function (e) {
+    e.stopPropagation(); var k = b.dataset.rename;
+    var cur = { project: $('#d-project').value, task: $('#d-task').value, tag: MYTAGS[0] || '' }[k];
+    var uses = { project: 24, task: 3, tag: 11 }[k];
+    dlg('Rename ' + k, '<p>Renames "<b>' + esc(cur) + '</b>" for every session that uses it (' + uses + ' sessions).</p><input type="text" id="rn" style="width:100%" value="' + esc(cur) + '">', function (s) { var v = $('#rn', s).value.trim(); if (!v) return false; toast('Renamed to "' + v + '" on ' + uses + ' sessions'); }, 'Rename');
+  }); });
+  function setSource(on) { $('#src-on').setAttribute('aria-pressed', on); $('#src-off').setAttribute('aria-pressed', !on); $('#src-missing').hidden = on; $('#t-find').disabled = !on; drawTurns(); }
+  $('#src-on').addEventListener('click', function (e) { e.stopPropagation(); setSource(true); });
+  $('#src-off').addEventListener('click', function (e) { e.stopPropagation(); setSource(false); });
+
+  /* ---------- Session detail: turns ---------- */
+  var T = [
+    { n: 'Start', start: true, prompt: 'Session start', time: '14:05', dur: '—', tok: '31K', cost: 0.00, tools: 3, errs: 0, slash: true,
+      reply: 'Injected context (CLAUDE.md, project memory) and the slash command /model opus. These are logged as user entries but are not prompts, so they never start a turn.',
+      calls: [{ tool: 'Read', input: 'CLAUDE.md', out: '212 lines' }, { tool: 'Read', input: 'package.json', out: '48 lines' }, { tool: 'Bash', input: 'git status', out: 'On branch fix/login-redirect' }] },
+    { n: 1, prompt: 'Users get sent back to /login after signing in. Find out why.', time: '14:06', dur: '6 min', tok: '240K', cost: 0.84, tools: 6, errs: 0, skills: ['debugging'],
+      reply: 'The redirect handler compares the stored return URL against an allow-list, and the allow-list drops the query string, so valid return URLs are rejected and the user is sent to /login.',
+      thinking: 'The handler is in routes/login.ts. Check how returnTo is validated before touching anything.',
+      calls: [{ tool: 'Skill', input: 'debugging', out: 'Loaded' }, { tool: 'Grep', input: 'returnTo', out: '7 matches in 3 files' }, { tool: 'Read', input: 'src/routes/login.ts', out: '96 lines' }, { tool: 'Read', input: 'src/auth.ts', out: '181 lines' }, { tool: 'Read', input: 'src/auth.ts', out: '181 lines' }, { tool: 'Read', input: 'src/auth.ts', out: '181 lines' }] },
+    { n: 2, prompt: 'Fix the redirect check in auth.ts', time: '14:13', dur: '5 min', tok: '190K', cost: 0.61, tools: 5, errs: 0,
+      reply: 'Updated isSafeRedirect to compare the path only and keep the query string.',
+      calls: [{ tool: 'Edit', input: 'src/auth.ts\n- if (!ALLOW.includes(url)) return false;\n+ if (!ALLOW.includes(new URL(url, base).pathname)) return false;', out: 'Edited' }, { tool: 'Read', input: 'src/auth.ts', out: '183 lines' }, { tool: 'Bash', input: 'pnpm tsc --noEmit', out: 'No errors' }, { tool: 'Grep', input: 'isSafeRedirect', out: '4 matches' }, { tool: 'Read', input: 'src/routes/login.ts', out: '96 lines' }] },
+    { n: 3, prompt: 'run the auth tests', time: '14:19', dur: '7 min', tok: '260K', cost: 0.74, tools: 6, errs: 2,
+      reply: 'Two edits failed because the text I targeted had already changed. I re-read the file and applied the edit once.',
+      calls: [{ tool: 'Bash', input: 'pnpm test auth', out: '2 failing: redirect keeps query' }, { tool: 'Edit', input: 'src/auth.ts (old_string not found)', out: 'String to replace not found in file', err: true }, { tool: 'Edit', input: 'src/auth.ts (old_string not found)', out: 'String to replace not found in file', err: true }, { tool: 'Read', input: 'src/auth.ts', out: '183 lines' }, { tool: 'Edit', input: 'src/auth.ts\n- return url;\n+ return url + search;', out: 'Edited' }, { tool: 'Bash', input: 'pnpm test auth', out: '1 failing' }] },
+    { n: 4, prompt: "no, that's wrong. keep the query string", time: '14:27', dur: '5 min', tok: '210K', cost: 0.55, tools: 4, errs: 0, corr: true,
+      reply: 'Understood. The previous edit appended the search twice. I replaced the whole return with a single URL build.',
+      calls: [{ tool: 'Read', input: 'src/auth.ts', out: '184 lines' }, { tool: 'Edit', input: 'src/auth.ts\n- return url + search;\n+ return buildUrl(path, search);', out: 'Edited' }, { tool: 'Bash', input: 'pnpm test auth', out: 'All passing' }, { tool: 'Read', input: 'src/auth.ts', out: '184 lines' }] },
+    { n: 5, prompt: 'Add a regression test for it', time: '14:34', dur: '9 min', tok: '470K', cost: 1.62, tools: 5, errs: 0, sub: true, reject: true,
+      reply: 'Added a test covering query-string return URLs. You declined the first attempt to overwrite the whole test file, so I appended instead.',
+      calls: [{ tool: 'Skill', input: 'test-driven-development', out: 'Loaded' }, { tool: 'Write', input: 'src/auth.test.ts (declined by you)', out: 'Rejected by user', err: false, rejected: true }, { tool: 'Edit', input: 'src/auth.test.ts\n+ it("keeps the query string", () => { ... })', out: 'Edited' }, { tool: 'Bash', input: 'pnpm test auth', out: 'All passing' }, { tool: 'Read', input: 'src/auth.test.ts', out: '64 lines' }],
+      subrun: { type: 'Explore', desc: 'Find existing auth tests', cost: '≈ $1.10', tok: '310K', errs: 0, entries: 'Grep "describe(\'auth\'" → 3 files. Read src/auth.test.ts. Read tests/e2e/login.spec.ts.' } },
+    { n: 6, prompt: 'continue with the login flow check', time: '14:46', dur: '14 min', tok: '520K', cost: 1.12, tools: 8, errs: 0, compaction: true, slash2: '/compact',
+      reply: 'Context was compacted at the start of this turn (82% of the window). Ran the login flow locally and confirmed the redirect keeps the query string.',
+      calls: [{ tool: 'Bash', input: 'pnpm dev (background)', out: 'Listening on :3000' }, { tool: 'Bash', input: 'curl -i localhost:3000/login?returnTo=/a?b=1', out: '302 /a?b=1' }, { tool: 'Read', input: 'src/auth.ts', out: '184 lines' }, { tool: 'Read', input: 'src/auth.ts', out: '184 lines' }, { tool: 'Read', input: 'src/auth.ts', out: '184 lines' }, { tool: 'Grep', input: 'returnTo', out: '9 matches' }, { tool: 'Edit', input: 'src/routes/login.ts', out: 'Edited' }, { tool: 'Bash', input: 'pnpm test', out: 'All passing' }] },
+    { n: 7, prompt: 'Run lint and type-check', time: '15:03', dur: '4 min', tok: '90K', cost: 0.31, tools: 3, errs: 0,
+      reply: 'Lint and type-check are clean; the auth tests pass.',
+      calls: [{ tool: 'Bash', input: 'pnpm lint', out: 'No problems' }, { tool: 'Bash', input: 'pnpm tsc --noEmit', out: 'No errors' }, { tool: 'Bash', input: 'pnpm test auth', out: 'All passing' }] },
+    { n: 8, prompt: 'Summarise what changed', time: '15:10', dur: '2 min', tok: '60K', cost: 0.41, tools: 0, errs: 0,
+      reply: 'Changed isSafeRedirect to compare paths and keep the query string, added a regression test, and routed the final URL through buildUrl.', calls: [] }
+  ];
+  var TF = {}, TOOL = '', FIND = '', EXP = {}, MATCHES = [], CUR = -1;
+  function visible(t) {
+    if (TF.prompts && t.start) return false;
+    if (TF.slash && !(t.slash || t.slash2)) return false;
+    if (TF.tools && !(t.tools > 0)) return false;
+    if (TF.tools && TOOL && !(t.calls || []).some(function (c) { return c.tool === TOOL; })) return false;
+    if (TF.errors && !(t.errs > 0)) return false;
+    if (TF.subagents && !t.sub) return false;
+    if (TF.compaction && !t.compaction) return false;
+    return true;
+  }
+  function hl(s) {
+    s = esc(s); if (!FIND) return s;
+    var re = new RegExp('(' + FIND.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi');
+    return s.replace(re, '<mark>$1</mark>');
+  }
+  function turnText(t) { return [t.prompt, t.reply, t.thinking || ''].concat((t.calls || []).map(function (c) { return c.input + ' ' + c.out; })).join(' '); }
+  function turnBody(t) {
+    if ($('#src-off').getAttribute('aria-pressed') === 'true') return '<div class="note warn" style="margin:6px 0">Message text is not available because the source file was deleted or moved. Figures above come from stored counts.</div>';
+    var h = '<div class="tbody"><div class="tl">Your prompt</div><div>' + hl(t.prompt) + '</div>';
+    h += '<div class="tl">Claude</div><div>' + hl(t.reply) + '</div>';
+    if (t.thinking) h += '<details><summary class="small muted">Thinking (collapsed)</summary><div class="small muted">' + hl(t.thinking) + '</div></details>';
+    (t.calls || []).forEach(function (c) {
+      var bad = c.err, rej = c.rejected;
+      h += '<div class="tcall' + (bad ? ' err' : '') + '"><div class="spread"><b>' + c.tool + '</b>' + (bad ? '<span class="flag">Error</span>' : rej ? '<span class="flag rw">Declined</span>' : '<span class="small muted">OK</span>') + '</div><pre>' + hl(c.input) + '</pre><div class="small ' + (bad ? '' : 'muted') + '">→ ' + hl(c.out) + '</div></div>';
+    });
+    if (t.subrun) h += '<div class="tcall sub"><b>Subagent run</b> · ' + t.subrun.type + ' · "' + t.subrun.desc + '"<div class="small muted">' + t.subrun.cost + ' · ' + t.subrun.tok + ' tokens · ' + t.subrun.errs + ' errors</div><details><summary class="small">View its entries</summary><div class="small muted">' + hl(t.subrun.entries) + '</div></details></div>';
+    return h + '</div>';
+  }
+  function drawTurns() {
+    var rows = T.filter(visible), off = $('#src-off').getAttribute('aria-pressed') === 'true';
+    $('#t-count').textContent = 'Showing ' + rows.length + ' of ' + T.length;
+    $('#t-list').innerHTML = rows.map(function (t) {
+      var k = String(t.n), open = EXP[k] || (FIND && !off && turnText(t).toLowerCase().indexOf(FIND.toLowerCase()) >= 0);
+      var marks = (t.compaction ? '<span class="flag cmp">Compaction</span>' : '') + (t.sub ? '<span class="flag cor">Subagent</span>' : '') + (t.reject ? '<span class="flag rw">Declined call</span>' : '') + (t.errs ? '<span class="flag">' + t.errs + ' errored</span>' : '');
+      var sk = (t.skills || []).map(function (s) { return '<span class="flag cmp">' + s + '</span>'; }).join('');
+      return '<div class="trow" data-k="' + k + '"><button type="button" class="thead" aria-expanded="' + !!open + '">' +
+        '<span class="n">' + (t.start ? '·' : t.n) + '</span>' +
+        '<span><b>' + (off ? (t.start ? 'Session start' : 'Prompt ' + t.n) : hl(t.prompt.length > 70 ? t.prompt.slice(0, 70) + '…' : t.prompt)) + '</b> ' + marks + sk + '<br><span class="small muted">' + t.time + ' · ' + t.dur + ' · ' + t.tok + ' tokens · ' + t.tools + ' tool call' + (t.tools === 1 ? '' : 's') + (t.errs ? ' · ' + t.errs + ' errored' : '') + '</span></span>' +
+        '<span class="c">≈ $' + t.cost.toFixed(2) + '</span></button>' + (open ? turnBody(t) : '') + '</div>';
+    }).join('') || '<p class="muted">No turns match these filters.</p>';
+    MATCHES = $$('#t-list mark'); CUR = -1;
+    $('#t-find-n').textContent = FIND ? MATCHES.length + ' match' + (MATCHES.length === 1 ? '' : 'es') : '';
+  }
+  $('#t-list').addEventListener('click', function (e) { var b = e.target.closest('.thead'); if (!b) return; var k = b.parentElement.dataset.k; EXP[k] = !EXP[k]; drawTurns(); });
+  $('#t-filters').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-tf]'); if (!b) return; e.stopPropagation();
+    var k = b.dataset.tf;
+    if (k === 'all') TF = {}; else TF[k] = !TF[k];
+    $$('#t-filters .chip').forEach(function (c) { var kk = c.dataset.tf; c.setAttribute('aria-pressed', kk === 'all' ? String(!Object.keys(TF).some(function (x) { return TF[x]; })) : String(!!TF[kk])); });
+    $('#t-tool').hidden = !TF.tools; if (!TF.tools) TOOL = '';
+    drawTurns();
+  });
+  $('#t-tool').addEventListener('change', function (e) { TOOL = e.target.value; drawTurns(); });
+  $('#t-find').addEventListener('input', function (e) { FIND = e.target.value; drawTurns(); });
+  function step(d) { if (!MATCHES.length) return; CUR = (CUR + d + MATCHES.length) % MATCHES.length; MATCHES.forEach(function (m, i) { m.classList.toggle('cur', i === CUR); }); MATCHES[CUR].scrollIntoView({ block: 'center' }); $('#t-find-n').textContent = (CUR + 1) + ' of ' + MATCHES.length; }
+  $('#t-next').onclick = function () { step(1); }; $('#t-prev').onclick = function () { step(-1); };
+  drawTurns();
+})();
+
+</script>
+</body>
+</html>
