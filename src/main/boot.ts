@@ -3,7 +3,7 @@ import type Database from 'better-sqlite3'
 import type { ScopedLogger } from './logging/logger'
 import { openReadOnly, openStore, StoreOpenError } from './store/db'
 import { NewerSchemaError, type Migration } from './store/migrate'
-import type { RecoveryCode } from '../shared/ipc-contract'
+import type { RecoveryCode } from '@shared/ipc-contract'
 
 export type BootResult =
   | { kind: 'ok'; store: Database.Database; readStore: Database.Database }

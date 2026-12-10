@@ -1,7 +1,7 @@
-import type { DetectedModel, PricingRow } from '../../../../../shared/ipc-contract'
-import { Button } from '../../../components/ui/Button'
-import { DataTable } from '../../../components/ui/DataTable'
-import { formatCount } from '../../../lib/format'
+import type { DetectedModel, PricingRow } from '@shared/ipc-contract'
+import { Button } from '@renderer/components/ui/Button'
+import { DataTable } from '@renderer/components/ui/DataTable'
+import { formatCount } from '@renderer/lib/format'
 
 export interface DetectedModelsProps {
   detected: readonly DetectedModel[]

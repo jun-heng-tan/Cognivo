@@ -1,7 +1,7 @@
-import type { TranscriptEntry } from '../../../../../../shared/ipc-contract'
-import { CodeBlock } from '../../../../components/ui/CodeBlock'
-import { Highlight } from '../../../../components/ui/Highlight'
-import { NOT_AVAILABLE, formatUsd } from '../../../../lib/format'
+import type { TranscriptEntry } from '@shared/ipc-contract'
+import { CodeBlock } from '@renderer/components/ui/CodeBlock'
+import { Highlight } from '@renderer/components/ui/Highlight'
+import { NOT_AVAILABLE, formatUsd } from '@renderer/lib/format'
 import { OUTCOME, toolLabel } from './CallRow'
 import { useTurnUi } from './turn-ui'
 

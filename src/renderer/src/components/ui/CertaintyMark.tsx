@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import type { CertaintyLabel } from '../../../../shared/ipc-contract'
+import type { CertaintyLabel } from '@shared/ipc-contract'
 
 export type Certainty = CertaintyLabel
 

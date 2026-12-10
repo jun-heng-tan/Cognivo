@@ -1,7 +1,7 @@
 import { useId, type ReactNode } from 'react'
-import type { TranscriptMissingReason, TurnFigureRow } from '../../../../../../shared/ipc-contract'
-import { CertaintyMark } from '../../../../components/ui/CertaintyMark'
-import { Highlight } from '../../../../components/ui/Highlight'
+import type { TranscriptMissingReason, TurnFigureRow } from '@shared/ipc-contract'
+import { CertaintyMark } from '@renderer/components/ui/CertaintyMark'
+import { Highlight } from '@renderer/components/ui/Highlight'
 import {
   NOT_AVAILABLE,
   formatClock,
@@ -9,7 +9,7 @@ import {
   formatDuration,
   formatTokens,
   formatUsd
-} from '../../../../lib/format'
+} from '@renderer/lib/format'
 import { COST_RULE, Value, plural } from '../values'
 
 /** Why the file could not be read, as the end of "Message text is unavailable for this turn: …". */

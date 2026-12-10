@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { SessionListPage, SessionListQuery } from '../../../../shared/ipc-contract'
+import type { SessionListPage, SessionListQuery } from '@shared/ipc-contract'
 import { ipc } from '../../lib/ipc'
 
 export interface SessionListState {

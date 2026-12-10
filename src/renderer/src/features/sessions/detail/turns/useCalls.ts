@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import type { CallPage, CallSort } from '../../../../../../shared/ipc-contract'
-import { ipc } from '../../../../lib/ipc'
+import type { CallPage, CallSort } from '@shared/ipc-contract'
+import { ipc } from '@renderer/lib/ipc'
 import type { CallFilters } from '../../useSessionsState'
 
 /** While loading, `page` is the previous result (null at first), so the list does not jump on a new filter. */

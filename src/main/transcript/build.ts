@@ -2,8 +2,8 @@
 // in main only: never stored, never logged. The file decides which turns exist; the database supplies the figures
 // (D30), and a call's outcome, response cost and share come from stored tool events (D28).
 import type Database from 'better-sqlite3'
-import { classifyRecord, isTypedPrompt } from '../importer/parser'
-import type { Classified } from '../importer/parser'
+import { classifyRecord, isTypedPrompt } from '@main/importer/parser'
+import type { Classified } from '@main/importer/parser'
 import type {
   CallRow,
   EntryKind,
@@ -11,12 +11,12 @@ import type {
   TranscriptToolInput,
   TurnFigureRow,
   TurnSummary
-} from '../../shared/ipc-contract'
-import type { ScopedLogger } from '../logging/logger'
-import { callRows, loadSessionFacts } from '../sessions/calls'
-import { mcpServerOf } from '../sessions/figures'
-import { readSubagentDescriptions } from '../sessions/subagent-descriptions'
-import { turnFigures } from '../sessions/turns'
+} from '@shared/ipc-contract'
+import type { ScopedLogger } from '@main/logging/logger'
+import { callRows, loadSessionFacts } from '@main/sessions/calls'
+import { mcpServerOf } from '@main/sessions/figures'
+import { readSubagentDescriptions } from '@main/sessions/subagent-descriptions'
+import { turnFigures } from '@main/sessions/turns'
 import { locateSubagent } from './locate'
 import type { Located } from './locate'
 import { readRecords } from './read'

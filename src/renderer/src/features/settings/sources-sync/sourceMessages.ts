@@ -1,4 +1,4 @@
-import type { SourceValidationCode } from '../../../../../shared/ipc-contract'
+import type { SourceValidationCode } from '@shared/ipc-contract'
 
 const TEXT: Record<SourceValidationCode, string> = {
   ok: 'Found session files.',

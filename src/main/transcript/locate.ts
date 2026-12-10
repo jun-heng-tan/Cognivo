@@ -6,7 +6,7 @@ import { constants } from 'node:fs'
 import { open, realpath } from 'node:fs/promises'
 import type { FileHandle } from 'node:fs/promises'
 import { basename, sep } from 'node:path'
-import type { TranscriptMissingReason } from '../../shared/ipc-contract'
+import type { TranscriptMissingReason } from '@shared/ipc-contract'
 
 export const inside = (path: string, root: string): boolean =>
   path.startsWith(root.endsWith(sep) ? root : root + sep)

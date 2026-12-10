@@ -10,8 +10,8 @@ import type {
   DashboardSelection,
   DashboardTokenSlice,
   NullReason
-} from '../../shared/ipc-contract'
-import { DASHBOARD_RANGES } from '../../shared/ipc-contract'
+} from '@shared/ipc-contract'
+import { DASHBOARD_RANGES } from '@shared/ipc-contract'
 import {
   HOUR_MS,
   addDays,

@@ -12,7 +12,7 @@ import type {
   SessionSubagentRow,
   SpentOnErrors,
   ToolCostRow
-} from '../../shared/ipc-contract'
+} from '@shared/ipc-contract'
 import {
   byCost,
   costFigure,

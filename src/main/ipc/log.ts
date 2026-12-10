@@ -1,5 +1,5 @@
-import { isCode, type LogFields } from '../../shared/log-types'
-import type { ScopedLogger } from '../logging/logger'
+import { isCode, type LogFields } from '@shared/log-types'
+import type { ScopedLogger } from '@main/logging/logger'
 
 export const LOG_WRITE_MAX_FIELDS = 8
 const LEVELS = ['error', 'warn', 'info'] as const

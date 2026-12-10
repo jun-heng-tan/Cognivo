@@ -1,4 +1,4 @@
-import { IconButton } from '../../../../components/ui/IconButton'
+import { IconButton } from '@renderer/components/ui/IconButton'
 
 const HINT = 'Find needs message text, which is unavailable.'
 

@@ -9,12 +9,12 @@ import type {
   TranscriptTurnsQuery,
   TranscriptTurnsResult,
   TurnFilters
-} from '../../shared/ipc-contract'
-import { matchesTurn } from '../../shared/turn-filter'
-import type { ScopedLogger } from '../logging/logger'
-import type { SettingsStore } from '../settings/settings-store'
-import { findInTranscript, resolveSubagents } from '../transcript/build'
-import { evictSession, getTranscript } from '../transcript/cache'
+} from '@shared/ipc-contract'
+import { matchesTurn } from '@shared/turn-filter'
+import type { ScopedLogger } from '@main/logging/logger'
+import type { SettingsStore } from '@main/settings/settings-store'
+import { findInTranscript, resolveSubagents } from '@main/transcript/build'
+import { evictSession, getTranscript } from '@main/transcript/cache'
 import { granted } from './guard'
 import { isSessionId } from './sessions'
 

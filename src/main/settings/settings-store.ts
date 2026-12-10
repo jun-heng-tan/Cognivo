@@ -1,11 +1,11 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { code, isCode, type SafeString } from '../../shared/log-types'
-import type { ConsentState } from '../../shared/ipc-contract'
-import type { ScopedLogger } from '../logging/logger'
-import { normalizeModelId } from '../../shared/model-id'
-import { sanitizeOverrides, type PricingOverrides, type TokenRates } from '../../shared/pricing'
-import { loadBundledPriceList } from '../pricing'
+import { code, isCode, type SafeString } from '@shared/log-types'
+import type { ConsentState } from '@shared/ipc-contract'
+import type { ScopedLogger } from '@main/logging/logger'
+import { normalizeModelId } from '@shared/model-id'
+import { sanitizeOverrides, type PricingOverrides, type TokenRates } from '@shared/pricing'
+import { loadBundledPriceList } from '@main/pricing'
 
 /** Bump when the consent wording changes so users are asked again. */
 export const CONSENT_POLICY_VERSION = 1

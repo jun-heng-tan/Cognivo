@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { ipc } from './lib/ipc'
 import { Shell } from './app/Shell'
 import { Recovery } from './features/recovery/Recovery'
-import type { BootInfo } from '../../shared/ipc-contract'
+import type { BootInfo } from '@shared/ipc-contract'
 
 export default function App(): React.JSX.Element {
   const [boot, setBoot] = useState<BootInfo | null>(null)

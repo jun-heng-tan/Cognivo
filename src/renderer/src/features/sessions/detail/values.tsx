@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
-import type { Figure as Fig } from '../../../../../shared/ipc-contract'
-import { NOT_AVAILABLE, formatCount, reasonText } from '../../../lib/format'
+import type { Figure as Fig } from '@shared/ipc-contract'
+import { NOT_AVAILABLE, formatCount, reasonText } from '@renderer/lib/format'
 
 export const COST_RULE =
   'Cost from token counts at API list prices, subagents included. Not a bill.'

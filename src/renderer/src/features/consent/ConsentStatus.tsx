@@ -1,4 +1,4 @@
-import type { ConsentState } from '../../../../shared/ipc-contract'
+import type { ConsentState } from '@shared/ipc-contract'
 import { formatDate } from '../../lib/format'
 import { CONSENT_TABLE } from './ConsentDetails'
 

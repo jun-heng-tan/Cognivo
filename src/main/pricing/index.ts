@@ -4,7 +4,7 @@
  */
 import { createHash } from 'node:crypto'
 import bundled from '../../../resources/pricing.json'
-import { canonicalPricingJson, validatePriceList, type PriceList } from '../../shared/pricing'
+import { canonicalPricingJson, validatePriceList, type PriceList } from '@shared/pricing'
 
 type LoadResult = { ok: true; list: PriceList } | { ok: false; error: string }
 let cached: LoadResult | null = null

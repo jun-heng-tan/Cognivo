@@ -1,17 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
-import type {
-  DetectedModel,
-  PricingGetResult,
-  PricingRow
-} from '../../../../../shared/ipc-contract'
-import { PageHeader } from '../../../components/layout/PageHeader'
-import { Banner } from '../../../components/ui/Banner'
-import { Button } from '../../../components/ui/Button'
-import { ConfirmDialog } from '../../../components/ui/ConfirmDialog'
-import { Panel } from '../../../components/ui/Panel'
-import { formatDateTime, formatRelative } from '../../../lib/format'
-import { ipc } from '../../../lib/ipc'
-import type { ImportRun } from '../../../lib/useImportRun'
+import type { DetectedModel, PricingGetResult, PricingRow } from '@shared/ipc-contract'
+import { PageHeader } from '@renderer/components/layout/PageHeader'
+import { Banner } from '@renderer/components/ui/Banner'
+import { Button } from '@renderer/components/ui/Button'
+import { ConfirmDialog } from '@renderer/components/ui/ConfirmDialog'
+import { Panel } from '@renderer/components/ui/Panel'
+import { formatDateTime, formatRelative } from '@renderer/lib/format'
+import { ipc } from '@renderer/lib/ipc'
+import type { ImportRun } from '@renderer/lib/useImportRun'
 import { useConsent } from '../../consent/ConsentProvider'
 import { DetectedModels } from './DetectedModels'
 import { PriceEditor } from './PriceEditor'

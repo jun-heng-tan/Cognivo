@@ -8,7 +8,12 @@ export default defineConfig({
     build: {
       rollupOptions: { input: { index: resolve(__dirname, 'src/main/index.ts') } }
     },
-    resolve: { alias: { '@shared': resolve(__dirname, 'src/shared') } }
+    resolve: {
+      alias: {
+        '@main': resolve(__dirname, 'src/main'),
+        '@shared': resolve(__dirname, 'src/shared')
+      }
+    }
   },
   preload: {
     build: {

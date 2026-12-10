@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { Banner } from '../../../components/ui/Banner'
-import { Button } from '../../../components/ui/Button'
-import { ConfirmDialog } from '../../../components/ui/ConfirmDialog'
-import { Panel } from '../../../components/ui/Panel'
+import { Banner } from '@renderer/components/ui/Banner'
+import { Button } from '@renderer/components/ui/Button'
+import { ConfirmDialog } from '@renderer/components/ui/ConfirmDialog'
+import { Panel } from '@renderer/components/ui/Panel'
 import { useConsent } from '../../consent/ConsentProvider'
 
 /** Revoke consent, with its confirmation. Renders only while consent is granted. */

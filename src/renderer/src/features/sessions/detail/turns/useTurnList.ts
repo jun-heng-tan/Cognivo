@@ -4,9 +4,9 @@ import type {
   TurnFigureRow,
   TurnFilters,
   TurnSummary
-} from '../../../../../../shared/ipc-contract'
-import { isTurnFiltered, matchesTurn } from '../../../../../../shared/turn-filter'
-import { ipc } from '../../../../lib/ipc'
+} from '@shared/ipc-contract'
+import { isTurnFiltered, matchesTurn } from '@shared/turn-filter'
+import { ipc } from '@renderer/lib/ipc'
 
 /** Turns requested per page. */
 export const TURN_PAGE = 100

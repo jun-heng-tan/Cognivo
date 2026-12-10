@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import type { DiagnosticsInfo } from '../../../../../shared/ipc-contract'
-import { PageHeader } from '../../../components/layout/PageHeader'
-import { Banner } from '../../../components/ui/Banner'
-import { Button } from '../../../components/ui/Button'
-import { Panel } from '../../../components/ui/Panel'
-import { ipc } from '../../../lib/ipc'
+import type { DiagnosticsInfo } from '@shared/ipc-contract'
+import { PageHeader } from '@renderer/components/layout/PageHeader'
+import { Banner } from '@renderer/components/ui/Banner'
+import { Button } from '@renderer/components/ui/Button'
+import { Panel } from '@renderer/components/ui/Panel'
+import { ipc } from '@renderer/lib/ipc'
 
 export function Diagnostics(): React.JSX.Element {
   const [info, setInfo] = useState<DiagnosticsInfo | null>(null)

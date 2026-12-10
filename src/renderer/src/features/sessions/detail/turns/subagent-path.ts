@@ -1,4 +1,4 @@
-import type { TranscriptEntry } from '../../../../../../shared/ipc-contract'
+import type { TranscriptEntry } from '@shared/ipc-contract'
 
 /**
  * The call keys of the subagent runs that must be open to show `callKey`: the runs enclosing it, outermost first,

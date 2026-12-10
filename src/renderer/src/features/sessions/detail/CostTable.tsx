@@ -1,11 +1,11 @@
-import type { Figure as Fig, SessionDetail } from '../../../../../shared/ipc-contract'
+import type { Figure as Fig, SessionDetail } from '@shared/ipc-contract'
 import {
   NOT_AVAILABLE,
   formatCount,
   formatPercent,
   formatTokens,
   formatUsd
-} from '../../../lib/format'
+} from '@renderer/lib/format'
 import { Value } from './values'
 
 export interface CostRow {

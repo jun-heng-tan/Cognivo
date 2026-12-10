@@ -1,9 +1,9 @@
 // Bulk edit (spec §6.3): one change to several sessions, all or none. Tags and task types are added or removed,
 // never replaced; task and project are set. Ratings, notes and titles are never touched.
 import type Database from 'better-sqlite3'
-import type { BulkEdit, BulkNameChange, BulkUpdateDone, LabelKind } from '../../shared/ipc-contract'
-import { LABEL_KINDS, LABEL_LIMITS, SESSION_PAGE_SIZE } from '../../shared/ipc-contract'
-import { projectName } from '../dashboard/dashboard'
+import type { BulkEdit, BulkNameChange, BulkUpdateDone, LabelKind } from '@shared/ipc-contract'
+import { LABEL_KINDS, LABEL_LIMITS, SESSION_PAGE_SIZE } from '@shared/ipc-contract'
+import { projectName } from '@main/dashboard/dashboard'
 import { KIND_TABLES } from './label-names'
 import { ID_OF, idFor, name, nameList, pruneUnusedLabels } from './labels'
 

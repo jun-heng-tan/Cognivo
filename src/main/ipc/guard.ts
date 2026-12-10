@@ -1,4 +1,4 @@
-import type { SettingsStore } from '../settings/settings-store'
+import type { SettingsStore } from '@main/settings/settings-store'
 
 /** Wraps a database-touching handler: while a reset is in progress it rejects before any handle is used. */
 export function withDb<A extends unknown[], R>(

@@ -1,4 +1,4 @@
-import { PING_MAX_LENGTH, type PingResponse } from '../../shared/ipc-contract'
+import { PING_MAX_LENGTH, type PingResponse } from '@shared/ipc-contract'
 
 /** Pure handler logic: validates untrusted input and builds the reply. */
 export function handlePing(input: unknown, now: () => number = Date.now): PingResponse {

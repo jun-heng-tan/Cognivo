@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import { IPC_CHANNELS, type Api, type LeaveKind } from '../shared/ipc-contract'
+import { IPC_CHANNELS, type Api, type LeaveKind } from '@shared/ipc-contract'
 
 const api: Api = {
   ping: (request) => ipcRenderer.invoke(IPC_CHANNELS.ping, request),

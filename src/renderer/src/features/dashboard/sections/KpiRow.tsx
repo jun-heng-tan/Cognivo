@@ -1,6 +1,6 @@
-import type { DashboardData } from '../../../../../shared/ipc-contract'
-import { KpiCard, KpiGrid } from '../../../components/ui/KpiCard'
-import { reasonText } from '../../../lib/format'
+import type { DashboardData } from '@shared/ipc-contract'
+import { KpiCard, KpiGrid } from '@renderer/components/ui/KpiCard'
+import { reasonText } from '@renderer/lib/format'
 import { plural } from './Money'
 
 export function KpiRow({ data }: { data: DashboardData }): React.JSX.Element {

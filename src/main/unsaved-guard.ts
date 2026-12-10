@@ -1,7 +1,7 @@
 // Holds back a window close or a quit while the session detail has unsaved edits (Sessions plan D14).
 // No electron import, so it is unit-testable. The renderer reports its state and shows the leave dialog;
 // "Discard and leave" calls confirm(), which finishes the close or quit that was held back.
-import type { LeaveKind } from '../shared/ipc-contract'
+import type { LeaveKind } from '@shared/ipc-contract'
 
 export interface UnsavedGuardDeps {
   /** Asks the renderer to show the leave dialog. */

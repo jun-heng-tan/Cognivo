@@ -1,7 +1,7 @@
 // Session-level retention. Pure Node + better-sqlite3, no electron.
 // Deletes only database rows; never touches any file on disk.
 import type Database from 'better-sqlite3'
-import { pruneUnusedLabels } from '../sessions/labels'
+import { pruneUnusedLabels } from '@main/sessions/labels'
 
 const DAY_MS = 86_400_000
 /** Stay well under SQLite's variable limit (999 on old builds). */

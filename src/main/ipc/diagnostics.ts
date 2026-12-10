@@ -1,5 +1,5 @@
 import type Database from 'better-sqlite3'
-import type { DiagnosticsInfo } from '../../shared/ipc-contract'
+import type { DiagnosticsInfo } from '@shared/ipc-contract'
 
 export interface DiagnosticsDeps {
   logFolder: string

@@ -1,6 +1,6 @@
-import { Banner } from '../../../components/ui/Banner'
-import { Button } from '../../../components/ui/Button'
-import { ProgressBar } from '../../../components/ui/ProgressBar'
+import { Banner } from '@renderer/components/ui/Banner'
+import { Button } from '@renderer/components/ui/Button'
+import { ProgressBar } from '@renderer/components/ui/ProgressBar'
 
 export const STALE_TEXT =
   'Prices have changed. Costs shown elsewhere in Cognivo still use the previous prices. Recalculate costs to apply the new prices to all stored usage. This uses token counts already stored in Cognivo, including sessions Claude has since removed. It does not read or change Claude’s files, and it deletes nothing. Past cost figures will change.'

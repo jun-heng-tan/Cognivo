@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { Chip } from '../../../../components/ui/Chip'
+import { Chip } from '@renderer/components/ui/Chip'
 
 /** The Tool chip and its checkbox popover: calls to any of the ticked tools. */
 export function ToolPicker({

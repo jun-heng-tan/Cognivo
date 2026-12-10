@@ -4,7 +4,7 @@ import type {
   SessionListPage,
   SessionListQuery,
   SessionSort
-} from '../../../../shared/ipc-contract'
+} from '@shared/ipc-contract'
 import { Button } from '../../components/ui/Button'
 import { Chip, ChipGroup } from '../../components/ui/Chip'
 import type { SessionsFilters } from './useSessionsState'

@@ -1,14 +1,14 @@
 // Runs the history import in a worker thread, only while consent is granted. No electron imports.
 // The worker owns its own DB connection; this module only relays state and requests cancellation.
 import { Worker } from 'node:worker_threads'
-import type { ImportRunStatus, ImportStartResult } from '../shared/ipc-contract'
+import type { ImportRunStatus, ImportStartResult } from '@shared/ipc-contract'
 
 /** What the runner knows; the settings-derived sourcesChangedSinceSync is added by the IPC handler. */
 export type RunnerStatus = Omit<ImportRunStatus, 'sourcesChangedSinceSync'>
 import type { ScopedLogger } from './logging/logger'
-import { code } from '../shared/log-types'
+import { code } from '@shared/log-types'
 import type { ImportSummary } from './importer'
-import type { EffectivePricing } from '../shared/pricing'
+import type { EffectivePricing } from '@shared/pricing'
 import type { SettingsStore, SourceSetting } from './settings/settings-store'
 import { resolveSourceRoot } from './sources'
 import type { ImportWorkerData, ImportWorkerMessage } from './worker/messages'

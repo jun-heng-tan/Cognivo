@@ -1,4 +1,4 @@
-import type { DashboardData } from '../../../../shared/ipc-contract'
+import type { DashboardData } from '@shared/ipc-contract'
 
 /** Builders for component tests. */
 export function fullDashboard(over: Partial<DashboardData> = {}): DashboardData {

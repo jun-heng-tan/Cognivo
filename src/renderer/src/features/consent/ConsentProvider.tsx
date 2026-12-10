@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import type { ConsentState } from '../../../../shared/ipc-contract'
+import type { ConsentState } from '@shared/ipc-contract'
 import { ipc } from '../../lib/ipc'
 import { ConsentModal } from './ConsentModal'
 

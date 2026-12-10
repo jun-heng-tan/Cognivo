@@ -9,10 +9,10 @@ import {
   type PriceList,
   type PricingOverrides,
   type TokenRates
-} from '../../shared/pricing'
-import { normalizeModelId } from '../../shared/model-id'
-import type { PricingFieldError, PricingRow, PricingRules } from '../../shared/ipc-contract'
-import type { SettingsStore } from '../settings/settings-store'
+} from '@shared/pricing'
+import { normalizeModelId } from '@shared/model-id'
+import type { PricingFieldError, PricingRow, PricingRules } from '@shared/ipc-contract'
+import type { SettingsStore } from '@main/settings/settings-store'
 import { loadBundledPriceList, pricingHash } from './index'
 
 export type SetRatesResult = { ok: true } | { ok: false; errors: PricingFieldError[] }

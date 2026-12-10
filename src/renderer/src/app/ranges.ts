@@ -1,5 +1,5 @@
-import type { DashboardRangeId, DashboardSelection } from '../../../shared/ipc-contract'
-import { DASHBOARD_RANGES } from '../../../shared/ipc-contract'
+import type { DashboardRangeId, DashboardSelection } from '@shared/ipc-contract'
+import { DASHBOARD_RANGES } from '@shared/ipc-contract'
 import { isYmd } from '../lib/dates'
 
 export const RANGE_OPTIONS: readonly { value: DashboardRangeId; label: string }[] = [

@@ -2,7 +2,7 @@
 // Each response and call is tied to a turn by timestamp (D25). Never reads message text.
 import type Database from 'better-sqlite3'
 import { attributeSkills } from '../../analysis-engine/skill-attribution'
-import type { Figure, TurnFigureRow, TurnFigures } from '../../shared/ipc-contract'
+import type { Figure, TurnFigureRow, TurnFigures } from '@shared/ipc-contract'
 import { loadSessionFacts } from './calls'
 import {
   costFigure,

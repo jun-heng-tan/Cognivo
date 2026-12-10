@@ -1,11 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
-import type {
-  CallSort,
-  LabelKind,
-  SessionListQuery,
-  TurnFilters
-} from '../../../../shared/ipc-contract'
-import { NO_TURN_FILTERS } from '../../../../shared/turn-filter'
+import type { CallSort, LabelKind, SessionListQuery, TurnFilters } from '@shared/ipc-contract'
+import { NO_TURN_FILTERS } from '@shared/turn-filter'
 
 export type SessionsFilters = Omit<SessionListQuery, 'page'>
 

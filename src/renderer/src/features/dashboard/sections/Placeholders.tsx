@@ -1,4 +1,4 @@
-import { NotAvailableYet } from '../../../components/ui/NotAvailableYet'
+import { NotAvailableYet } from '@renderer/components/ui/NotAvailableYet'
 
 /** Panels in the design whose data source does not exist yet. */
 export function HealthPlaceholders(): React.JSX.Element {

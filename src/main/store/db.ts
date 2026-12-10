@@ -2,7 +2,7 @@
 import { join } from 'node:path'
 import Database from 'better-sqlite3'
 import { drizzle } from 'drizzle-orm/better-sqlite3'
-import type { ScopedLogger } from '../logging/logger'
+import type { ScopedLogger } from '@main/logging/logger'
 import { assertNotNewer, getVersion, migrate, NewerSchemaError, type Migration } from './migrate'
 import * as schema from './schema'
 

@@ -1,6 +1,6 @@
-import type { ImportRunStatus, ImportStartResult } from '../../shared/ipc-contract'
-import type { ImportRunner } from '../import-runner'
-import type { SettingsStore } from '../settings/settings-store'
+import type { ImportRunStatus, ImportStartResult } from '@shared/ipc-contract'
+import type { ImportRunner } from '@main/import-runner'
+import type { SettingsStore } from '@main/settings/settings-store'
 
 export function handleImportStatus(runner: ImportRunner, settings: SettingsStore): ImportRunStatus {
   return {

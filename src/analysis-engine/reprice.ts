@@ -2,7 +2,7 @@
 // are all old or all new, never mixed) and rebuilds that session's rollup rows and metrics in the same transaction.
 // Reads stored tokens only; never re-reads transcript files. No electron import.
 import type Database from 'better-sqlite3'
-import type { EffectivePricing } from '../shared/pricing'
+import type { EffectivePricing } from '@shared/pricing'
 import { priceSessionMessages } from './price-messages'
 import { recomputeSessionMetrics } from './session-metrics'
 import { recomputeUsageRollup } from './usage-rollup'

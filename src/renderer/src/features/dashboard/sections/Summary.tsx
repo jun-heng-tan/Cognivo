@@ -1,5 +1,5 @@
-import { Panel } from '../../../components/ui/Panel'
-import { formatDateTime, formatRelative } from '../../../lib/format'
+import { Panel } from '@renderer/components/ui/Panel'
+import { formatDateTime, formatRelative } from '@renderer/lib/format'
 
 export function Summary({
   lastSyncedAt,

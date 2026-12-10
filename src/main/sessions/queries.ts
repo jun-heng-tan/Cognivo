@@ -8,11 +8,11 @@ import type {
   SessionListQuery,
   RatingFilter,
   SessionSort
-} from '../../shared/ipc-contract'
-import { SESSION_PAGE_SIZE, SESSION_SORTS } from '../../shared/ipc-contract'
+} from '@shared/ipc-contract'
+import { SESSION_PAGE_SIZE, SESSION_SORTS } from '@shared/ipc-contract'
 import { matchCalledSkills } from '../../analysis-engine/skill-attribution'
-import { projectName } from '../dashboard/dashboard'
-import { addDays, dayDiff, defaultTimeZone, localMidnight, parseYmd } from '../dashboard/time'
+import { projectName } from '@main/dashboard/dashboard'
+import { addDays, dayDiff, defaultTimeZone, localMidnight, parseYmd } from '@main/dashboard/time'
 
 const MAX_SEARCH = 200
 const MAX_VALUES = 50

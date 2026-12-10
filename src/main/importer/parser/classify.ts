@@ -1,7 +1,7 @@
 // Pure classifier for the transcript reader (spec §7.2): one raw record in, one item per entry out. Lives with the
 // parser because the parser is the only module that knows the file format; the importer shares its typed-prompt rule
 // so turn ids from here match the stored `turns` rows. Rules adapted from omnilogue's classifier (MIT).
-import type { EntryKind } from '../../../shared/ipc-contract'
+import type { EntryKind } from '@shared/ipc-contract'
 
 type Obj = Record<string, unknown>
 

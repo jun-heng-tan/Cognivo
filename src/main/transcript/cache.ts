@@ -2,9 +2,9 @@
 // The key holds the file's real path, size and mtime, so an edited file is rebuilt, plus the database's data
 // version, so a sync that lands after the file was read (figures, outcomes, costs) is picked up too.
 import type Database from 'better-sqlite3'
-import type { TranscriptMissingReason } from '../../shared/ipc-contract'
-import { code } from '../../shared/log-types'
-import type { ScopedLogger } from '../logging/logger'
+import type { TranscriptMissingReason } from '@shared/ipc-contract'
+import { code } from '@shared/log-types'
+import type { ScopedLogger } from '@main/logging/logger'
 import { buildTranscript } from './build'
 import type { Transcript } from './build'
 import { locateTranscript } from './locate'

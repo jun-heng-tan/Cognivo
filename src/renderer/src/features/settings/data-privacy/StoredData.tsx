@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import type { DataSummary } from '../../../../../shared/ipc-contract'
-import { Button } from '../../../components/ui/Button'
-import { Panel } from '../../../components/ui/Panel'
-import { formatCount, formatDate } from '../../../lib/format'
-import { ipc } from '../../../lib/ipc'
+import type { DataSummary } from '@shared/ipc-contract'
+import { Button } from '@renderer/components/ui/Button'
+import { Panel } from '@renderer/components/ui/Panel'
+import { formatCount, formatDate } from '@renderer/lib/format'
+import { ipc } from '@renderer/lib/ipc'
 import { useConsent } from '../../consent/ConsentProvider'
 
 type Load = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; data: DataSummary }

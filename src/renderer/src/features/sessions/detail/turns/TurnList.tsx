@@ -1,13 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type {
-  TranscriptMissingReason,
-  TurnFigureRow,
-  TurnFilters
-} from '../../../../../../shared/ipc-contract'
-import { NO_TURN_FILTERS, isTurnFiltered } from '../../../../../../shared/turn-filter'
-import { Banner } from '../../../../components/ui/Banner'
-import { Chip, ChipGroup } from '../../../../components/ui/Chip'
-import { VirtualList, type VirtualListHandle } from '../../../../components/ui/VirtualList'
+import type { TranscriptMissingReason, TurnFigureRow, TurnFilters } from '@shared/ipc-contract'
+import { NO_TURN_FILTERS, isTurnFiltered } from '@shared/turn-filter'
+import { Banner } from '@renderer/components/ui/Banner'
+import { Chip, ChipGroup } from '@renderer/components/ui/Chip'
+import { VirtualList, type VirtualListHandle } from '@renderer/components/ui/VirtualList'
 import { Empty, plural } from '../values'
 import { ExpandedTurn } from './ExpandedTurn'
 import { Find } from './Find'

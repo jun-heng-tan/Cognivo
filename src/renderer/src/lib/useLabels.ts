@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { LabelSummary } from '../../../shared/ipc-contract'
+import type { LabelSummary } from '@shared/ipc-contract'
 import { ipc } from './ipc'
 
 export interface LabelsState {

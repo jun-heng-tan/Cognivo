@@ -1,8 +1,8 @@
 import { app } from 'electron'
 import { join } from 'node:path'
-import { isCode, type LogArea } from '../../shared/log-types'
+import { isCode, type LogArea } from '@shared/log-types'
 import { createLogger, getLogDir, resolveLogLevel, type Logger, type ScopedLogger } from './logger'
-import type { LogLevel } from '../../shared/log-types'
+import type { LogLevel } from '@shared/log-types'
 
 /** Electron-aware logger setup for the main process. Other main modules call getLogger(area). */
 let root: Logger | undefined

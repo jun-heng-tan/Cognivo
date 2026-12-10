@@ -3,7 +3,7 @@
 // Also loads the facts of one session (responses, calls, runs, turns) that the summary and the turn figures share.
 import type Database from 'better-sqlite3'
 import { assignTurns } from '../../analysis-engine/turn-assignment'
-import type { CallOutcome, CallPage, CallQuery, CallRow } from '../../shared/ipc-contract'
+import type { CallOutcome, CallPage, CallQuery, CallRow } from '@shared/ipc-contract'
 import { costFigure, group, mcpServerOf, responsesOf, unpricedCount } from './figures'
 import type { Response, Run, SessionFacts, Tool, TurnInfo } from './figures'
 import { subagentRows } from './summary'

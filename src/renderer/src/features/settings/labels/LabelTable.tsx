@@ -1,10 +1,10 @@
-import type { LabelKind, LabelOption } from '../../../../../shared/ipc-contract'
-import { LABEL_LIMITS } from '../../../../../shared/ipc-contract'
-import { Button } from '../../../components/ui/Button'
-import { DataTable, type DataTableColumn } from '../../../components/ui/DataTable'
-import { InlineEditText } from '../../../components/ui/InlineEditText'
-import { formatCount } from '../../../lib/format'
-import { KIND_TEXT } from '../../../lib/label-kinds'
+import type { LabelKind, LabelOption } from '@shared/ipc-contract'
+import { LABEL_LIMITS } from '@shared/ipc-contract'
+import { Button } from '@renderer/components/ui/Button'
+import { DataTable, type DataTableColumn } from '@renderer/components/ui/DataTable'
+import { InlineEditText } from '@renderer/components/ui/InlineEditText'
+import { formatCount } from '@renderer/lib/format'
+import { KIND_TEXT } from '@renderer/lib/label-kinds'
 
 export interface LabelTableProps {
   kind: LabelKind

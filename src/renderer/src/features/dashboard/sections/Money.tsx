@@ -1,8 +1,8 @@
-import type { CertaintyLabel } from '../../../../../shared/ipc-contract'
-import { CertaintyMark } from '../../../components/ui/CertaintyMark'
-import { NOT_AVAILABLE, formatUsd, reasonText } from '../../../lib/format'
+import type { CertaintyLabel } from '@shared/ipc-contract'
+import { CertaintyMark } from '@renderer/components/ui/CertaintyMark'
+import { NOT_AVAILABLE, formatUsd, reasonText } from '@renderer/lib/format'
 
-export const ESTIMATED_RULE ='Estimated from token usage at API list prices.'
+export const ESTIMATED_RULE = 'Estimated from token usage at API list prices.'
 
 /** A dollar figure with its certainty tag; null shows "Not available" and the reason, never $0. */
 export function Money({
@@ -26,10 +26,7 @@ export function Money({
       ) : (
         <span>{formatUsd(microUsd)}</span>
       )}
-      <CertaintyMark
-        label={label}
-        rule={label === 'estimated' ? ESTIMATED_RULE : undefined}
-      />
+      <CertaintyMark label={label} rule={label === 'estimated' ? ESTIMATED_RULE : undefined} />
     </span>
   )
 }

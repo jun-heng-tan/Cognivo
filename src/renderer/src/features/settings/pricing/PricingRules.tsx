@@ -1,5 +1,5 @@
-import type { PricingRow, PricingRules as Rules } from '../../../../../shared/ipc-contract'
-import { formatCount } from '../../../lib/format'
+import type { PricingRow, PricingRules as Rules } from '@shared/ipc-contract'
+import { formatCount } from '@renderer/lib/format'
 import { formatRate } from './rates'
 
 export function PricingRules({

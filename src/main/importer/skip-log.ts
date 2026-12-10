@@ -1,4 +1,4 @@
-import type { ScopedLogger } from '../logging/logger'
+import type { ScopedLogger } from '@main/logging/logger'
 
 /** Once per run, only when something was skipped. Counts per reason code; reasons are normalised
  *  (text after ':' dropped, non-code characters removed) so file-derived names never reach the log. */

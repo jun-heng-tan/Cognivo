@@ -1,5 +1,5 @@
-import type { DatabaseDeleteResult } from '../../shared/ipc-contract'
-import type { ResetResult } from '../store/reset'
+import type { DatabaseDeleteResult } from '@shared/ipc-contract'
+import type { ResetResult } from '@main/store/reset'
 
 /** Pure handler. Main re-checks the typed confirmation; the dialog text is only UI. */
 export async function handleDatabaseDelete(

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { RecoveryCode } from '../../../../shared/ipc-contract'
+import type { RecoveryCode } from '@shared/ipc-contract'
 import { Banner } from '../../components/ui/Banner'
 import { Button } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'

@@ -2,8 +2,8 @@
 // Pure: takes a better-sqlite3 connection. Stored figures only; no message text is read.
 // NULL means "not available" with a reason, never 0.
 import type Database from 'better-sqlite3'
-import type { Figure, LabelOption, SessionDetail, SessionModelRow } from '../../shared/ipc-contract'
-import { costReason, projectName } from '../dashboard/dashboard'
+import type { Figure, LabelOption, SessionDetail, SessionModelRow } from '@shared/ipc-contract'
+import { costReason, projectName } from '@main/dashboard/dashboard'
 import { durationOf } from './queries'
 import { loadSessionFacts } from './calls'
 import { sessionExtras } from './summary'

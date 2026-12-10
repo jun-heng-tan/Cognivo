@@ -1,7 +1,7 @@
 // Decides which sessions have stale derived data and recomputes them: the sessions written by this run plus
 // any that "have messages but no metrics or rollup rows".
 import type Database from 'better-sqlite3'
-import type { EffectivePricing } from '../shared/pricing'
+import type { EffectivePricing } from '@shared/pricing'
 import { priceSessionMessages } from './price-messages'
 import { recomputeSessionMetrics } from './session-metrics'
 import { recomputeUsageRollup } from './usage-rollup'

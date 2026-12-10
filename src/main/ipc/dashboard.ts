@@ -1,8 +1,8 @@
 import type Database from 'better-sqlite3'
-import type { DashboardResult } from '../../shared/ipc-contract'
-import { getDashboardData, parseDashboardRequest } from '../dashboard/dashboard'
-import type { PricingService } from '../pricing/service'
-import type { SettingsStore } from '../settings/settings-store'
+import type { DashboardResult } from '@shared/ipc-contract'
+import { getDashboardData, parseDashboardRequest } from '@main/dashboard/dashboard'
+import type { PricingService } from '@main/pricing/service'
+import type { SettingsStore } from '@main/settings/settings-store'
 import { hasMessages } from './pricing'
 
 /**

@@ -12,6 +12,12 @@ export async function buildImportWorker(): Promise<{ path: string; dir: string }
     configFile: false,
     logLevel: 'silent',
     root: resolve(__dirname, '../..'),
+    resolve: {
+      alias: {
+        '@main': resolve(__dirname, '../../src/main'),
+        '@shared': resolve(__dirname, '../../src/shared')
+      }
+    },
     build: {
       ssr: resolve(__dirname, '../../src/main/worker/import-worker.ts'),
       outDir: dir,

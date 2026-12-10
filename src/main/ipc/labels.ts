@@ -4,7 +4,7 @@ import type {
   LabelDeleteResult,
   LabelRenameResult,
   LabelsListResult
-} from '../../shared/ipc-contract'
+} from '@shared/ipc-contract'
 import {
   addLabel,
   deleteLabel,
@@ -13,8 +13,8 @@ import {
   parseLabelDelete,
   parseLabelRename,
   renameLabel
-} from '../sessions/label-names'
-import type { SettingsStore } from '../settings/settings-store'
+} from '@main/sessions/label-names'
+import type { SettingsStore } from '@main/settings/settings-store'
 import { granted, isBusy } from './guard'
 
 /** Every label name with its session count, from the read connection. */

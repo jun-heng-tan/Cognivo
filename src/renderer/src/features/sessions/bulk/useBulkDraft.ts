@@ -1,6 +1,6 @@
 // The bulk edit's staged changes. Pure helpers plus one hook; nothing is saved here (see BulkEditDialog's Update).
 import { useCallback, useMemo, useState } from 'react'
-import type { BulkEdit, BulkNameChange, LabelKind } from '../../../../../shared/ipc-contract'
+import type { BulkEdit, BulkNameChange, LabelKind } from '@shared/ipc-contract'
 
 /** Dialog order. */
 export const BULK_KINDS = ['tag', 'taskType', 'task', 'project'] as const satisfies LabelKind[]

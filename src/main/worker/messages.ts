@@ -1,6 +1,6 @@
 // Shared by the main process and the import worker. Types only.
-import type { ImportProgress, ImportSummary } from '../importer'
-import type { EffectivePricing } from '../../shared/pricing'
+import type { ImportProgress, ImportSummary } from '@main/importer'
+import type { EffectivePricing } from '@shared/pricing'
 
 export interface ImportWorkerData {
   /** 'import' = sync; 'reprice' = recalculate all costs (no import, no retention). */

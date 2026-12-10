@@ -1,9 +1,9 @@
-import type { DashboardData } from '../../../../../shared/ipc-contract'
-import { DataTable } from '../../../components/ui/DataTable'
-import { EmptyState } from '../../../components/ui/EmptyState'
-import { Panel } from '../../../components/ui/Panel'
-import { ProgressBar } from '../../../components/ui/ProgressBar'
-import { reasonText } from '../../../lib/format'
+import type { DashboardData } from '@shared/ipc-contract'
+import { DataTable } from '@renderer/components/ui/DataTable'
+import { EmptyState } from '@renderer/components/ui/EmptyState'
+import { Panel } from '@renderer/components/ui/Panel'
+import { ProgressBar } from '@renderer/components/ui/ProgressBar'
+import { reasonText } from '@renderer/lib/format'
 import { Money } from './Money'
 
 export function SpendByProject({ data }: { data: DashboardData }): React.JSX.Element {

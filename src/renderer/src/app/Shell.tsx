@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { DashboardData, DashboardSelection } from '../../../shared/ipc-contract'
+import type { DashboardData, DashboardSelection } from '@shared/ipc-contract'
 import { AppShell } from '../components/layout/AppShell'
 import { PageHeader } from '../components/layout/PageHeader'
 import { Sidebar } from '../components/layout/Sidebar'

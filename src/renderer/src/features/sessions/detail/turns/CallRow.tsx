@@ -1,11 +1,11 @@
-import type { CallOutcome, CallRow as Call } from '../../../../../../shared/ipc-contract'
+import type { CallOutcome, CallRow as Call } from '@shared/ipc-contract'
 import {
   NOT_AVAILABLE,
   formatClock,
   formatTokens,
   formatUsd,
   reasonText
-} from '../../../../lib/format'
+} from '@renderer/lib/format'
 import { plural } from '../values'
 
 /** Height of one row; the list is virtualised with it. */

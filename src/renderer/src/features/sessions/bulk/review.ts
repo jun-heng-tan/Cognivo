@@ -1,12 +1,7 @@
 // What a staged bulk edit would do to the selected sessions, for the confirmation and the toast. Pure.
-import type {
-  BulkUpdateDone,
-  LabelKind,
-  LabelSummary,
-  SessionCard
-} from '../../../../../shared/ipc-contract'
-import { findName } from '../../../components/ui/name-menu'
-import { KIND_TEXT, sessionsText } from '../../../lib/label-kinds'
+import type { BulkUpdateDone, LabelKind, LabelSummary, SessionCard } from '@shared/ipc-contract'
+import { findName } from '@renderer/components/ui/name-menu'
+import { KIND_TEXT, sessionsText } from '@renderer/lib/label-kinds'
 import { same, stagedKinds, type BulkDraft } from './useBulkDraft'
 
 type LabelledCard = Pick<SessionCard, 'project' | 'task' | 'taskTypes' | 'tags'>

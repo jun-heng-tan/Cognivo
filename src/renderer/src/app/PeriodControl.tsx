@@ -1,4 +1,4 @@
-import type { DashboardData, DashboardSelection } from '../../../shared/ipc-contract'
+import type { DashboardData, DashboardSelection } from '@shared/ipc-contract'
 import { DateRangePicker } from '../components/ui/DateRangePicker'
 import { SegmentedControl } from '../components/ui/SegmentedControl'
 import type { Ymd } from '../lib/dates'

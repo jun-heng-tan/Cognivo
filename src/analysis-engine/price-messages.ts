@@ -2,7 +2,7 @@
 // (priced_model, cost_status, derived_cost_micro_usd). Only rows with cost_status NULL are priced.
 // Takes an open better-sqlite3 handle; no electron import. Cost stays NULL when unknown, never 0.
 import type Database from 'better-sqlite3'
-import { priceMessage, type EffectivePricing } from '../shared/pricing'
+import { priceMessage, type EffectivePricing } from '@shared/pricing'
 
 interface Row {
   message_id: string

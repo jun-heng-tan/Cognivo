@@ -5,11 +5,11 @@ import type {
   RetentionPreviewResult,
   RetentionSaveResult,
   RetentionSetting
-} from '../../shared/ipc-contract'
-import type { ImportRunner } from '../import-runner'
-import { applyRetention, cutoffFor, previewRetention } from '../retention'
-import type { SettingsStore } from '../settings/settings-store'
-import { getStoredDataSummary } from '../store/summary'
+} from '@shared/ipc-contract'
+import type { ImportRunner } from '@main/import-runner'
+import { applyRetention, cutoffFor, previewRetention } from '@main/retention'
+import type { SettingsStore } from '@main/settings/settings-store'
+import { getStoredDataSummary } from '@main/store/summary'
 
 /** Upper bound for a custom period (100 years). */
 export const MAX_RETENTION_DAYS = 36500

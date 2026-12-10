@@ -10,8 +10,8 @@ import type {
   LabelRename,
   LabelRenameResult,
   LabelSummary
-} from '../../shared/ipc-contract'
-import { LABEL_KINDS, LABEL_LIMITS } from '../../shared/ipc-contract'
+} from '@shared/ipc-contract'
+import { LABEL_KINDS, LABEL_LIMITS } from '@shared/ipc-contract'
 import { nameOptions } from './detail'
 import { ID_OF, name, type NameTable } from './labels'
 

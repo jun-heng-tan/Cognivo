@@ -4,11 +4,11 @@ import type {
   PricingGetResult,
   PricingRecalculateResult,
   PricingSetRatesResult
-} from '../../shared/ipc-contract'
-import { normalizeModelId } from '../../shared/model-id'
-import type { ImportRunner } from '../import-runner'
-import type { PricingService } from '../pricing/service'
-import type { SettingsStore } from '../settings/settings-store'
+} from '@shared/ipc-contract'
+import { normalizeModelId } from '@shared/model-id'
+import type { ImportRunner } from '@main/import-runner'
+import type { PricingService } from '@main/pricing/service'
+import type { SettingsStore } from '@main/settings/settings-store'
 
 export interface PricingDeps {
   settings: SettingsStore

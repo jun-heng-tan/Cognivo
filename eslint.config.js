@@ -12,5 +12,42 @@ export default tseslint.config(
     plugins: { 'react-hooks': reactHooks },
     rules: reactHooks.configs.recommended.rules
   },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/shared/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^(\\.\\./)+shared(/|$)',
+              message: "Import shared code through the '@shared/...' alias."
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    files: ['src/renderer/src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^(\\.\\./)+shared(/|$)',
+              message: "Import shared code through the '@shared/...' alias."
+            },
+            {
+              regex: '^(\\.\\./){3,}',
+              message: "Use the '@renderer/...' alias for imports that climb three or more levels."
+            }
+          ]
+        }
+      ]
+    }
+  },
   prettier
 )

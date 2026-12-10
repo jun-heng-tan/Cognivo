@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import type { BulkUpdateDone, SessionCard as Card } from '../../../../shared/ipc-contract'
+import type { BulkUpdateDone, SessionCard as Card } from '@shared/ipc-contract'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { Banner } from '../../components/ui/Banner'
 import { Button } from '../../components/ui/Button'

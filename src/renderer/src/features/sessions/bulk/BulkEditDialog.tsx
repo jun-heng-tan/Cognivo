@@ -1,21 +1,16 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
-import type {
-  BulkUpdateDone,
-  LabelKind,
-  LabelSummary,
-  SessionCard
-} from '../../../../../shared/ipc-contract'
-import { LABEL_LIMITS } from '../../../../../shared/ipc-contract'
-import { useLeaveGuard, useUnsavedGuard } from '../../../app/leave-guard'
-import { Banner } from '../../../components/ui/Banner'
-import { Button } from '../../../components/ui/Button'
-import { Combobox } from '../../../components/ui/Combobox'
-import { ConfirmDialog } from '../../../components/ui/ConfirmDialog'
-import { Modal } from '../../../components/ui/Modal'
-import { TokenInput } from '../../../components/ui/TokenInput'
-import { ipc } from '../../../lib/ipc'
-import { KIND_TEXT, sessionsText, toOptions } from '../../../lib/label-kinds'
-import { useLabels } from '../../../lib/useLabels'
+import type { BulkUpdateDone, LabelKind, LabelSummary, SessionCard } from '@shared/ipc-contract'
+import { LABEL_LIMITS } from '@shared/ipc-contract'
+import { useLeaveGuard, useUnsavedGuard } from '@renderer/app/leave-guard'
+import { Banner } from '@renderer/components/ui/Banner'
+import { Button } from '@renderer/components/ui/Button'
+import { Combobox } from '@renderer/components/ui/Combobox'
+import { ConfirmDialog } from '@renderer/components/ui/ConfirmDialog'
+import { Modal } from '@renderer/components/ui/Modal'
+import { TokenInput } from '@renderer/components/ui/TokenInput'
+import { ipc } from '@renderer/lib/ipc'
+import { KIND_TEXT, sessionsText, toOptions } from '@renderer/lib/label-kinds'
+import { useLabels } from '@renderer/lib/useLabels'
 import { namesInSelection, reviewLines, stagedSummary } from './review'
 import { BULK_KINDS, isStaged, toBulkEdit, useBulkDraft, type BulkDraftState } from './useBulkDraft'
 

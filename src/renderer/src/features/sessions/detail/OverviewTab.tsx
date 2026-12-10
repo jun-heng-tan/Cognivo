@@ -1,13 +1,13 @@
-import type { SessionDetail, SpentOnErrors } from '../../../../../shared/ipc-contract'
-import { BarList } from '../../../components/ui/BarList'
-import { Button } from '../../../components/ui/Button'
-import { CertaintyMark } from '../../../components/ui/CertaintyMark'
-import { KpiCard, KpiGrid } from '../../../components/ui/KpiCard'
-import { Panel } from '../../../components/ui/Panel'
-import { ProgressBar } from '../../../components/ui/ProgressBar'
-import { StackedBar } from '../../../components/ui/StackedBar'
-import { TokenTile } from '../../../components/ui/TokenTile'
-import { SeriesSwatch, type Series } from '../../../components/ui/SeriesSwatch'
+import type { SessionDetail, SpentOnErrors } from '@shared/ipc-contract'
+import { BarList } from '@renderer/components/ui/BarList'
+import { Button } from '@renderer/components/ui/Button'
+import { CertaintyMark } from '@renderer/components/ui/CertaintyMark'
+import { KpiCard, KpiGrid } from '@renderer/components/ui/KpiCard'
+import { Panel } from '@renderer/components/ui/Panel'
+import { ProgressBar } from '@renderer/components/ui/ProgressBar'
+import { StackedBar } from '@renderer/components/ui/StackedBar'
+import { TokenTile } from '@renderer/components/ui/TokenTile'
+import { SeriesSwatch, type Series } from '@renderer/components/ui/SeriesSwatch'
 import {
   NOT_AVAILABLE,
   formatCount,
@@ -17,7 +17,7 @@ import {
   formatTokens,
   formatUsd,
   reasonText
-} from '../../../lib/format'
+} from '@renderer/lib/format'
 import { CostTable } from './CostTable'
 import type { CallFilters } from '../useSessionsState'
 import { SubagentsPanel } from './SubagentsPanel'

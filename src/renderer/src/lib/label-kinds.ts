@@ -1,4 +1,4 @@
-import type { LabelKind, LabelOption } from '../../../shared/ipc-contract'
+import type { LabelKind, LabelOption } from '@shared/ipc-contract'
 import type { NameOption } from '../components/ui/name-menu'
 import { formatCount } from './format'
 

@@ -1,4 +1,4 @@
-import type { SessionListQuery } from '../../../../shared/ipc-contract'
+import type { SessionListQuery } from '@shared/ipc-contract'
 import { formatDate } from '../../lib/format'
 import { fromYmd } from '../../lib/dates'
 import { SORT_LABELS } from './SessionFilters'

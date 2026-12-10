@@ -1,4 +1,4 @@
-import type { PricingFieldError, PricingTokenRates } from '../../../../../shared/ipc-contract'
+import type { PricingFieldError, PricingTokenRates } from '@shared/ipc-contract'
 
 export type RateKey = keyof PricingTokenRates
 

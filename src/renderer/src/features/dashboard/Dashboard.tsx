@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import type { DashboardData, DashboardSelection } from '../../../../shared/ipc-contract'
+import type { DashboardData, DashboardSelection } from '@shared/ipc-contract'
 import { Banner } from '../../components/ui/Banner'
 import { Button } from '../../components/ui/Button'
 import { EmptyState } from '../../components/ui/EmptyState'

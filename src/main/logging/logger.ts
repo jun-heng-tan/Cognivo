@@ -7,7 +7,7 @@ import {
   type LogArea,
   type LogFields,
   type LogLevel
-} from '../../shared/log-types'
+} from '@shared/log-types'
 
 /**
  * Pure logger: no electron import, so it runs in main, in worker_threads and in plain Node tests.

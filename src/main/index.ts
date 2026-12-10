@@ -17,15 +17,15 @@ import { registerIpc, registerRecoveryIpc } from './ipc'
 import { openDatabaseOrRecover } from './boot'
 import { createSettingsStore, getSettingsPath } from './settings/settings-store'
 import { getLogger, getLogSettings, codeOr } from './logging/main-logger'
-import { code, isCode } from '../shared/log-types'
+import { code, isCode } from '@shared/log-types'
 import { getDefaultDbPath } from './store/db'
 import { deleteDatabaseFiles, resetDatabase } from './store/reset'
 import { clearTranscripts } from './transcript/cache'
 import { createQuitHandler } from './quit'
 import { createUnsavedGuard } from './unsaved-guard'
-import { IPC_CHANNELS } from '../shared/ipc-contract'
+import { IPC_CHANNELS } from '@shared/ipc-contract'
 import { loadBundledPriceList, pricingHash } from './pricing'
-import { effectivePricing, type PricingOverrides } from '../shared/pricing'
+import { effectivePricing, type PricingOverrides } from '@shared/pricing'
 
 // Dev/e2e only: never honoured in a packaged build.
 // Lets developers and automated tests point the app at a different data folder.

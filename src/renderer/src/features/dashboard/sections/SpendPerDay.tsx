@@ -1,9 +1,9 @@
-import type { DashboardData } from '../../../../../shared/ipc-contract'
-import { BarChart } from '../../../components/charts/BarChart'
-import { CertaintyMark } from '../../../components/ui/CertaintyMark'
-import { EmptyState } from '../../../components/ui/EmptyState'
-import { Panel } from '../../../components/ui/Panel'
-import { formatBucket, formatUsd } from '../../../lib/format'
+import type { DashboardData } from '@shared/ipc-contract'
+import { BarChart } from '@renderer/components/charts/BarChart'
+import { CertaintyMark } from '@renderer/components/ui/CertaintyMark'
+import { EmptyState } from '@renderer/components/ui/EmptyState'
+import { Panel } from '@renderer/components/ui/Panel'
+import { formatBucket, formatUsd } from '@renderer/lib/format'
 
 const UNIT = { hour: 'hour', day: 'day', week: 'week' } as const
 

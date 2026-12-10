@@ -5,7 +5,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type Database from 'better-sqlite3'
 import { isDriftReason, isTestedVersion, parseAgentMeta, parseLine } from './parser'
-import { cutoffFor, deleteSessions } from '../retention'
+import { cutoffFor, deleteSessions } from '@main/retention'
 import type { AgentMeta, CostStateRecord, FileKind, ParseContext, ParsedRecord } from './parser'
 
 export interface ImportProgress {

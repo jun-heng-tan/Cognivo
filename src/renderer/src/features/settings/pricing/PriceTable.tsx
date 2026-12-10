@@ -1,6 +1,6 @@
-import type { PricingRow } from '../../../../../shared/ipc-contract'
-import { Button } from '../../../components/ui/Button'
-import { DataTable, type DataTableColumn } from '../../../components/ui/DataTable'
+import type { PricingRow } from '@shared/ipc-contract'
+import { Button } from '@renderer/components/ui/Button'
+import { DataTable, type DataTableColumn } from '@renderer/components/ui/DataTable'
 import { RATE_FIELDS, formatRate } from './rates'
 
 export interface PriceTableProps {

@@ -1,4 +1,4 @@
-import type { SessionCard as Card } from '../../../../shared/ipc-contract'
+import type { SessionCard as Card } from '@shared/ipc-contract'
 import { CertaintyMark } from '../../components/ui/CertaintyMark'
 import {
   NOT_AVAILABLE,

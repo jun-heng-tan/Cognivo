@@ -46,7 +46,7 @@ import type {
   LabelsListResult,
   LabelUpdate,
   LeaveKind
-} from '../../../shared/ipc-contract'
+} from '@shared/ipc-contract'
 
 /** The one place the renderer touches window.api. */
 export const ipc = {

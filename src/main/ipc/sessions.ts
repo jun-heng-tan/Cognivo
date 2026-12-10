@@ -8,15 +8,15 @@ import type {
   SessionUpdateResult,
   SubagentDescriptionsResult,
   TurnFiguresResult
-} from '../../shared/ipc-contract'
-import { bulkUpdateLabels, parseBulkEdit } from '../sessions/bulk-edit'
-import { listSessions, parseSessionListQuery } from '../sessions/queries'
-import { listCalls } from '../sessions/calls'
-import { getSessionDetail } from '../sessions/detail'
-import { turnFigures } from '../sessions/turns'
-import { parseLabelUpdate, updateSessionLabels } from '../sessions/labels'
-import type { SettingsStore } from '../settings/settings-store'
-import { readSubagentDescriptions } from '../sessions/subagent-descriptions'
+} from '@shared/ipc-contract'
+import { bulkUpdateLabels, parseBulkEdit } from '@main/sessions/bulk-edit'
+import { listSessions, parseSessionListQuery } from '@main/sessions/queries'
+import { listCalls } from '@main/sessions/calls'
+import { getSessionDetail } from '@main/sessions/detail'
+import { turnFigures } from '@main/sessions/turns'
+import { parseLabelUpdate, updateSessionLabels } from '@main/sessions/labels'
+import type { SettingsStore } from '@main/settings/settings-store'
+import { readSubagentDescriptions } from '@main/sessions/subagent-descriptions'
 import { granted, isBusy } from './guard'
 
 /**

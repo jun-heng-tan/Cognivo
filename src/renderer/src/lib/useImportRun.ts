@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { ImportRunStatus, ImportStartResult } from '../../../shared/ipc-contract'
+import type { ImportRunStatus, ImportStartResult } from '@shared/ipc-contract'
 import { ipc } from './ipc'
 
 const POLL_MS = 1000

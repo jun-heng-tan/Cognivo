@@ -2,7 +2,7 @@
 // database, and the helpers that turn them into labelled figures. NULL means "not available" with a reason, never 0.
 import { costOf, sessionCostReason, sumOrNull } from '../../analysis-engine/session-metrics'
 import type { MessageRow } from '../../analysis-engine/session-metrics'
-import type { Figure } from '../../shared/ipc-contract'
+import type { Figure } from '@shared/ipc-contract'
 
 export interface Response extends MessageRow {
   message_id: string

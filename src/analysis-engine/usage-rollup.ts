@@ -3,7 +3,7 @@
 // Also stores cost: cost_micro_usd sums the derived cost of priced/fallback messages (NULL when none),
 // unpriced_count counts messages with no price for their model and incomplete_count those missing a token count.
 import type Database from 'better-sqlite3'
-import { normalizeModelId } from '../shared/model-id'
+import { normalizeModelId } from '@shared/model-id'
 import type { RecomputeOptions } from './session-metrics'
 
 export interface UsageRollupResult {

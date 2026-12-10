@@ -2,9 +2,9 @@
 // and pruning names no session uses. Pure: takes a better-sqlite3 write connection. Names match ignoring case
 // (the unique indexes are COLLATE NOCASE) and keep the spelling that was stored first.
 import type Database from 'better-sqlite3'
-import type { LabelUpdate } from '../../shared/ipc-contract'
-import { LABEL_LIMITS } from '../../shared/ipc-contract'
-import { projectName } from '../dashboard/dashboard'
+import type { LabelUpdate } from '@shared/ipc-contract'
+import { LABEL_LIMITS } from '@shared/ipc-contract'
+import { projectName } from '@main/dashboard/dashboard'
 
 export type NameTable = 'projects' | 'tasks' | 'tags' | 'task_types'
 export const ID_OF: Record<NameTable, string> = {
