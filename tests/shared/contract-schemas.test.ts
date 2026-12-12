@@ -10,7 +10,10 @@ import {
   labelUpdateSchema
 } from '../../src/shared/contract/labels.schema'
 import { logWriteSchema } from '../../src/shared/contract/log.schema'
-import { projectListRequestSchema } from '../../src/shared/contract/projects.schema'
+import {
+  projectDetailRequestSchema,
+  projectListRequestSchema
+} from '../../src/shared/contract/projects.schema'
 import {
   ratingFilterSchema,
   sessionListQuerySchema
@@ -28,6 +31,7 @@ import type {
   LabelAdd,
   LabelUpdate,
   LogWriteRequest,
+  ProjectDetailRequest,
   ProjectListRequest,
   SessionListQuery,
   TranscriptFindQuery,
@@ -47,6 +51,7 @@ describe('schema and contract types agree', () => {
     expectTypeOf<SessionListQuery>().toEqualTypeOf<z.input<typeof sessionListQuerySchema>>()
     expectTypeOf<DashboardSelection>().toEqualTypeOf<z.input<typeof dashboardSelectionSchema>>()
     expectTypeOf<ProjectListRequest>().toEqualTypeOf<z.input<typeof projectListRequestSchema>>()
+    expectTypeOf<ProjectDetailRequest>().toEqualTypeOf<z.input<typeof projectDetailRequestSchema>>()
     expectTypeOf<TurnFilters>().toEqualTypeOf<z.output<typeof turnFiltersSchema>>()
     expectTypeOf<TranscriptTurnsQuery>().toEqualTypeOf<
       z.output<typeof transcriptTurnsQuerySchema>
@@ -60,6 +65,7 @@ describe('schema and contract types agree', () => {
     expectTypeOf<Parameters<Api['sessions']['calls']>[0]>().toEqualTypeOf<CallQuery>()
     expectTypeOf<Parameters<Api['dashboard']['get']>[0]>().toEqualTypeOf<DashboardSelection>()
     expectTypeOf<Parameters<Api['projects']['list']>[0]>().toEqualTypeOf<ProjectListRequest>()
+    expectTypeOf<Parameters<Api['projects']['detail']>[0]>().toEqualTypeOf<ProjectDetailRequest>()
     // The log request is filter-not-reject, so the schema accepts anything the Api type allows.
     expectTypeOf<LogWriteRequest>().toExtend<z.input<typeof logWriteSchema>>()
   })
@@ -148,6 +154,23 @@ describe('schemas', () => {
     expect(projectListRequestSchema.parse({ selection: { range: '7d' }, extra: 1 })).toEqual({
       selection: { range: '7d' }
     })
+  })
+
+  it('needs a selection and a non-empty project in a projects detail request and strips extra keys', () => {
+    expect(projectDetailRequestSchema.safeParse({ selection: { range: '7d' } }).success).toBe(false)
+    expect(
+      projectDetailRequestSchema.safeParse({ selection: { range: '7d' }, project: '' }).success
+    ).toBe(false)
+    expect(projectDetailRequestSchema.safeParse({ project: 'App' }).success).toBe(false)
+    expect(
+      projectDetailRequestSchema.safeParse({
+        selection: { range: '7d' },
+        project: 'x'.repeat(1001)
+      }).success
+    ).toBe(false)
+    expect(
+      projectDetailRequestSchema.parse({ selection: { range: 'all' }, project: 'App', extra: 1 })
+    ).toEqual({ selection: { range: 'all' }, project: 'App' })
   })
 
   it('drops bad log fields but rejects too many fields', () => {

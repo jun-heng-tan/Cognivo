@@ -2,7 +2,7 @@
 
 Scope: what the code in this repo does today. Every statement is backed by a file listed in [Source map](#6-source-map). The spec ([Projects_Spec.md](Projects_Spec.md)) states intent and the plan ([Projects_Plan.md](Projects_Plan.md)) the build order; where the code differs, the code is described.
 
-Status: **Phase 2** (list backend and list UI). The detail (Phases 3 and 4) and CSV export (Phase 5) are not built yet; a list row opens a placeholder.
+Status: **Phase 3** (list backend, list UI, detail backend). The detail UI (Phase 4) and CSV export (Phase 5) are not built yet; a list row opens a placeholder.
 
 ## 1. Summary
 
@@ -10,6 +10,7 @@ Status: **Phase 2** (list backend and list UI). The detail (Phases 3 and 4) and 
 - Every figure comes from the hourly `usage_rollup`, plus `sessions` and the label tables. Nothing new is stored.
 - Overview's Spend by project and the Projects list read the same function (`usageByProject`), so a project's cost on the list equals Overview's for the same range.
 - Main computes every figure; the renderer only sorts, searches and formats.
+- The detail (`projects:detail`) picks the project's sessions with the same key (`nameOf`, ignoring case), so it covers exactly the sessions of its list row and the Overview.
 
 ## 2. Contract
 
@@ -19,6 +20,13 @@ Channel `projects:list` (`src/shared/contract/projects.ts`, schema in `projects.
 - **Result:** `{ ok: true, data: ProjectListPage }` or `{ ok: false, error: 'no_consent' }`.
 - **Order of checks:** consent first (a typed `no_consent`, even for garbage input), then validation. Invalid input throws `Invalid projects request`. The handler is registered with `{ db: true }`, so it rejects while a database reset runs.
 - `ProjectListPage = { range: DashboardRangeInfo, hasSessions, rows: ProjectRow[] }`. `range` is the same object as the Overview's. `hasSessions` is false when no session is stored at all. `rows` are sorted by cost (highest first), then rows with a null cost, then rows without usage, ties by name; the renderer may re-sort.
+
+### `projects:detail`
+
+- **Request:** `{ selection: DashboardSelection, project: string }` (`projectDetailRequestSchema`; project 1 to 1000 characters, because folder names are not bound by the label length limit). Same range rules as the list.
+- **Result:** `{ ok: true, data: ProjectDetail }`, `{ ok: false, error: 'no_consent' }` or `{ ok: false, error: 'not_found' }`.
+- **Order of checks:** consent, then validation (invalid input throws `Invalid projects request`), then the name. Registered with `{ db: true }`.
+- **`not_found`:** no project has the name, compared ignoring case against every label (kept ones included) and the folder names of unlabelled sessions (`projectIndex`). So a project renamed or deleted in Labels while its detail is open gives `not_found` (PD7). An unused project is found: `kind: 'unused'`, `headline: null`, empty sections.
 
 ## 3. List metrics
 
@@ -40,6 +48,29 @@ A project with no usage in the range has `cost`, `change`, `tokens`, `sessions`,
 ### Equality with the Overview
 
 `getDashboardData` (Overview) and `listProjects` both call `usageByProject(db, {lo, hi})` with the same bounds from `resolveBounds`. Every Overview `byProject` row (top 8) has the same `microUsd` as the list row of that name; projects with a null cost have no Overview row. The list's `sessions` add up to Overview's headline sessions, and the number of rows with usage equals its headline project count.
+
+## 3a. Detail metrics
+
+Sessions: the project's sessions **with usage in the range** feed every section, with their **in-range** rollup figures (PD10). When there is none, `headline` is null and the sections are empty; `costSeries.buckets` still lists every bucket with nulls.
+
+| Field | Definition |
+|---|---|
+| `name`, `kind` | As on the list. |
+| `firstActivity` / `lastActivity` | Whatever the range: earliest `sessions.started_at` (else rollup hour) / latest `sessions.ended_at` (else rollup hour) over sessions with usage. `lastActivity` equals the list's. |
+| `headline.cost`, `change`, `tokens.total`, `sessions`, `activeDays`, `rating` | Same rules as the list and equal to the list row for the same range (folded from the same rollup rows; the previous period reads the project's rollup rows in `previousPeriod`). |
+| `headline.tokens` | Input, output, cache read, cache write sums (a kind is null only when every row lacks it); `total` null when any kind is null (OD6). |
+| `headline.avgCostPerSession` | `cost.microUsd ÷ sessions`, rounded; null when cost is null. Partial when cost is partial. |
+| `headline.errorRate` (PD11) | The Overview rule (`toolErrorCounts`) limited to the project's sessions: `errored ÷ toolCalls` over tool calls with a known outcome whose call time is in the range. A rejected call stored with `is_error = 1` counts (the Sessions Calls view counts it as rejected instead). Null with `no_tool_calls` when there is none. |
+| `headline.cacheHitRate` | cache read ÷ (input + cache read + cache write); null when one of them is null or the sum is 0. Same per model. |
+| `headline.costPerActiveHour` / `costPer100Lines` (PD12) | Over sessions **started** in the range (All history: any start) that have a whole-session cost (`session_metrics.cost_micro_usd`) and the measure: `Σcost ÷ (Σ measured_api_duration_ms ÷ 3 600 000)` and `Σcost ÷ (Σ(lines added + lines removed) ÷ 100)`; lines need both counts. `microUsd` null with `reason: 'no_measure'` when no session has the measure or it sums to 0. `sessions` is how many counted. |
+| `costSeries` | `buildBuckets`/`bucketKeys` in the range's time zone (PD3: hourly for Today and a one-day custom range, daily up to 120 days, weekly beyond). `models` ordered by priced cost (unpriced-only models last); each bucket has `microUsd` (priced total, null when nothing priced) and `byModel` aligned with `models`. |
+| `byModel` | Per model: `cost` (`ProjectCost`), `share` of the project's priced cost, tokens by kind, cache hit rate, `microUsdPerMTokens = cost × 10⁶ ÷ tokens.total` (null when either is null or tokens are 0). Cost highest first, null last. |
+| `byTask` | One row per task plus **None** (sessions without a task), with sessions, in-range cost, tokens and rating. A session has at most one task, so the rows add up to the headline. |
+| `byTaskType`, `byTag` | A session adds to each of its values, so rows can add up to more than the headline. **None** holds sessions without any value. Sort: cost highest first, null cost next, then name; None last. A None row appears only when it has sessions. |
+| `topSessions` | Top 5 by in-range cost, null cost last, ties newest start first. |
+| `sessions` | Every in-range session, newest start first (unknown start last): id, title (user's, else Claude Code's ai-title), start, task, task types, tags, rating, in-range cost and tokens. |
+| `skills` (PD13) | Top 5 by uses, then attributed cost, then name. Attribution (`attributeSkills`) runs over each **whole** session (a run's parent call may be outside the range); then only responses whose rollup hour (`hourOf`) is in the range count, and calls made by them. `uses` = Skill calls, names merged per session with `matchCalledSkills` against that session's attributed skills. `sessions` = sessions that called or were attributed it. `cost` = `costFigure` of its in-range responses (subagents included), or null with `no_responses` when only called. |
+| `subagents` | Runs with at least one in-range response, counted per `agent_type` (null kept as its own row). Runs highest first, then type, null last. |
 
 ## 4. List UI
 
@@ -64,20 +95,28 @@ A project with no usage in the range has `cost`, `change`, `tokens`, `sessions`,
 
 - The list reads only project names; no titles or conversation text.
 - `projectHours` returns one row per project per active hour, because SQLite cannot convert to an IANA time zone. Watch it on very large histories.
+- The detail returns no conversation text: titles and project, task, task type, tag, skill, model and agent type names only. Paths, branches, rating notes, file hashes, agent and tool ids never leave main; session ids appear only in `sessions` and `topSessions` (to open a session).
+- Breakdown rows open Sessions filtered by start date (PD9), so the Sessions counts can differ slightly from the detail for sessions crossing the range boundary. Likewise, cost per active hour and per 100 lines use whole-session cost of sessions started in the range, so they can differ from the range cost (spec §7.3).
+- Session sets are passed to SQL as one JSON parameter (`json_each(@ids)`, `repositories/ids.ts`), so there is no bound-variable limit.
+- Performance (`tests/perf/project-detail.perf.ts`, 2 000 sessions, 80 000 responses, 30 000 calls): about 260 ms for All history and 100 ms for 30 days.
 
 ## 6. Source map
 
 | File | Role |
 |---|---|
 | `src/shared/contract/projects.ts`, `projects.schema.ts` | Channel, request schema and result types. |
-| `src/main/store/repositories/projects.ts` | `projectUsage`, `projectHours`, `projectRatings`, `projectLastActivity`, `projectCatalog` (all SQL). |
+| `src/main/store/repositories/projects.ts` | `projectUsage`, `projectHours`, `projectRatings`, `projectLastActivity` (first and last), `projectCatalog`, `projectSessionKeys`, `projectSessionFacts`, `projectRollupRows` (all SQL). |
+| `src/main/store/repositories/ids.ts` | `SESSION_IDS_IN`, `idsParam` (session id sets as one JSON parameter). |
+| `src/main/store/repositories/api-messages.ts` (`responsesOfSessions`), `activity.ts` (`toolEventsOfSessions`, `subagentRunsOfSessions`, `toolErrorCounts` with session ids), `labels.ts` (`taskTypeNamesFor`, `tagNamesFor`) | Batched detail reads. |
+| `src/analysis-engine/usage-rollup.ts` (`hourOf`), `skill-attribution.ts` | Rollup hour rule; skill attribution. |
 | `src/main/store/repositories/sessions.ts` (`anySessions`), `session-list.ts` (`unlabelledCwds`) | Empty state and folder fallbacks. |
 | `src/main/domains/projects/name.ts` | `projectName`, `UNKNOWN_PROJECT`. |
-| `src/main/domains/projects/usage.ts` | `nameOf`, `foldByName`, `addNullable`, `usageByProject` (shared with the Overview). |
+| `src/main/domains/projects/usage.ts` | `nameOf`, `foldByName`, `addNullable`, `emptyTotals`, `addUsage`, `usageByProject` (shared with the Overview), `costOf`, `changeOf`, `tokensOf`, `isPartial`, `projectIndex`, `noteProject`, `kindOf`. |
 | `src/main/domains/projects/list.ts` | `parseProjectListRequest`, `listProjects`, `getProjectList`. |
+| `src/main/domains/projects/detail.ts` | `parseProjectDetailRequest`, `projectDetail`, `getProjectDetail`, and the pure figures (`cacheHitRate`, `unitCost`, `breakdown`, `topSessions`). |
 | `src/main/domains/dashboard/range.ts` | `resolveBounds`, `rangeInfo`, `previousPeriod`, `costReason`, buckets. |
 | `src/main/ipc/projects.ts` | `registerProjectsHandlers`. |
-| `src/preload/index.ts`, `src/renderer/src/lib/ipc.ts` | `projects.list`. |
+| `src/preload/index.ts`, `src/renderer/src/lib/ipc.ts` | `projects.list`, `projects.detail`. |
 | `src/shared/projects.ts` | `matchesProjectSearch` (search rule shared with the export). |
 | `src/renderer/src/app/nav.ts`, `app/Shell.tsx`, `app/ranges.ts` (`selectionKey`) | Route, shared range and `PeriodControl`, `onRangeLoaded`, state owner. |
 | `src/renderer/src/features/projects/useProjectsState.ts`, `useProjectList.ts` | Page state; fetch. |
@@ -89,7 +128,10 @@ A project with no usage in the range has `cost`, `change`, `tokens`, `sessions`,
 
 | File | Covers |
 |---|---|
-| `tests/backend/store/repositories/projects.test.ts` | Totals per label, NULL sums, unlabelled fallback rows, rename, distinct hours, per-session ratings, last activity, unused and null-folder flags. |
+| `tests/backend/store/repositories/projects.test.ts` | Totals per label, NULL sums, unlabelled fallback rows, rename, distinct hours, per-session ratings, first and last activity, unused and null-folder flags, session keys, session facts, rollup rows. |
+| `tests/backend/domains/projects/detail.test.ts` (+ `detail-fixture.ts`) | Consent and validation, `not_found` after rename and delete, case-insensitive match, folder and unused projects, headline equal to the list row for every range, tokens by kind, cache hit rate (null cases), average cost, error rate, per-hour and per-100-lines (started in range, `no_measure`), hourly / daily / weekly buckets in LA and Kolkata across DST, model split and effective $/M, task rows add up, multi-label rows exceed, None rows, range boundary, top 5, sessions list, skills (plugin merge, inherited skill from an out-of-range call, `no_responses`, top 5), subagents, privacy (`SECRET_`). |
+| `tests/backend/store/repositories/activity.test.ts` | Batched readers (40 000 ids), `toolErrorCounts` with session ids. |
+| `tests/perf/project-detail.perf.ts` | Detail timing on 2 000 sessions (perf config). |
 | `tests/backend/domains/projects/list.test.ts` | Previous period per preset and custom, hidden-change reasons, partial and missing cost, dashes, kinds, case merge, active days across DST and in Kolkata, tokens, rating, equality with the Overview, sort, empty state, consent gate and validation. |
 | `tests/backend/domains/dashboard/range.test.ts` | `previousPeriod` bounds. |
 | `tests/backend/domains/dashboard/dashboard.test.ts` | Overview spend by project by label. |

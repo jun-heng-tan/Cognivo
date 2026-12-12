@@ -35,7 +35,8 @@ function sumNullable(values: (number | null)[]): number | null {
   return total
 }
 
-function hourOf(iso: string): string | null {
+/** The UTC hour (ISO) a timestamp falls in, as the rollup buckets it; null when it does not parse. */
+export function hourOf(iso: string): string | null {
   const t = Date.parse(iso)
   if (Number.isNaN(t)) return null
   return new Date(t - (((t % 3_600_000) + 3_600_000) % 3_600_000)).toISOString()

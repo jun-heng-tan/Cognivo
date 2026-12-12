@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type Database from 'better-sqlite3'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { recomputeUsageRollup } from '../../../src/analysis-engine/usage-rollup'
+import { hourOf, recomputeUsageRollup } from '../../../src/analysis-engine/usage-rollup'
 import { openStore } from '../../../src/main/store/connection'
 
 const NOW = '2026-10-31T00:00:00.000Z'
@@ -126,5 +126,14 @@ describe('recomputeUsageRollup', () => {
     run([S])
     expect(rollup()).toEqual(first)
     expect(first).toHaveLength(2)
+  })
+})
+
+describe('hourOf', () => {
+  it('floors to the UTC hour, before 1970 too, and returns null for an unparseable time', () => {
+    expect(hourOf('2026-10-31T10:59:59.999Z')).toBe('2026-10-31T10:00:00.000Z')
+    expect(hourOf('2026-10-31T10:30:00+05:30')).toBe('2026-10-31T05:00:00.000Z')
+    expect(hourOf('1969-12-31T23:30:00.000Z')).toBe('1969-12-31T23:00:00.000Z')
+    expect(hourOf('not a time')).toBeNull()
   })
 })

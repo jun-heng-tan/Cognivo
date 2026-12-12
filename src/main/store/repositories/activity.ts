@@ -1,4 +1,5 @@
 import type Database from 'better-sqlite3'
+import { SESSION_IDS_IN, idsParam } from './ids'
 
 export interface ToolEventRow {
   tool_use_id: string
@@ -14,15 +15,25 @@ export interface ToolEventRow {
   interrupted: number | null
 }
 
+const TOOL_COLUMNS = `tool_use_id, message_id, agent_id, tool_name, is_error, human_rejected,
+  permission_decision, file_path_hash, skill_name, occurred_at, interrupted`
+
 /** The tool calls of one session. */
 export const sessionToolEvents = (db: Database.Database, sessionId: string): ToolEventRow[] =>
   db
-    .prepare(
-      `SELECT tool_use_id, message_id, agent_id, tool_name, is_error, human_rejected, permission_decision,
-              file_path_hash, skill_name, occurred_at, interrupted
-       FROM tool_events WHERE session_id = ?`
-    )
+    .prepare(`SELECT ${TOOL_COLUMNS} FROM tool_events WHERE session_id = ?`)
     .all(sessionId) as ToolEventRow[]
+
+/** The tool calls of the given sessions. */
+export const toolEventsOfSessions = (
+  db: Database.Database,
+  sessionIds: readonly string[]
+): (ToolEventRow & { session_id: string })[] =>
+  db
+    .prepare(
+      `SELECT session_id, ${TOOL_COLUMNS} FROM tool_events WHERE session_id IN (${SESSION_IDS_IN})`
+    )
+    .all({ ids: idsParam(sessionIds) }) as (ToolEventRow & { session_id: string })[]
 
 export interface SubagentRunRow {
   agent_id: string
@@ -35,6 +46,18 @@ export const sessionSubagentRuns = (db: Database.Database, sessionId: string): S
   db
     .prepare('SELECT agent_id, agent_type, tool_use_id FROM subagent_runs WHERE session_id = ?')
     .all(sessionId) as SubagentRunRow[]
+
+/** The subagent runs of the given sessions. */
+export const subagentRunsOfSessions = (
+  db: Database.Database,
+  sessionIds: readonly string[]
+): (SubagentRunRow & { session_id: string })[] =>
+  db
+    .prepare(
+      `SELECT session_id, agent_id, agent_type, tool_use_id FROM subagent_runs
+       WHERE session_id IN (${SESSION_IDS_IN})`
+    )
+    .all({ ids: idsParam(sessionIds) }) as (SubagentRunRow & { session_id: string })[]
 
 export interface TurnRow {
   turn_id: string
@@ -112,14 +135,19 @@ export const calledSkillRows = (
     )
     .all(...sessionIds) as { session_id: string; skill_name: string }[]
 
-/** Tool results with a known outcome in [lo, hi]: how many, and how many errored. */
+/** Tool results with a known outcome in [lo, hi]: how many, and how many errored. Only `sessionIds` when given. */
 export const toolErrorCounts = (
   db: Database.Database,
-  p: { lo: string; hi: string }
+  p: { lo: string; hi: string },
+  sessionIds?: readonly string[]
 ): { n: number; errs: number | null } =>
   db
     .prepare(
       `SELECT COUNT(*) AS n, SUM(is_error) AS errs FROM tool_events
-       WHERE is_error IS NOT NULL AND occurred_at IS NOT NULL AND occurred_at >= @lo AND occurred_at <= @hi`
+       WHERE is_error IS NOT NULL AND occurred_at IS NOT NULL AND occurred_at >= @lo AND occurred_at <= @hi
+       ${sessionIds === undefined ? '' : `AND session_id IN (${SESSION_IDS_IN})`}`
     )
-    .get(p) as { n: number; errs: number | null }
+    .get(sessionIds === undefined ? p : { ...p, ids: idsParam(sessionIds) }) as {
+    n: number
+    errs: number | null
+  }

@@ -538,7 +538,10 @@ export function installApi(status: ConsentState['status'] = 'granted') {
       recalculate: vi.fn().mockResolvedValue({ ok: false, code: 'not_stale' })
     },
     dashboard: { get: vi.fn().mockResolvedValue({ ok: true, data: fullDashboard() }) },
-    projects: { list: vi.fn().mockResolvedValue({ ok: true, data: projectPage() }) },
+    projects: {
+      list: vi.fn().mockResolvedValue({ ok: true, data: projectPage() }),
+      detail: vi.fn().mockResolvedValue({ ok: false, error: 'not_found' })
+    },
     sessions: {
       list: vi.fn().mockResolvedValue({ ok: true, data: sessionPage() }),
       get: vi.fn().mockResolvedValue({ ok: true, data: sessionDetail() }),

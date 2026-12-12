@@ -50,6 +50,7 @@ const DB_CHANNELS = [
   IPC_CHANNELS.importStart,
   IPC_CHANNELS.dashboardGet,
   IPC_CHANNELS.projectsList,
+  IPC_CHANNELS.projectsDetail,
   IPC_CHANNELS.sessionsList,
   IPC_CHANNELS.sessionsGet,
   IPC_CHANNELS.sessionsCalls,

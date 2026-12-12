@@ -5,38 +5,34 @@
 import type Database from 'better-sqlite3'
 import { projectListRequestSchema } from '@shared/contract/projects.schema'
 import type {
-  ProjectChange,
-  ProjectCost,
-  ProjectKind,
   ProjectListPage,
   ProjectListRequest,
   ProjectListResult,
   ProjectRow,
-  DashboardSelection,
-  NullReason
+  DashboardSelection
 } from '@shared/ipc-contract'
 import { parseInput } from '@shared/parse-input'
 import { parseDashboardRequest, type DashboardOptions } from '@main/domains/dashboard/dashboard'
-import {
-  costReason,
-  iso,
-  previousPeriod,
-  rangeInfo,
-  resolveBounds
-} from '@main/domains/dashboard/range'
+import { iso, previousPeriod, rangeInfo, resolveBounds } from '@main/domains/dashboard/range'
 import { defaultTimeZone, localYmd, ymdKey } from '@main/domains/dashboard/time'
 import { granted } from '@main/domains/settings/consent'
 import type { SettingsStore } from '@main/domains/settings/settings-store'
 import {
-  projectCatalog,
   projectHours,
   projectLastActivity,
   projectRatings
 } from '@main/store/repositories/projects'
-import { unlabelledCwds } from '@main/store/repositories/session-list'
 import { anySessions } from '@main/store/repositories/sessions'
-import { UNKNOWN_PROJECT, projectName } from './name'
-import { foldByName, usageByProject, type ProjectTotals } from './usage'
+import {
+  changeOf,
+  costOf,
+  foldByName,
+  kindOf,
+  noteProject,
+  projectIndex,
+  tokensOf,
+  usageByProject
+} from './usage'
 
 export type ProjectListOptions = DashboardOptions
 
@@ -50,48 +46,6 @@ export function parseProjectListRequest(
   const selection = parseDashboardRequest(r.selection, opts)
   return selection === null ? null : { selection }
 }
-
-/** Why a cost that has a value is still partial: unpriced messages first, then incomplete ones. */
-const partialReason = (t: ProjectTotals): NullReason | undefined =>
-  t.unpriced > 0 ? 'unpriced' : t.incomplete > 0 ? 'incomplete' : undefined
-
-function costOf(t: ProjectTotals): ProjectCost {
-  const reason = costReason(t) ?? partialReason(t)
-  return {
-    microUsd: t.cost,
-    label: 'estimated',
-    unpricedCount: t.unpriced,
-    incompleteCount: t.incomplete,
-    ...(reason ? { reason } : {})
-  }
-}
-
-const isPartial = (t: ProjectTotals | undefined): boolean =>
-  t !== undefined && (t.unpriced > 0 || t.incomplete > 0)
-
-/**
- * The change against the previous period (spec §7.2). Hidden for All history, when either period is
- * not fully priced (or the current cost is null), and when the previous cost is null or 0.
- */
-function changeOf(
-  cur: ProjectTotals,
-  prev: Map<string, ProjectTotals> | null,
-  key: string
-): ProjectChange {
-  if (prev === null) return { value: null, previousMicroUsd: null, reason: 'all_time' }
-  const p = prev.get(key)
-  const previousMicroUsd = p?.cost ?? null
-  if (cur.cost === null || isPartial(cur) || isPartial(p))
-    return { value: null, previousMicroUsd, reason: 'partial' }
-  if (previousMicroUsd === null || previousMicroUsd === 0)
-    return { value: null, previousMicroUsd, reason: 'no_previous' }
-  return { value: (cur.cost - previousMicroUsd) / previousMicroUsd, previousMicroUsd }
-}
-
-const tokensOf = (t: ProjectTotals): number | null =>
-  t.ti === null || t.tout === null || t.tcr === null || t.tcc === null
-    ? null
-    : t.ti + t.tout + t.tcr + t.tcc
 
 /** Cost highest first, then rows whose cost is null, then rows without usage; ties by name. */
 function compareRows(a: ProjectRow, b: ProjectRow): number {
@@ -143,29 +97,12 @@ export function listProjects(
   )
 
   // Every project: labels (kept ones included), folder names of unlabelled sessions, and anything with usage.
-  const names = new Map<string, { name: string; sessions: number; nullCwd: boolean }>()
-  const note = (name: string, sessions: number, nullCwd: boolean, isLabel: boolean): void => {
-    const key = name.toLowerCase()
-    const had = names.get(key)
-    if (had === undefined) names.set(key, { name, sessions, nullCwd })
-    else {
-      had.sessions += sessions
-      had.nullCwd ||= nullCwd
-      if (isLabel) had.name = name
-    }
-  }
-  for (const r of projectCatalog(db)) note(r.name, r.sessions, r.nullCwd === 1, true)
-  for (const cwd of unlabelledCwds(db)) note(projectName(cwd), 1, cwd === null, false)
-  for (const t of cur.values()) note(t.name, 0, false, false)
+  const names = projectIndex(db)
+  for (const t of cur.values()) noteProject(names, t.name, 0, false, false)
 
   const rows: ProjectRow[] = []
   for (const [key, n] of names) {
-    const kind: ProjectKind =
-      n.sessions === 0
-        ? 'unused'
-        : key === UNKNOWN_PROJECT.toLowerCase() && n.nullCwd
-          ? 'unknown'
-          : 'normal'
+    const kind = kindOf(key, n)
     const t = cur.get(key)
     const lastActivity = last.get(key)?.last ?? null
     if (t === undefined) {

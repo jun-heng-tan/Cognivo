@@ -4,7 +4,7 @@ Scope: [Projects_Plan.md](../Projects_Plan.md) §3 Phase 3 (PD3, PD5, PD7, PD9�
 
 Deliverable: channel `projects:detail` (contract, schema, domain, repository queries, handler, preload, renderer `ipc.ts`) that returns every figure of spec §5. No UI (Phase 4), no CSV (Phase 5), no migration, nothing stored.
 
-Status: **planning** (2026-12-12). No code changed yet.
+Status: **implemented** (2026-12-12). All steps done; see the notes under steps 4, 5+6 and 11.
 
 ## 1. What exists (reused)
 
@@ -387,18 +387,21 @@ Fixture for the domain test: a builder in `tests/backend/domains/projects/detail
 
 Each step ends with `npm run typecheck` passing (and the named tests green).
 
-- [ ] 1. Export `hourOf` from `src/analysis-engine/usage-rollup.ts`; add its test.
-- [ ] 2. Add `src/main/store/repositories/ids.ts` (`SESSION_IDS_IN`, `idsParam`). Add `responsesOfSessions` (hoist `RESPONSE_COLUMNS`), `toolEventsOfSessions` (hoist `TOOL_COLUMNS`), `subagentRunsOfSessions`, optional `sessionIds` on `toolErrorCounts`; tests. Existing Sessions and dashboard tests stay green.
-- [ ] 3. Add `projectSessionKeys`, `projectSessionFacts`, `projectRollupRows` and `first` on `projectLastActivity` to `repositories/projects.ts`; repository tests.
-- [ ] 4. Move `partialReason`, `costOf`, `isPartial`, `changeOf`, `tokensOf`, the name index (`projectIndex`) and `kindOf`, plus `emptyTotals`/`addRow`, from `list.ts` into `usage.ts`; `list.ts` and `usageByProject` use them. `list.test.ts` and `dashboard.test.ts` unchanged and green.
-- [ ] 5+6 (one step, because the registration test needs a handler for every contract channel). Contract: `projectDetailRequestSchema` and all types of §2; channel `projectsDetail`; `ProjectsApi.projects.detail`. `src/main/domains/projects/detail.ts`: `parseProjectDetailRequest`, `getProjectDetail`, and `projectDetail` with existence, bounds, ids, rows, headline only (sections empty). Wire `src/main/ipc/projects.ts`, preload, renderer `ipc.ts`, test-api stub; update `register.test.ts`, `contract.test.ts`, `contract-schemas.test.ts`. Tests: consent, validation, not_found, equals the list, tokens, cache hit, avg cost, error rate, PD12.
-- [ ] 7. costSeries and byModel; bucket and per-model tests.
-- [ ] 8. Per-session rows, `sessions`, `topSessions`, `byTask`, `byTaskType`, `byTag`; breakdown, top 5, boundary and sessions-list tests.
-- [ ] 9. Skills and subagents (batched readers, whole-session attribution, in-range filter); skill and subagent tests.
-- [ ] 10. Privacy test over a fixture with `SECRET_` in every non-allowed text field.
-- [ ] 11. Perf case `tests/perf/project-detail.perf.ts`; run `npx vitest run -c vitest.perf.config.ts tests/perf/project-detail.perf.ts`; record the times in this plan; optimise if over budget.
-- [ ] 12. `npm run lint`, `npm run test` (backend + frontend), `graphify update .`.
-- [ ] 13. Update `Projects_Implementation.md` (§6 above).
+- [x] 1. Export `hourOf` from `src/analysis-engine/usage-rollup.ts`; add its test.
+- [x] 2. Add `src/main/store/repositories/ids.ts` (`SESSION_IDS_IN`, `idsParam`). Add `responsesOfSessions` (hoist `RESPONSE_COLUMNS`), `toolEventsOfSessions` (hoist `TOOL_COLUMNS`), `subagentRunsOfSessions`, optional `sessionIds` on `toolErrorCounts`; tests. Existing Sessions and dashboard tests stay green.
+- [x] 3. Add `projectSessionKeys`, `projectSessionFacts`, `projectRollupRows` and `first` on `projectLastActivity` to `repositories/projects.ts`; repository tests.
+- [x] 4. Move `partialReason`, `costOf`, `isPartial`, `changeOf`, `tokensOf`, the name index (`projectIndex`) and `kindOf`, plus `emptyTotals`/`addRow`, from `list.ts` into `usage.ts`; `list.ts` and `usageByProject` use them. `list.test.ts` and `dashboard.test.ts` unchanged and green.
+  - Deviation: the fold helper is named `addUsage` (not `addRow`) and takes a usage row or a single rollup row; `noteProject` is exported too, because the list still adds the names of current usage to the index.
+- [x] 5+6 (one step, because the registration test needs a handler for every contract channel). Contract: `projectDetailRequestSchema` and all types of §2; channel `projectsDetail`; `ProjectsApi.projects.detail`. `src/main/domains/projects/detail.ts`: `parseProjectDetailRequest`, `getProjectDetail`, and `projectDetail` with existence, bounds, ids, rows, headline only (sections empty). Wire `src/main/ipc/projects.ts`, preload, renderer `ipc.ts`, test-api stub; update `register.test.ts`, `contract.test.ts`, `contract-schemas.test.ts`. Tests: consent, validation, not_found, equals the list, tokens, cache hit, avg cost, error rate, PD12.
+  - Deviation: `detail.ts` was written whole in this step (all sections); steps 7–10 add the tests for each section and are ticked when those pass.
+- [x] 7. costSeries and byModel; bucket and per-model tests.
+- [x] 8. Per-session rows, `sessions`, `topSessions`, `byTask`, `byTaskType`, `byTag`; breakdown, top 5, boundary and sessions-list tests.
+- [x] 9. Skills and subagents (batched readers, whole-session attribution, in-range filter); skill and subagent tests.
+- [x] 10. Privacy test over a fixture with `SECRET_` in every non-allowed text field.
+- [x] 11. Perf case `tests/perf/project-detail.perf.ts`; run `npx vitest run -c vitest.perf.config.ts tests/perf/project-detail.perf.ts`; record the times in this plan; optimise if over budget.
+  - Measured (2026-12-12, two runs): All history 259 / 256 ms, 30 days 102 / 96 ms (2 000 sessions, 80 000 responses, 30 000 calls; budgets 1 s and 200 ms). No optimisation needed.
+- [x] 12. `npm run lint`, `npm run test` (backend + frontend), `graphify update .`.
+- [x] 13. Update `Projects_Implementation.md` (§6 above).
 
 ## 8. Open questions (with the recommended option)
 

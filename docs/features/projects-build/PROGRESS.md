@@ -23,7 +23,7 @@ Rules for every subagent prompt: run `graphify query "<question>"` before greppi
 |---|---|---|---|---|
 | 1. List backend + Overview on labels | done | [phase-1-plan.md](phase-1-plan.md) | (see git log: "feat: Projects list backend") | typecheck, lint, 1183 tests green. Deviations noted in plan. |
 | 2. List UI | done | [phase-2-plan.md](phase-2-plan.md) | (git log: "feat: Projects list UI") | typecheck, lint, 1230 unit tests, projects + keyboard e2e green. |
-| 3. Detail backend | implementing | [phase-3-plan.md](phase-3-plan.md) | | |
+| 3. Detail backend | done | [phase-3-plan.md](phase-3-plan.md) | (git log: "feat: Projects detail backend") | typecheck, lint, 1277 tests green; perf All history ~258 ms (budget 1 s), 30 d ~100 ms (budget 200 ms). |
 | 4. Detail UI | not started | phase-4-plan.md | | |
 | 5. CSV export | not started | phase-5-plan.md | | |
 | 6. Docs close-out | not started | phase-6-plan.md | | |

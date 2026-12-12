@@ -9,6 +9,9 @@ import {
   projectHours,
   projectLastActivity,
   projectRatings,
+  projectRollupRows,
+  projectSessionFacts,
+  projectSessionKeys,
   projectUsage
 } from '../../../../src/main/store/repositories/projects'
 import { anySessions } from '../../../../src/main/store/repositories/sessions'
@@ -216,6 +219,116 @@ describe('projectLastActivity', () => {
     session('a')
     label('a', 'A')
     expect(projectLastActivity(db)).toEqual([])
+  })
+
+  it('gives the first activity: the earliest session start, else the first rollup hour', () => {
+    session('a')
+    session('b')
+    session('c', '/w/c')
+    db.prepare(
+      "UPDATE sessions SET started_at = '2026-10-30T11:05:00.000Z' WHERE session_id = 'b'"
+    ).run()
+    label('a', 'A')
+    label('b', 'A')
+    label('c', 'C')
+    db.prepare(
+      "UPDATE sessions SET started_at = '2026-10-30T09:59:00.000Z' WHERE session_id = 'c'"
+    ).run()
+    hour(H3, 'a')
+    hour(H2, 'b')
+    hour(H1, 'c')
+    expect(byKey(projectLastActivity(db)).map((r) => [r.project, r.first])).toEqual([
+      ['A', '2026-10-30T11:05:00.000Z'],
+      ['C', '2026-10-30T09:59:00.000Z']
+    ])
+  })
+})
+
+describe('projectSessionKeys', () => {
+  it('returns every session with its label, or its folder when it has no labels row', () => {
+    session('a', '/w/x')
+    session('b', '/w/y')
+    session('c', null)
+    label('a', 'App')
+    db.prepare("UPDATE projects SET name = 'Renamed' WHERE name = 'App'").run()
+    const rows = projectSessionKeys(db).sort((x, y) => x.session_id.localeCompare(y.session_id))
+    expect(rows).toEqual([
+      { session_id: 'a', project: 'Renamed', cwd: null },
+      { session_id: 'b', project: null, cwd: '/w/y' },
+      { session_id: 'c', project: null, cwd: null }
+    ])
+  })
+})
+
+describe('projectSessionFacts', () => {
+  it('reads the title override, task, rating, metrics cost and measures of the given sessions', () => {
+    db.prepare(
+      `INSERT INTO sessions (session_id, cwd, title, started_at, measured_api_duration_ms, measured_lines_added,
+         measured_lines_removed, source_path) VALUES ('a', '/w/a', 'Imported', '2026-10-30T10:00:00.000Z', 5000, 7, 3, 'p')`
+    ).run()
+    session('b')
+    session('c')
+    label('a', 'A')
+    const task = Number(db.prepare("INSERT INTO tasks (name) VALUES ('T1')").run().lastInsertRowid)
+    db.prepare(
+      "UPDATE session_labels SET title_override = 'Mine', task_id = ?, rating = 4 WHERE session_id = 'a'"
+    ).run(task)
+    db.prepare(
+      "INSERT INTO session_metrics (session_id, cost_micro_usd, computed_at) VALUES ('a', 900, ?)"
+    ).run(NOWISO)
+    const rows = projectSessionFacts(db, ['a', 'b']).sort((x, y) =>
+      x.session_id.localeCompare(y.session_id)
+    )
+    expect(rows).toEqual([
+      {
+        session_id: 'a',
+        title: 'Mine',
+        started_at: '2026-10-30T10:00:00.000Z',
+        task: 'T1',
+        rating: 4,
+        cost: 900,
+        api_ms: 5000,
+        lines_added: 7,
+        lines_removed: 3
+      },
+      {
+        session_id: 'b',
+        title: null,
+        started_at: null,
+        task: null,
+        rating: null,
+        cost: null,
+        api_ms: null,
+        lines_added: null,
+        lines_removed: null
+      }
+    ])
+  })
+})
+
+describe('projectRollupRows', () => {
+  it('keeps the given sessions in [lo, hi] (hour_start = hi included) and keeps NULLs', () => {
+    session('a')
+    session('b')
+    hour(H1, 'a')
+    hour(H2, 'a', { cost: null, tin: null })
+    hour(H3, 'a')
+    hour(H2, 'b')
+    const rows = projectRollupRows(db, { ids: ['a'], lo: H1, hi: H2 }).sort((x, y) =>
+      x.h.localeCompare(y.h)
+    )
+    expect(rows.map((r) => [r.session_id, r.h, r.cost, r.ti])).toEqual([
+      ['a', H1, 100, 10],
+      ['a', H2, null, null]
+    ])
+    expect(rows[0]).toMatchObject({
+      model: 'claude-sonnet-5-5',
+      unpriced: 0,
+      incomplete: 0,
+      tout: 5,
+      tcr: 1,
+      tcc: 0
+    })
   })
 })
 

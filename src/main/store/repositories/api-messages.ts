@@ -1,4 +1,5 @@
 import type Database from 'better-sqlite3'
+import { SESSION_IDS_IN, idsParam } from './ids'
 
 /** True when any API message is stored. */
 export const hasMessages = (db: Database.Database): boolean =>
@@ -37,15 +38,32 @@ export interface SessionResponseRow {
   occurred_at: string | null
 }
 
+const RESPONSE_COLUMNS = `message_id, agent_id, model, skill, effort, input_tokens, output_tokens,
+  cache_read_tokens, cache_creation_tokens, thinking_tokens, cost_status, derived_cost_micro_usd, occurred_at`
+
 /** The API messages of one session, in time order. */
 export const sessionResponses = (db: Database.Database, sessionId: string): SessionResponseRow[] =>
   db
     .prepare(
-      `SELECT message_id, agent_id, model, skill, effort, input_tokens, output_tokens, cache_read_tokens,
-              cache_creation_tokens, thinking_tokens, cost_status, derived_cost_micro_usd, occurred_at
+      `SELECT ${RESPONSE_COLUMNS}
        FROM api_messages WHERE session_id = ? ORDER BY occurred_at, message_id`
     )
     .all(sessionId) as SessionResponseRow[]
+
+export type SessionsResponseRow = SessionResponseRow & { session_id: string }
+
+/** The API messages of the given sessions, by session then in time order (whole sessions, any time). */
+export const responsesOfSessions = (
+  db: Database.Database,
+  sessionIds: readonly string[]
+): SessionsResponseRow[] =>
+  db
+    .prepare(
+      `SELECT session_id, ${RESPONSE_COLUMNS}
+       FROM api_messages WHERE session_id IN (${SESSION_IDS_IN})
+       ORDER BY session_id, occurred_at, message_id`
+    )
+    .all({ ids: idsParam(sessionIds) }) as SessionsResponseRow[]
 
 /** How many API messages of the session came from a subagent. */
 export const subagentMessageCount = (db: Database.Database, sessionId: string): number =>

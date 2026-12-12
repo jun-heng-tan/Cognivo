@@ -1,4 +1,5 @@
 import type Database from 'better-sqlite3'
+import { SESSION_IDS_IN, idsParam } from './ids'
 
 // Per-project reads for the Overview and the Projects page. A session's project is its label
 // (session_labels → projects). A session with no labels row yet comes back with project = NULL and its
@@ -81,14 +82,20 @@ export const projectRatings = (
     .all(p) as ProjectRatingRow[]
 
 export interface ProjectLastActivityRow extends ProjectKeyRow {
+  /** Earliest session start, else rollup hour. */
+  first: string
   last: string
 }
 
-/** Latest activity per project over sessions with usage, any time: the session end, else the rollup hour. */
+/**
+ * First and latest activity per project over sessions with usage, any time: the session start (first) or end
+ * (last), else the rollup hour.
+ */
 export const projectLastActivity = (db: Database.Database): ProjectLastActivityRow[] =>
   db
     .prepare(
-      `SELECT ${KEY}, MAX(COALESCE(s.ended_at, u.hour_start)) AS last ${ROLLUP_JOIN} ${GROUP}`
+      `SELECT ${KEY}, MIN(COALESCE(s.started_at, u.hour_start)) AS first,
+              MAX(COALESCE(s.ended_at, u.hour_start)) AS last ${ROLLUP_JOIN} ${GROUP}`
     )
     .all() as ProjectLastActivityRow[]
 
@@ -112,3 +119,73 @@ export const projectCatalog = (db: Database.Database): ProjectCatalogRow[] =>
        GROUP BY p.project_id`
     )
     .all() as ProjectCatalogRow[]
+
+export interface ProjectSessionKeyRow extends ProjectKeyRow {
+  session_id: string
+}
+
+/** Every stored session with its project key, decided exactly as in the grouping queries above. */
+export const projectSessionKeys = (db: Database.Database): ProjectSessionKeyRow[] =>
+  db
+    .prepare(`SELECT s.session_id, ${KEY} FROM sessions s ${LABEL_JOIN}`)
+    .all() as ProjectSessionKeyRow[]
+
+export interface ProjectSessionFactRow {
+  session_id: string
+  /** The user's title, else the imported one. */
+  title: string | null
+  started_at: string | null
+  task: string | null
+  rating: number | null
+  /** Whole-session cost from session_metrics (not limited to a range). */
+  cost: number | null
+  api_ms: number | null
+  lines_added: number | null
+  lines_removed: number | null
+}
+
+/** Labels and stored measures of the given sessions. */
+export const projectSessionFacts = (
+  db: Database.Database,
+  sessionIds: readonly string[]
+): ProjectSessionFactRow[] =>
+  db
+    .prepare(
+      `SELECT s.session_id, COALESCE(l.title_override, s.title) AS title, s.started_at, t.name AS task,
+              l.rating, m.cost_micro_usd AS cost, s.measured_api_duration_ms AS api_ms,
+              s.measured_lines_added AS lines_added, s.measured_lines_removed AS lines_removed
+       FROM sessions s
+       LEFT JOIN session_metrics m ON m.session_id = s.session_id
+       LEFT JOIN session_labels l ON l.session_id = s.session_id
+       LEFT JOIN tasks t ON t.task_id = l.task_id
+       WHERE s.session_id IN (${SESSION_IDS_IN})`
+    )
+    .all({ ids: idsParam(sessionIds) }) as ProjectSessionFactRow[]
+
+export interface ProjectRollupRow {
+  session_id: string
+  h: string
+  model: string
+  cost: number | null
+  unpriced: number
+  incomplete: number
+  ti: number | null
+  tout: number | null
+  tcr: number | null
+  tcc: number | null
+}
+
+/** The rollup rows of the given sessions in [lo, hi] by hour_start (the bound rule of projectUsage). */
+export const projectRollupRows = (
+  db: Database.Database,
+  p: { ids: readonly string[]; lo: string; hi: string }
+): ProjectRollupRow[] =>
+  db
+    .prepare(
+      `SELECT u.session_id, u.hour_start AS h, u.model_key AS model, u.cost_micro_usd AS cost,
+              u.unpriced_count AS unpriced, u.incomplete_count AS incomplete,
+              u.input_tokens AS ti, u.output_tokens AS tout,
+              u.cache_read_tokens AS tcr, u.cache_creation_tokens AS tcc
+       FROM usage_rollup u WHERE u.session_id IN (${SESSION_IDS_IN}) AND ${IN_RANGE}`
+    )
+    .all({ ids: idsParam(p.ids), lo: p.lo, hi: p.hi }) as ProjectRollupRow[]
