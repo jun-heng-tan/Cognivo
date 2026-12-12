@@ -21,7 +21,7 @@ Rules for every subagent prompt: run `graphify query "<question>"` before greppi
 
 | Phase | Status | Plan | Commit | Notes |
 |---|---|---|---|---|
-| 1. List backend + Overview on labels | not started | [phase-1-plan.md](phase-1-plan.md) | | |
+| 1. List backend + Overview on labels | implementing | [phase-1-plan.md](phase-1-plan.md) | | |
 | 2. List UI | not started | phase-2-plan.md | | |
 | 3. Detail backend | not started | phase-3-plan.md | | |
 | 4. Detail UI | not started | phase-4-plan.md | | |
@@ -36,6 +36,18 @@ Statuses: `not started` → `planning` → `plan approved` → `implementing` �
 | # | Phase | Decision | Why |
 |---|---|---|---|
 | OD1 | setup | Branch `feat/projects-page` created from `chore/code-clean-up` (HEAD `502b852`), carrying the untracked plan and `Skills_Restructure_Spec.md`. | User chose a new branch from the current one. |
+| OD2 | 1 | Previous period length is `hi − lo + 1` ms (hi inclusive), so a custom range's previous period keeps its first hour. | PD4's `hi − lo` drops one hour. |
+| OD3 | 1 | Last activity is shown even when the project has no usage in the range (other fields are dashes). | Spec §4: "whatever the range". |
+| OD4 | 1 | Last activity = `MAX(COALESCE(sessions.ended_at, hour_start))` over sessions with usage. | Exact time, matches Sessions. |
+| OD5 | 1 | Sessions with no labels row group under their folder name, merged with labels ignoring case (label spelling wins), as Sessions does. | PD1 is silent; keeps Overview stable. |
+| OD6 | 1 | Tokens are null (dash) when any of the four token kinds is unknown for the project. | Same rule as Sessions; avoids understated totals. |
+| OD7 | 1 | A null current cost hides the change with reason `partial`. Reason order: `all_time` → `partial` → `no_previous`. Change is a fraction (0.23 = +23%). | Spec §7.2 doesn't cover a null current cost. |
+| OD8 | 1 | Overview headline "Projects" now counts Unknown and unpriced-only projects. | Equals the list's rows with usage. Mention in PR. |
+| OD9 | 1 | Channels are added per phase (`projects:detail` in 3, `projects:export` in 5). | Registration test requires a handler for every contract channel. |
+| OD10 | 1 | Rating "n of m": m = sessions with usage in the range. | Matches the Sessions column. |
+| OD11 | 1 | A custom range's previous period across a DST change is equal length in ms, not whole local days. | Spec §2 defines it by length. |
+| OD12 | 1 | `projectHours` (one row per project × hour) accepted without a perf case for now. | Revisit if the list exceeds ~200 ms. |
+| OD13 | 1 | Helpers move to `dashboard/range.ts`; `projectName` moves to `domains/projects/name.ts`. | Avoids projects ↔ dashboard import cycle. |
 
 ## Open issues
 
