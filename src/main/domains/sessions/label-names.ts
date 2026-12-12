@@ -18,41 +18,36 @@ import type {
 } from '@shared/ipc-contract'
 import { parseInput } from '@shared/parse-input'
 import { nameOptions } from './detail'
-import { ID_OF, type NameTable } from './labels'
+import {
+  deleteNameRow,
+  insertKeptName,
+  nameUsageByName,
+  renameNameRow,
+  type NameTable,
+  type NameUsage as Hit
+} from '@main/store/repositories/labels'
+import { inTransaction } from '@main/store/transaction'
 
-/** The table of each kind and the table that links its names to sessions. */
-export const KIND_TABLES: Record<LabelKind, { table: NameTable; link: string }> = {
-  project: { table: 'projects', link: 'session_labels' },
-  taskType: { table: 'task_types', link: 'session_task_types' },
-  task: { table: 'tasks', link: 'session_labels' },
-  tag: { table: 'tags', link: 'session_tags' }
+/** The name table of each kind. */
+export const KIND_TABLES: Record<LabelKind, { table: NameTable }> = {
+  project: { table: 'projects' },
+  taskType: { table: 'task_types' },
+  task: { table: 'tasks' },
+  tag: { table: 'tags' }
 }
 
 type Outcome<R extends { ok: boolean }> = Exclude<R, { ok: false; error: 'no_consent' | 'busy' }>
 
-interface Hit {
-  id: number
-  sessions: number
-}
-
 export function listLabels(db: Database.Database): LabelSummary {
   const of = (kind: LabelKind): LabelSummary[LabelKind] => {
-    const { table, link } = KIND_TABLES[kind]
-    return nameOptions(db, table, ID_OF[table], link)
+    const { table } = KIND_TABLES[kind]
+    return nameOptions(db, table)
   }
   return { project: of('project'), taskType: of('taskType'), task: of('task'), tag: of('tag') }
 }
 
-function find(db: Database.Database, kind: LabelKind, label: string): Hit | undefined {
-  const { table, link } = KIND_TABLES[kind]
-  const id = ID_OF[table]
-  return db
-    .prepare(
-      `SELECT t.${id} AS id, (SELECT COUNT(*) FROM ${link} x WHERE x.${id} = t.${id}) AS sessions
-       FROM ${table} t WHERE t.name = ? COLLATE NOCASE`
-    )
-    .get(label) as Hit | undefined
-}
+const find = (db: Database.Database, kind: LabelKind, label: string): Hit | undefined =>
+  nameUsageByName(db, KIND_TABLES[kind].table, label)
 
 /** Returns the validated request, or null for anything else. */
 export const parseLabelAdd = (input: unknown): LabelAdd | null => parseInput(labelAddSchema, input)
@@ -65,36 +60,36 @@ export const parseLabelDelete = (input: unknown): LabelDelete | null =>
 
 /** Creates a name no session uses yet. It is kept until the user deletes it (plan D15). */
 export function addLabel(db: Database.Database, a: LabelAdd): Outcome<LabelAddResult> {
-  return db.transaction((): Outcome<LabelAddResult> => {
+  return inTransaction(db, (): Outcome<LabelAddResult> => {
     if (find(db, a.kind, a.name)) return { ok: false, error: 'exists' }
-    db.prepare(`INSERT INTO ${KIND_TABLES[a.kind].table} (name, kept) VALUES (?, 1)`).run(a.name)
+    insertKeptName(db, KIND_TABLES[a.kind].table, a.name)
     return { ok: true, name: a.name }
-  })()
+  })
 }
 
 /** Renames for every session using the name. Changing only the case of a name is allowed. */
 export function renameLabel(db: Database.Database, r: LabelRename): Outcome<LabelRenameResult> {
-  return db.transaction((): Outcome<LabelRenameResult> => {
+  return inTransaction(db, (): Outcome<LabelRenameResult> => {
     const hit = find(db, r.kind, r.from)
     if (!hit) return { ok: false, error: 'not_found' }
     const other = find(db, r.kind, r.to)
     if (other && other.id !== hit.id) return { ok: false, error: 'exists' }
     const { table } = KIND_TABLES[r.kind]
-    db.prepare(`UPDATE ${table} SET name = ? WHERE ${ID_OF[table]} = ?`).run(r.to, hit.id)
+    renameNameRow(db, table, hit.id, r.to)
     return { ok: true, name: r.to, sessions: hit.sessions }
-  })()
+  })
 }
 
 /** Deletes a name; the foreign keys take it off its sessions. A project in use is refused. */
 export function deleteLabel(db: Database.Database, d: LabelDelete): Outcome<LabelDeleteResult> {
-  return db.transaction((): Outcome<LabelDeleteResult> => {
+  return inTransaction(db, (): Outcome<LabelDeleteResult> => {
     const hit = find(db, d.kind, d.name)
     if (!hit) return { ok: false, error: 'not_found' }
     if (d.kind === 'project' && hit.sessions > 0)
       return { ok: false, error: 'in_use', sessions: hit.sessions }
     if (hit.sessions !== d.sessions) return { ok: false, error: 'changed', sessions: hit.sessions }
     const { table } = KIND_TABLES[d.kind]
-    db.prepare(`DELETE FROM ${table} WHERE ${ID_OF[table]} = ?`).run(hit.id)
+    deleteNameRow(db, table, hit.id)
     return { ok: true, sessions: hit.sessions }
-  })()
+  })
 }

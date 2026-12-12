@@ -7,6 +7,7 @@ import { open, realpath } from 'node:fs/promises'
 import { basename } from 'node:path'
 import { agentMetaPath, MAX_AGENT_META_BYTES } from '@main/domains/importer/import'
 import { parseAgentDescription } from '@main/domains/importer/parser'
+import { subagentSourcePaths } from '@main/store/repositories/source-files'
 import { inside, resolveRoots } from '@main/domains/transcript/locate'
 
 const MAX_DESCRIPTION = 300
@@ -35,12 +36,10 @@ export async function readSubagentDescriptions(
   sessionId: string,
   sourceRoots: string[]
 ): Promise<Record<string, string | null>> {
-  const files = db
-    .prepare("SELECT path FROM source_files WHERE session_id = ? AND kind = 'subagent'")
-    .all(sessionId) as { path: string }[]
+  const files = subagentSourcePaths(db, sessionId)
   const roots = await resolveRoots(sourceRoots)
   const out: Record<string, string | null> = {}
-  for (const { path } of files) {
+  for (const path of files) {
     const agentId = /^agent-(.+)\.jsonl$/.exec(basename(path))?.[1]
     if (agentId === undefined) continue
     // The same run can be under two sources; the first description found wins.

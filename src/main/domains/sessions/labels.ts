@@ -6,24 +6,28 @@ import { labelUpdateSchema } from '@shared/contract/labels.schema'
 import type { LabelUpdate } from '@shared/ipc-contract'
 import { parseInput } from '@shared/parse-input'
 import { projectName } from '@main/domains/dashboard/dashboard'
+import {
+  deleteUnusedNames,
+  ID_OF as STORE_ID_OF,
+  idForName,
+  type NameTable as StoreNameTable
+} from '@main/store/repositories/labels'
+import {
+  clearSessionLinks,
+  labelsRowInserter,
+  linkAdder,
+  unlabelledSessions,
+  upsertLabelsRow
+} from '@main/store/repositories/session-labels'
+import { sessionExists } from '@main/store/repositories/sessions'
+import { inTransaction } from '@main/store/transaction'
 
-export type NameTable = 'projects' | 'tasks' | 'tags' | 'task_types'
-export const ID_OF: Record<NameTable, string> = {
-  projects: 'project_id',
-  tasks: 'task_id',
-  tags: 'tag_id',
-  task_types: 'task_type_id'
-}
+export type NameTable = StoreNameTable
+export const ID_OF: Record<NameTable, string> = STORE_ID_OF
 
 /** The id for `name`, creating the row when no name matches ignoring case. */
-export function idFor(db: Database.Database, table: NameTable, name: string): number {
-  const id = ID_OF[table]
-  const hit = db
-    .prepare(`SELECT ${id} AS id FROM ${table} WHERE name = ? COLLATE NOCASE`)
-    .get(name) as { id: number } | undefined
-  if (hit) return hit.id
-  return Number(db.prepare(`INSERT INTO ${table} (name) VALUES (?)`).run(name).lastInsertRowid)
-}
+export const idFor = (db: Database.Database, table: NameTable, name: string): number =>
+  idForName(db, table, name)
 
 /**
  * Gives every session without labels the project named after its folder (spec §5, plan D1 and D12).
@@ -31,24 +35,15 @@ export function idFor(db: Database.Database, table: NameTable, name: string): nu
  * partly read, so a cancelled import does not pin it to "Unknown". Returns the number of rows created.
  */
 export function ensureDefaultLabels(db: Database.Database): number {
-  const rows = db
-    .prepare(
-      `SELECT s.session_id, s.cwd FROM sessions s
-       LEFT JOIN source_files f ON f.path = s.source_path
-       WHERE NOT EXISTS (SELECT 1 FROM session_labels l WHERE l.session_id = s.session_id)
-         AND NOT (s.cwd IS NULL AND f.bytes_read IS NOT NULL AND f.bytes_read < f.size_bytes)`
-    )
-    .all() as { session_id: string; cwd: string | null }[]
+  const rows = unlabelledSessions(db)
   if (rows.length === 0) return 0
-  const insert = db.prepare(
-    'INSERT OR IGNORE INTO session_labels (session_id, project_id) VALUES (?, ?)'
-  )
+  const insert = labelsRowInserter(db)
   let created = 0
-  db.transaction(() => {
+  inTransaction(db, () => {
     for (const r of rows) {
-      created += insert.run(r.session_id, idFor(db, 'projects', projectName(r.cwd))).changes
+      created += insert(r.session_id, idFor(db, 'projects', projectName(r.cwd)))
     }
-  })()
+  })
   return created
 }
 
@@ -57,29 +52,14 @@ export function ensureDefaultLabels(db: Database.Database): number {
  * added in Labels (kept = 1, plan D15). Returns the number removed.
  */
 export function pruneUnusedLabels(db: Database.Database): number {
-  return db.transaction(
+  return inTransaction(
+    db,
     () =>
-      db
-        .prepare(
-          'DELETE FROM projects WHERE project_id NOT IN (SELECT project_id FROM session_labels) AND kept = 0'
-        )
-        .run().changes +
-      db
-        .prepare(
-          'DELETE FROM tasks WHERE task_id NOT IN (SELECT task_id FROM session_labels WHERE task_id IS NOT NULL) AND kept = 0'
-        )
-        .run().changes +
-      db
-        .prepare(
-          'DELETE FROM tags WHERE tag_id NOT IN (SELECT tag_id FROM session_tags) AND kept = 0'
-        )
-        .run().changes +
-      db
-        .prepare(
-          'DELETE FROM task_types WHERE task_type_id NOT IN (SELECT task_type_id FROM session_task_types) AND kept = 0'
-        )
-        .run().changes
-  )()
+      deleteUnusedNames(db, 'projects') +
+      deleteUnusedNames(db, 'tasks') +
+      deleteUnusedNames(db, 'tags') +
+      deleteUnusedNames(db, 'task_types')
+  )
 }
 
 /** Default labels, then pruning. Run after every import and retention pass. */
@@ -102,19 +82,11 @@ export function updateSessionLabels(
   u: LabelUpdate,
   now: string = new Date().toISOString()
 ): 'ok' | 'not_found' {
-  return db.transaction((): 'ok' | 'not_found' => {
-    const exists = db.prepare('SELECT 1 FROM sessions WHERE session_id = ?').get(u.sessionId)
-    if (!exists) return 'not_found'
+  return inTransaction(db, (): 'ok' | 'not_found' => {
+    if (!sessionExists(db, u.sessionId)) return 'not_found'
     const projectId = idFor(db, 'projects', u.project)
     const taskId = u.task === null ? null : idFor(db, 'tasks', u.task)
-    db.prepare(
-      `INSERT INTO session_labels (session_id, title_override, project_id, task_id, rating, rating_note, updated_at)
-       VALUES (@sessionId, @title, @projectId, @taskId, @rating, @note, @now)
-       ON CONFLICT (session_id) DO UPDATE SET
-         title_override = excluded.title_override, project_id = excluded.project_id,
-         task_id = excluded.task_id, rating = excluded.rating, rating_note = excluded.rating_note,
-         updated_at = excluded.updated_at`
-    ).run({
+    upsertLabelsRow(db, {
       sessionId: u.sessionId,
       title: u.title,
       projectId,
@@ -123,15 +95,13 @@ export function updateSessionLabels(
       note: u.note,
       now
     })
-    db.prepare('DELETE FROM session_tags WHERE session_id = ?').run(u.sessionId)
-    const addTag = db.prepare('INSERT INTO session_tags (session_id, tag_id) VALUES (?, ?)')
-    for (const t of u.tags) addTag.run(u.sessionId, idFor(db, 'tags', t))
-    db.prepare('DELETE FROM session_task_types WHERE session_id = ?').run(u.sessionId)
-    const addType = db.prepare(
-      'INSERT INTO session_task_types (session_id, task_type_id) VALUES (?, ?)'
-    )
-    for (const t of u.taskTypes) addType.run(u.sessionId, idFor(db, 'task_types', t))
+    clearSessionLinks(db, 'tags', u.sessionId)
+    const addTag = linkAdder(db, 'tags')
+    for (const t of u.tags) addTag(u.sessionId, idFor(db, 'tags', t))
+    clearSessionLinks(db, 'task_types', u.sessionId)
+    const addType = linkAdder(db, 'task_types')
+    for (const t of u.taskTypes) addType(u.sessionId, idFor(db, 'task_types', t))
     pruneUnusedLabels(db)
     return 'ok'
-  })()
+  })
 }

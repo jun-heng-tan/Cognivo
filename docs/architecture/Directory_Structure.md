@@ -54,13 +54,14 @@ src/main/
     settings/          settings.json: consent, sources, retention, custom prices, last sync time
     sources/           Path rules, validation and status of each source
     transcript/        Builds a readable transcript from Claude's file (memory only, cached)
-  store/               Data access: database infrastructure, and (over time) the only place with SQL
+  store/               Data access: database infrastructure, and the only place with SQL in `main/`
     connection.ts      Opening connections (openStore, openReadOnly, openDrizzle)
     schema.ts          Drizzle schema, the single source of truth for tables
     migrate.ts         Versioned migrations and the newer-schema check
     reset.ts           Delete and recreate the database
     migrations/        Generated SQL (do not edit by hand; run npm run db:generate)
-    repositories/      Query modules, one file per table group (api-messages, stored-data-summary, ...)
+    transaction.ts     inTransaction and transactional: the only way domains open transactions
+    repositories/      Query modules, one file per table group (sessions, session-list, labels, rollups, activity, import-writer, ...)
   worker/              The import worker thread
     import-worker.ts   Worker entry: sequences import, reprice, recompute, retention, labels
     runner.ts          Main-side owner of the worker: start gating, status, cancel, shutdown
@@ -78,7 +79,7 @@ src/main/
 | `domains/` | other domains, `store/`, `@engine`, `@shared` | `electron`, `ipc/`, `app/`, `worker/` |
 | `store/` | `logging/`, `@shared`, `better-sqlite3`, `drizzle-orm` | domains, ipc |
 | `worker/` | `domains/`, `store/`, `@engine` | `electron` |
-| SQL calls (`prepare`, `transaction`, `exec`) | allowed in `store/` | elsewhere in `main/` and `analysis-engine/` (a listed set of existing files is exempt until finding 1 moves their queries) |
+| SQL calls (`prepare`, `transaction`, `exec`) | allowed in `store/` | elsewhere in `main/` and `analysis-engine/` (the 5 analysis-engine files that still hold SQL are exempt until finding 6) |
 
 ## Other `src` folders
 
@@ -160,7 +161,7 @@ docs/
 | An IPC channel handler | `src/main/ipc/<group>.ts`, registered in `ipc/index.ts`; contract in `src/shared/contract/<domain>.ts` |
 | Business logic for an existing feature | `src/main/domains/<domain>/` |
 | A new domain | `src/main/domains/<name>/` (one folder, 1 to 10 files), tests in `tests/backend/domains/<name>/` |
-| A SQL query | `src/main/store/repositories/` (new queries; existing ones move here domain by domain) |
+| A SQL query | `src/main/store/repositories/` (all SQL in `main/`; transactions via `store/transaction.ts`) |
 | A table or column | `src/main/store/schema.ts`, then `npm run db:generate` |
 | App start, window or shutdown code | `src/main/app/` |
 | Background job work | `src/main/worker/` |
@@ -172,7 +173,7 @@ docs/
 
 ## Known gaps (planned, not done)
 
-- SQL still lives in about 20 domain and engine files; they move into `store/repositories/` gradually (finding 1).
+- SQL still lives in 5 analysis-engine files (`price-messages`, `recompute-stale`, `reprice`, `session-metrics`, `usage-rollup`); they move behind `store/repositories/` with finding 6.
 - Domains have no `index.ts` public API yet (finding 10's convention); cross-domain imports reach into files.
 - `domains/sessions` imports helpers from `domains/dashboard` (finding 4).
 - About 135 files still import `@shared/ipc-contract` (the barrel) rather than `@shared/contract`; migrating them is optional and can be done gradually.

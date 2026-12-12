@@ -2,6 +2,7 @@
 // branches and compactions. Computed for one session on read, nothing cached. Read-only; no message text.
 // Token sums are NULL when any response lacks a count; costs sum priced and fallback responses (session-metrics rules).
 import type Database from 'better-sqlite3'
+import { sessionCompactions, turnBranchRows } from '@main/store/repositories/activity'
 import { attributeSkills, matchCalledSkills } from '@engine/skill-attribution'
 import { costOf, sumOrNull } from '@engine/session-metrics'
 import type {
@@ -213,13 +214,7 @@ function branchRows(
   sessionId: string,
   lastSeen: string | null
 ): { name: string; turns: number }[] {
-  const rows = db
-    .prepare(
-      `SELECT git_branch AS name, COUNT(*) AS turns FROM turns
-       WHERE session_id = ? AND git_branch IS NOT NULL
-       GROUP BY git_branch ORDER BY turns DESC, MAX(prompted_at) DESC`
-    )
-    .all(sessionId) as { name: string; turns: number }[]
+  const rows = turnBranchRows(db, sessionId)
   return lastSeen === null || rows.some((r) => r.name === lastSeen)
     ? rows
     : [...rows, { name: lastSeen, turns: 0 }]
@@ -233,17 +228,7 @@ export function sessionExtras(
   facts: SessionFacts
 ): Extras {
   const { responses, tools, runs } = facts
-  const compactions = db
-    .prepare(
-      `SELECT occurred_at, trigger, pre_tokens, post_tokens FROM compactions
-       WHERE session_id = ? ORDER BY occurred_at, compaction_id`
-    )
-    .all(sessionId) as {
-    occurred_at: string
-    trigger: string | null
-    pre_tokens: number | null
-    post_tokens: number | null
-  }[]
+  const compactions = sessionCompactions(db, sessionId)
 
   const skillOf = attributeSkills(
     responses.map((r) => ({ messageId: r.message_id, agentId: r.agent_id, skill: r.skill })),

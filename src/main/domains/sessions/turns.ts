@@ -3,6 +3,8 @@
 import type Database from 'better-sqlite3'
 import { attributeSkills } from '@engine/skill-attribution'
 import type { Figure, TurnFigureRow, TurnFigures } from '@shared/ipc-contract'
+import { compactionTurnIds } from '@main/store/repositories/activity'
+import { sessionExists } from '@main/store/repositories/sessions'
 import { loadSessionFacts } from './calls'
 import {
   costFigure,
@@ -17,8 +19,7 @@ import type { TurnInfo } from './figures'
 
 /** Turn figures for one session, or null when it does not exist. */
 export function turnFigures(db: Database.Database, sessionId: string): TurnFigures | null {
-  const exists = db.prepare('SELECT 1 FROM sessions WHERE session_id = ?').get(sessionId)
-  if (!exists) return null
+  if (!sessionExists(db, sessionId)) return null
   const facts = loadSessionFacts(db, sessionId)
   const { responses, tools, runs, turns } = facts
   const skillOf = attributeSkills(
@@ -26,13 +27,7 @@ export function turnFigures(db: Database.Database, sessionId: string): TurnFigur
     runs.map((r) => ({ agentId: r.agent_id, toolUseId: r.tool_use_id })),
     new Map(tools.map((t) => [t.tool_use_id, t.message_id]))
   )
-  const compacted = new Set(
-    (
-      db.prepare('SELECT turn_id FROM compactions WHERE session_id = ?').all(sessionId) as {
-        turn_id: string | null
-      }[]
-    ).map((c) => c.turn_id)
-  )
+  const compacted = new Set(compactionTurnIds(db, sessionId))
   const responsesIn = group(responses, (r) => facts.responseTurn.get(r.message_id) ?? null)
   const callsIn = group(tools, (t) => facts.callTurn.get(t.tool_use_id) ?? null)
   const runsIn = group(

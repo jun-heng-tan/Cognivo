@@ -2,6 +2,13 @@
 // Deletes only database rows; never touches any file on disk.
 import type Database from 'better-sqlite3'
 import { pruneUnusedLabels } from '@main/domains/sessions/labels'
+import {
+  countExpiredSessions,
+  deleteSessionsById,
+  expiredSessionIds
+} from '@main/store/repositories/sessions'
+import { deleteSourceFilesBySession } from '@main/store/repositories/source-files'
+import { transactional } from '@main/store/transaction'
 
 const DAY_MS = 86_400_000
 /** Stay well under SQLite's variable limit (999 on old builds). */
@@ -20,17 +27,12 @@ export function cutoffFor(days: number | null, now: number | Date = Date.now()):
   return { ms, iso: new Date(ms).toISOString() }
 }
 
-const EXPIRED = 'COALESCE(ended_at, started_at) < ?'
-
 /** How many sessions a cutoff would delete. Sessions with no timestamps are never counted. */
 export function previewRetention(
   db: Database.Database,
   cutoffIso: string
 ): { sessionsToDelete: number } {
-  const row = db
-    .prepare<[string], { n: number }>(`SELECT COUNT(*) AS n FROM sessions WHERE ${EXPIRED}`)
-    .get(cutoffIso)
-  return { sessionsToDelete: row?.n ?? 0 }
+  return { sessionsToDelete: countExpiredSessions(db, cutoffIso) }
 }
 
 export interface RetentionResult {
@@ -46,14 +48,9 @@ export function deleteSessions(
 ): RetentionResult {
   const size = Math.max(1, Math.min(batchSize, CHUNK))
   const out: RetentionResult = { sessionsDeleted: 0, fileRowsDeleted: 0 }
-  const tx = db.transaction((chunk: string[]) => {
-    const ph = chunk.map(() => '?').join(',')
-    out.fileRowsDeleted += db
-      .prepare(`DELETE FROM source_files WHERE session_id IN (${ph})`)
-      .run(...chunk).changes
-    out.sessionsDeleted += db
-      .prepare(`DELETE FROM sessions WHERE session_id IN (${ph})`)
-      .run(...chunk).changes
+  const tx = transactional(db, (chunk: string[]) => {
+    out.fileRowsDeleted += deleteSourceFilesBySession(db, chunk)
+    out.sessionsDeleted += deleteSessionsById(db, chunk)
   })
   for (let i = 0; i < ids.length; i += size) tx(ids.slice(i, i + size))
   return out
@@ -65,10 +62,7 @@ export function applyRetention(
   cutoffIso: string,
   opts: { batchSize?: number } = {}
 ): RetentionResult {
-  const ids = db
-    .prepare<[string], { session_id: string }>(`SELECT session_id FROM sessions WHERE ${EXPIRED}`)
-    .all(cutoffIso)
-    .map((r) => r.session_id)
+  const ids = expiredSessionIds(db, cutoffIso)
   const out = deleteSessions(db, ids, opts.batchSize ?? 500)
   if (out.sessionsDeleted > 0) pruneUnusedLabels(db)
   return out

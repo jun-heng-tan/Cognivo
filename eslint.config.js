@@ -75,25 +75,7 @@ const sqlOutsideStore = [
   'src/analysis-engine/recompute-stale.ts',
   'src/analysis-engine/reprice.ts',
   'src/analysis-engine/session-metrics.ts',
-  'src/analysis-engine/usage-rollup.ts',
-  'src/main/domains/dashboard/dashboard.ts',
-  'src/main/domains/dashboard/time.ts',
-  'src/main/domains/importer/import.ts',
-  'src/main/domains/importer/parser/classify.ts',
-  'src/main/ipc/pricing.ts',
-  'src/main/ipc/transcript.ts',
-  'src/main/domains/retention/index.ts',
-  'src/main/domains/sessions/bulk-edit.ts',
-  'src/main/domains/sessions/calls.ts',
-  'src/main/domains/sessions/detail.ts',
-  'src/main/domains/sessions/figures.ts',
-  'src/main/domains/sessions/label-names.ts',
-  'src/main/domains/sessions/labels.ts',
-  'src/main/domains/sessions/queries.ts',
-  'src/main/domains/sessions/subagent-descriptions.ts',
-  'src/main/domains/sessions/summary.ts',
-  'src/main/domains/sessions/turns.ts',
-  'src/main/domains/transcript/locate.ts'
+  'src/analysis-engine/usage-rollup.ts'
 ]
 
 // ipc/ files that still read from store/repositories directly (finding 2). Remove a file from this

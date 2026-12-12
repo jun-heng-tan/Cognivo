@@ -7,6 +7,8 @@ import { open, realpath } from 'node:fs/promises'
 import type { FileHandle } from 'node:fs/promises'
 import { basename, sep } from 'node:path'
 import type { TranscriptMissingReason } from '@shared/ipc-contract'
+import { sessionSourcePath } from '@main/store/repositories/sessions'
+import { subagentSourcePaths } from '@main/store/repositories/source-files'
 
 export const inside = (path: string, root: string): boolean =>
   path.startsWith(root.endsWith(sep) ? root : root + sep)
@@ -63,10 +65,9 @@ export async function locateTranscript(
   sessionId: string,
   sourceRoots: string[]
 ): Promise<Located> {
-  const row = db.prepare('SELECT source_path FROM sessions WHERE session_id = ?').get(sessionId) as
-    { source_path: string } | undefined
-  if (!row) return { ok: false, reason: 'file_missing' }
-  return openInside(row.source_path, await resolveRoots(sourceRoots))
+  const sourcePath = sessionSourcePath(db, sessionId)
+  if (sourcePath === undefined) return { ok: false, reason: 'file_missing' }
+  return openInside(sourcePath, await resolveRoots(sourceRoots))
 }
 
 /** A subagent's history file: the stored `agent-<id>.jsonl` of the session; the first one that opens wins. */
@@ -76,12 +77,10 @@ export async function locateSubagent(
   agentId: string,
   sourceRoots: string[]
 ): Promise<Located> {
-  const files = db
-    .prepare("SELECT path FROM source_files WHERE session_id = ? AND kind = 'subagent'")
-    .all(sessionId) as { path: string }[]
+  const files = subagentSourcePaths(db, sessionId)
   const roots = await resolveRoots(sourceRoots)
   let last: Located = { ok: false, reason: 'file_missing' }
-  for (const { path } of files) {
+  for (const path of files) {
     if (basename(path) !== `agent-${agentId}.jsonl`) continue
     last = await openInside(path, roots)
     if (last.ok) return last

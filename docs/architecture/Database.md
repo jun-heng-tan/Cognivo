@@ -16,6 +16,8 @@ Related files:
 | `src/main/store/schema.ts`             | Table definitions                                 |
 | `src/main/store/connection.ts`                 | Opening connections (`openStore`, `openReadOnly`, `openDrizzle`) |
 | `src/main/store/migrate.ts`            | Migration runner and newer-version guard (`NewerSchemaError`) |
+| `src/main/store/transaction.ts`        | `inTransaction`, `transactional` (the only way domains open transactions) |
+| `src/main/store/repositories/*.ts`     | All SQL for `src/main`, one file per table group (see "Repositories and transactions") |
 | `src/main/store/repositories/stored-data-summary.ts`            | Stored-data summary (counts, size, oldest/newest activity) |
 | `src/main/store/reset.ts`              | `deleteDatabaseFiles`, `resetDatabase` (delete database) |
 | `src/main/app/boot.ts`                     | Opens the store or returns a recovery code        |
@@ -346,6 +348,16 @@ Prepared statements are created once per run and reused.
 - **Query safety:** always use bound parameters (`?` / `@name`). Never build SQL by concatenating strings, especially from anything that came over IPC.
 - **Validate at the edge:** the range value is checked against a fixed list (`parseDashboardRequest`) before any query runs.
 
+## Repositories and transactions
+
+All SQL in `src/main/` lives in `src/main/store/repositories/`. Domains hold logic only. Lint enforces this (`sqlOutsideStore` in `eslint.config.js`); only the analysis-engine files are exempt for now.
+
+- **One file per table group.** `sessions`, `session-list`, `session-labels`, `labels`, `rollups`, `activity`, `source-files`, `api-messages`, `import-writer`, `stored-data-summary`.
+- **Intent-named functions.** For example `sessionExists`, not `selectOne`. The connection is the first parameter (`db`).
+- **Pass kinds, not identifiers.** `labels.ts` takes a constrained `NameTable` value and maps it to table names inside `store/`. Never pass a table or column name in from a domain.
+- **Prepare once on hot paths.** `createImportWriter(db)` prepares the importer's statements once per run and returns functions that reuse them.
+- **Transactions.** Use `inTransaction(db, fn)` or `transactional(db, fn)` from `store/transaction.ts`. Nested calls are savepoints, and a throw rolls back. The domain owns the boundary: it decides which writes commit together.
+
 ## Working with the database in code
 
 Two styles are used; pick the one that fits.
@@ -422,6 +434,7 @@ Deleting the database from the app (Data and privacy, typed `DELETE`) runs `rese
 | Test                                | Covers                                                           |
 | ----------------------------------- | ---------------------------------------------------------------- |
 | `tests/backend/store/connection.test.ts`    | WAL and foreign keys on, migrations idempotent, rollback on failure, schema/migration drift |
+| `tests/backend/store/transaction.test.ts`, `tests/backend/store/repositories/{sessions,source-files,labels,import-writer}.test.ts` | Savepoints and rollback, repository queries, name tables, prepared import statements |
 | `tests/backend/domains/importer/importer.test.ts` | Idempotent re-import, resume from checkpoint, NULL handling      |
 | `tests/backend/analysis-engine/`, `tests/backend/domains/pricing/` | Derived tables, pricing, re-pricing |
 | `tests/backend/domains/dashboard/dashboard.test.ts` | Aggregation queries and range handling                           |

@@ -107,7 +107,9 @@ src/
       sources/         Path rules (resolve, validate), status of each source, default source
       retention/       Session-level retention: cutoff, preview, delete pass
     store/             Database: schema.ts, connection.ts, migrate.ts, reset.ts, migrations/*.sql,
-                       repositories/ (api-messages.ts, stored-data-summary.ts)
+                       transaction.ts, repositories/ (activity, api-messages,
+                       import-writer, labels, rollups, session-labels, session-list,
+                       sessions, source-files, stored-data-summary)
     worker/            The helper thread (import-worker.ts), its runner (runner.ts) and message types
     logging/           Logger that never records private content
   preload/index.ts     The window.api bridge
@@ -272,7 +274,8 @@ Do not send huge payloads or class instances over IPC; arguments are copied with
 - `main/domains/` is logic only: it cannot import `electron`, `main/ipc/`, `main/app/` or `main/worker/`.
 - `main/ipc/` cannot import `main/store/repositories/`; it calls a domain. Three files are still exempt (`ipcUsesRepositories` in `eslint.config.js`).
 - Files in `main/ipc/` cannot import each other. Shared handler helpers go in `ipc/guard.ts`. `ipc/index.ts` is the only file that composes them.
-- SQL (`prepare`, `transaction`, or `exec` with a string) belongs in `main/store/`. A fixed list of existing files in `eslint.config.js` (`sqlOutsideStore`) is still exempt. Remove a file from that list when its queries move to `store/repositories/`.
+- SQL (`prepare`, `transaction`, or `exec` with a string) belongs in `main/store/`. Only the 5 analysis-engine files listed in `eslint.config.js` (`sqlOutsideStore`) are still exempt, until finding 6 moves their queries behind `store/repositories/`.
+- Domains open transactions only through `main/store/transaction.ts` (`inTransaction`, `transactional`). Nested calls are savepoints, and a throw rolls back. The domain decides where the boundary sits.
 
 If you move a layer's folders, update the globs in `eslint.config.js` in the same change.
 

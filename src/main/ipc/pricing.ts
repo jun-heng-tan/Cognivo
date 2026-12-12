@@ -13,7 +13,7 @@ import { normalizeModelId } from '@shared/model-id'
 import type { ImportRunner } from '@main/worker/runner'
 import type { PricingService } from '@main/domains/pricing/service'
 import type { SettingsStore } from '@main/domains/settings/settings-store'
-import { hasMessages } from '@main/store/repositories/api-messages'
+import { hasMessages, unpricedModelRows } from '@main/store/repositories/api-messages'
 import { parseInput } from './guard'
 
 export interface PricingDeps {
@@ -29,18 +29,7 @@ const hasConsent = (settings: SettingsStore): boolean =>
 
 /** Models seen in stored data that the effective prices do not price exactly. */
 function detectedModels(deps: PricingDeps): DetectedModel[] {
-  const rows = deps.readDb
-    .prepare(
-      `SELECT model, cost_status AS status, priced_model AS pricedModel, COUNT(*) AS n
-       FROM api_messages WHERE cost_status IN ('unpriced','fallback')
-       GROUP BY model, cost_status, priced_model`
-    )
-    .all() as {
-    model: string | null
-    status: 'unpriced' | 'fallback'
-    pricedModel: string | null
-    n: number
-  }[]
+  const rows = unpricedModelRows(deps.readDb)
   // Overrides are keyed by normalised id, so dated or tagged variants group under it.
   const custom = new Set(Object.keys(deps.settings.getPricingSettings().overrides))
   const byModel = new Map<string, DetectedModel>()

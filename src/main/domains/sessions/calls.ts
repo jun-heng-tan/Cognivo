@@ -4,37 +4,23 @@
 import type Database from 'better-sqlite3'
 import { assignTurns } from '@engine/turn-assignment'
 import type { CallOutcome, CallPage, CallQuery, CallRow } from '@shared/ipc-contract'
+import {
+  sessionSubagentRuns,
+  sessionToolEvents,
+  sessionTurns
+} from '@main/store/repositories/activity'
+import { sessionResponses } from '@main/store/repositories/api-messages'
+import { sessionExists } from '@main/store/repositories/sessions'
 import { costFigure, group, mcpServerOf, responsesOf, unpricedCount } from './figures'
 import type { Response, Run, SessionFacts, Tool, TurnInfo } from './figures'
 import { subagentRows } from './summary'
 
 /** Reads one session once: its responses, calls, runs and turns, and the turn each response and call belongs to. */
 export function loadSessionFacts(db: Database.Database, sessionId: string): SessionFacts {
-  const responses = db
-    .prepare(
-      `SELECT message_id, agent_id, model, skill, effort, input_tokens, output_tokens, cache_read_tokens,
-              cache_creation_tokens, thinking_tokens, cost_status, derived_cost_micro_usd, occurred_at
-       FROM api_messages WHERE session_id = ? ORDER BY occurred_at, message_id`
-    )
-    .all(sessionId) as Response[]
-  const tools = db
-    .prepare(
-      `SELECT tool_use_id, message_id, agent_id, tool_name, is_error, human_rejected, permission_decision,
-              file_path_hash, skill_name, occurred_at, interrupted
-       FROM tool_events WHERE session_id = ?`
-    )
-    .all(sessionId) as Tool[]
-  const runs = db
-    .prepare('SELECT agent_id, agent_type, tool_use_id FROM subagent_runs WHERE session_id = ?')
-    .all(sessionId) as Run[]
-  const turns = (
-    db
-      .prepare(
-        `SELECT turn_id, prompted_at, duration_ms FROM turns WHERE session_id = ?
-         ORDER BY prompted_at, rowid`
-      )
-      .all(sessionId) as Omit<TurnInfo, 'number'>[]
-  ).map((t, i) => ({ ...t, number: i + 1 }))
+  const responses = sessionResponses(db, sessionId) as Response[]
+  const tools = sessionToolEvents(db, sessionId) as Tool[]
+  const runs = sessionSubagentRuns(db, sessionId) as Run[]
+  const turns = sessionTurns(db, sessionId).map((t, i) => ({ ...t, number: i + 1 })) as TurnInfo[]
 
   const { responseTurn, callTurn } = assignTurns(
     turns.map((t) => ({ turnId: t.turn_id, promptedAt: t.prompted_at })),
@@ -144,8 +130,7 @@ export function listCalls(
   sessionId: string,
   query: CallQuery
 ): CallPage | null {
-  const exists = db.prepare('SELECT 1 FROM sessions WHERE session_id = ?').get(sessionId)
-  if (!exists) return null
+  if (!sessionExists(db, sessionId)) return null
   const facts = loadSessionFacts(db, sessionId)
   const all = callRows(facts)
   const rows = all.filter((r) => matches(r, query)).sort(comparator(query.sort))

@@ -9,6 +9,9 @@ import { buildTranscript } from './build'
 import type { Transcript } from './build'
 import { locateTranscript } from './locate'
 
+// The existence check lives in the store; ipc/ reaches it through this module, next to the eviction it triggers.
+export { sessionExists } from '@main/store/repositories/sessions'
+
 const MAX_ENTRIES = 2
 
 export type TranscriptResult =

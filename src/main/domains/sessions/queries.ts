@@ -3,16 +3,23 @@
 // NULL means "not available" and always sorts last, never as 0.
 import type Database from 'better-sqlite3'
 import { sessionListQuerySchema } from '@shared/contract/sessions.schema'
-import type {
-  SessionCard,
-  SessionListPage,
-  SessionListQuery,
-  SessionSort
-} from '@shared/ipc-contract'
+import type { SessionCard, SessionListPage, SessionListQuery } from '@shared/ipc-contract'
 import { SESSION_PAGE_SIZE } from '@shared/ipc-contract'
 import { parseInput } from '@shared/parse-input'
 import { matchCalledSkills } from '@engine/skill-attribution'
 import { projectName } from '@main/domains/dashboard/dashboard'
+import { calledSkillRows } from '@main/store/repositories/activity'
+import { pageSkills } from '@main/store/repositories/api-messages'
+import { allNames, tagNamesFor, taskTypeNamesFor } from '@main/store/repositories/labels'
+import type { SessionNameRow } from '@main/store/repositories/labels'
+import { knownModelKeys } from '@main/store/repositories/rollups'
+import {
+  countSessions,
+  listSessionRows,
+  projectNames,
+  unlabelledCwds
+} from '@main/store/repositories/session-list'
+import type { CwdMatch, SessionListFilter } from '@main/store/repositories/session-list'
 import { addDays, defaultTimeZone, localMidnight, parseYmd } from '@main/domains/dashboard/time'
 
 export interface SessionListOptions {
@@ -22,49 +29,6 @@ export interface SessionListOptions {
 /** Returns the validated query, or null for anything else. */
 export function parseSessionListQuery(input: unknown): SessionListQuery | null {
   return parseInput(sessionListQuerySchema, input)
-}
-
-const TOTAL_TOKENS =
-  '(m.total_input_tokens + m.total_output_tokens + m.total_cache_read_tokens + m.total_cache_creation_tokens)'
-
-const SORT_EXPR: Record<SessionSort, string> = {
-  start: 's.started_at',
-  cost: 'm.cost_micro_usd',
-  tokens: TOTAL_TOKENS,
-  errors: 'm.error_count',
-  rating: 'l.rating'
-}
-
-const placeholders = (n: number): string => Array.from({ length: n }, () => '?').join(', ')
-
-/** `cwd IN (…)`, plus `cwd IS NULL` when "Unknown" applies; a clause that matches nothing when neither does. */
-function cwdClause(cwds: string[], includeNull: boolean, params: unknown[]): string {
-  const parts: string[] = []
-  if (cwds.length > 0) {
-    parts.push(`s.cwd IN (${placeholders(cwds.length)})`)
-    params.push(...cwds)
-  }
-  if (includeNull) parts.push('s.cwd IS NULL')
-  return parts.length > 0 ? `(${parts.join(' OR ')})` : '0'
-}
-
-interface Row {
-  session_id: string
-  title: string | null
-  cwd: string | null
-  project: string | null
-  rating: number | null
-  task: string | null
-  git_branch: string | null
-  started_at: string | null
-  ended_at: string | null
-  has_metrics: number | null
-  cost: number | null
-  cost_reason: string | null
-  uncosted: number | null
-  tokens: number | null
-  errs: number | null
-  errs_reason: string | null
 }
 
 export function durationOf(start: string | null, end: string | null): SessionCard['durationMs'] {
@@ -84,168 +48,67 @@ export function listSessions(
 
   // The project is the user's label (created from the folder name after import). A session without labels
   // yet falls back to its folder name: resolve those names to the cwds that carry them.
-  const unlabelledCwds = (
-    db
-      .prepare(
-        `SELECT DISTINCT s.cwd FROM sessions s
-         WHERE NOT EXISTS (SELECT 1 FROM session_labels l WHERE l.session_id = s.session_id)`
-      )
-      .all() as { cwd: string | null }[]
-  ).map((r) => r.cwd)
+  const unlabelled = unlabelledCwds(db)
   const projectOf = (cwd: string | null): string => projectName(cwd)
-  const labelled = (db.prepare('SELECT name FROM projects').all() as { name: string }[]).map(
-    (r) => r.name
-  )
-  const projects = [...new Set([...labelled, ...unlabelledCwds.map(projectOf)])].sort((a, b) =>
+  const projects = [...new Set([...projectNames(db), ...unlabelled.map(projectOf)])].sort((a, b) =>
     a.localeCompare(b)
   )
 
-  const where: string[] = []
-  const params: unknown[] = []
+  /** The unlabelled sessions whose folder's project name passes `test`. */
+  const fallbackFor = (test: (name: string) => boolean): CwdMatch => ({
+    cwds: unlabelled.filter((c): c is string => c !== null && test(projectOf(c))),
+    includeNull: test(projectOf(null))
+  })
 
-  /** Sessions whose project name passes `test`; `labelSql` matches the labelled ones. */
-  const projectClause = (
-    labelSql: string,
-    labelParams: unknown[],
-    test: (name: string) => boolean,
-    out: unknown[]
-  ): string => {
-    const hits = unlabelledCwds.filter((c): c is string => c !== null && test(projectOf(c)))
-    out.push(...labelParams)
-    const fallback = cwdClause(hits, test(projectOf(null)), out)
-    return `(${labelSql} OR (l.session_id IS NULL AND ${fallback}))`
-  }
-
-  if (q.projects.length > 0) {
-    const wanted = new Set(q.projects.map((n) => n.toLowerCase()))
-    where.push(
-      projectClause(
-        `p.name COLLATE NOCASE IN (${placeholders(q.projects.length)})`,
-        q.projects,
-        (n) => wanted.has(n.toLowerCase()),
-        params
-      )
-    )
-  }
-
+  const wanted = new Set(q.projects.map((n) => n.toLowerCase()))
   const term = q.search.trim()
-  if (term.length > 0) {
-    const lower = term.toLowerCase()
-    const like = `%${term.replace(/[\\%_]/g, (c) => `\\${c}`)}%`
-    const projectParams: unknown[] = []
-    const projectMatch = projectClause(
-      "p.name LIKE ? ESCAPE '\\'",
-      [like],
-      (n) => n.toLowerCase().includes(lower),
-      projectParams
-    )
-    where.push(
-      `(COALESCE(l.title_override, s.title) LIKE ? ESCAPE '\\' OR ${projectMatch}
-        OR t.name LIKE ? ESCAPE '\\' OR l.rating_note LIKE ? ESCAPE '\\'
-        OR EXISTS (SELECT 1 FROM session_tags x JOIN tags g ON g.tag_id = x.tag_id
-                   WHERE x.session_id = s.session_id AND g.name LIKE ? ESCAPE '\\'))`
-    )
-    params.push(like, ...projectParams, like, like, like)
-  }
-
-  if (q.models.length > 0) {
-    where.push(
-      `EXISTS (SELECT 1 FROM usage_rollup u WHERE u.session_id = s.session_id
-               AND u.model_key IN (${placeholders(q.models.length)}))`
-    )
-    params.push(...q.models)
-  }
-
-  if (q.taskTypes.length > 0) {
-    where.push(
-      `EXISTS (SELECT 1 FROM session_task_types x JOIN task_types k ON k.task_type_id = x.task_type_id
-               WHERE x.session_id = s.session_id
-                 AND k.name COLLATE NOCASE IN (${placeholders(q.taskTypes.length)}))`
-    )
-    params.push(...q.taskTypes)
-  }
-  if (q.tags.length > 0) {
-    where.push(
-      `EXISTS (SELECT 1 FROM session_tags x JOIN tags g ON g.tag_id = x.tag_id
-               WHERE x.session_id = s.session_id
-                 AND g.name COLLATE NOCASE IN (${placeholders(q.tags.length)}))`
-    )
-    params.push(...q.tags)
-  }
-  if (q.tasks.length > 0) {
-    where.push(`t.name COLLATE NOCASE IN (${placeholders(q.tasks.length)})`)
-    params.push(...q.tasks)
-  }
-  if (q.rating === 'not_rated') {
-    where.push('l.rating IS NULL')
-  } else if (q.rating !== null) {
-    where.push('l.rating BETWEEN ? AND ?')
-    params.push(q.rating.min, q.rating.max)
-  }
-
+  const lower = term.toLowerCase()
   const from = parseYmd(q.from)
   const to = parseYmd(q.to)
-  if (from !== null) {
-    where.push('s.started_at >= ?')
-    params.push(new Date(localMidnight(from, tz)).toISOString())
-  }
-  if (to !== null) {
-    where.push('s.started_at < ?')
-    params.push(new Date(localMidnight(addDays(to, 1), tz)).toISOString())
+  const filter: SessionListFilter = {
+    projects:
+      q.projects.length > 0
+        ? { names: q.projects, fallback: fallbackFor((n) => wanted.has(n.toLowerCase())) }
+        : null,
+    search:
+      term.length > 0
+        ? {
+            like: `%${term.replace(/[\\%_]/g, (c) => `\\${c}`)}%`,
+            projectFallback: fallbackFor((n) => n.toLowerCase().includes(lower))
+          }
+        : null,
+    models: q.models,
+    taskTypes: q.taskTypes,
+    tags: q.tags,
+    tasks: q.tasks,
+    rating: q.rating,
+    from: from !== null ? new Date(localMidnight(from, tz)).toISOString() : null,
+    to: to !== null ? new Date(localMidnight(addDays(to, 1), tz)).toISOString() : null
   }
 
-  const whereSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''
-  const fromSql = `FROM sessions s
-    LEFT JOIN session_metrics m ON m.session_id = s.session_id
-    LEFT JOIN session_labels l ON l.session_id = s.session_id
-    LEFT JOIN projects p ON p.project_id = l.project_id
-    LEFT JOIN tasks t ON t.task_id = l.task_id
-    ${whereSql}`
-
-  const total = (db.prepare(`SELECT COUNT(*) AS n ${fromSql}`).get(...params) as { n: number }).n
+  const total = countSessions(db, filter)
   const pageCount = Math.max(1, Math.ceil(total / SESSION_PAGE_SIZE))
   const page = Math.min(q.page, pageCount)
-  const key = SORT_EXPR[q.sort]
 
-  const rows = db
-    .prepare(
-      `SELECT s.session_id, COALESCE(l.title_override, s.title) AS title, s.cwd, p.name AS project,
-              l.rating, t.name AS task,
-              COALESCE((SELECT u.git_branch FROM turns u
-                        WHERE u.session_id = s.session_id AND u.git_branch IS NOT NULL
-                        GROUP BY u.git_branch ORDER BY COUNT(*) DESC, MAX(u.prompted_at) DESC LIMIT 1),
-                       s.git_branch) AS git_branch, s.started_at, s.ended_at,
-              m.session_id IS NOT NULL AS has_metrics,
-              m.cost_micro_usd AS cost, m.cost_reason, m.uncosted_message_count AS uncosted,
-              ${TOTAL_TOKENS} AS tokens, m.error_count AS errs, m.error_count_reason AS errs_reason
-       ${fromSql}
-       ORDER BY ${key} IS NULL, ${key} DESC, s.started_at IS NULL, s.started_at DESC, s.session_id
-       LIMIT ? OFFSET ?`
-    )
-    .all(...params, SESSION_PAGE_SIZE, (page - 1) * SESSION_PAGE_SIZE) as Row[]
+  const rows = listSessionRows(
+    db,
+    filter,
+    q.sort,
+    SESSION_PAGE_SIZE,
+    (page - 1) * SESSION_PAGE_SIZE
+  )
 
   // Skills for this page only: attributed ones, most used first, then called ones with no attributed response.
   const skills = new Map<string, string[]>()
   if (rows.length > 0) {
-    for (const r of db
-      .prepare(
-        `SELECT session_id, skill FROM api_messages
-         WHERE session_id IN (${placeholders(rows.length)}) AND skill IS NOT NULL
-         GROUP BY session_id, skill ORDER BY session_id, COUNT(*) DESC, skill`
-      )
-      .all(...rows.map((r) => r.session_id)) as { session_id: string; skill: string }[]) {
+    const ids = rows.map((r) => r.session_id)
+    for (const r of pageSkills(db, ids)) {
       const list = skills.get(r.session_id) ?? []
       list.push(r.skill)
       skills.set(r.session_id, list)
     }
     const called = new Map<string, string[]>()
-    for (const r of db
-      .prepare(
-        `SELECT session_id, skill_name FROM tool_events
-         WHERE session_id IN (${placeholders(rows.length)}) AND skill_name IS NOT NULL
-         GROUP BY session_id, skill_name ORDER BY session_id, COUNT(*) DESC, skill_name`
-      )
-      .all(...rows.map((r) => r.session_id)) as { session_id: string; skill_name: string }[]) {
+    for (const r of calledSkillRows(db, ids)) {
       called.set(r.session_id, [...(called.get(r.session_id) ?? []), r.skill_name])
     }
     for (const [id, names] of called) {
@@ -255,40 +118,24 @@ export function listSessions(
     }
   }
 
-  const models = (
-    db
-      .prepare(
-        "SELECT DISTINCT model_key FROM usage_rollup WHERE model_key <> 'unknown' ORDER BY model_key"
-      )
-      .all() as { model_key: string }[]
-  ).map((r) => r.model_key)
+  const models = knownModelKeys(db)
 
   // Task types and tags for this page only, alphabetical.
   const pageIds = rows.map((r) => r.session_id)
-  const namesFor = (sql: string): Map<string, string[]> => {
+  const namesFor = (
+    read: (db: Database.Database, ids: string[]) => SessionNameRow[]
+  ): Map<string, string[]> => {
     const out = new Map<string, string[]>()
     if (pageIds.length === 0) return out
-    for (const r of db.prepare(sql).all(...pageIds) as { session_id: string; name: string }[]) {
+    for (const r of read(db, pageIds)) {
       const list = out.get(r.session_id) ?? []
       list.push(r.name)
       out.set(r.session_id, list)
     }
     return out
   }
-  const typesOf = namesFor(
-    `SELECT x.session_id, k.name FROM session_task_types x JOIN task_types k ON k.task_type_id = x.task_type_id
-     WHERE x.session_id IN (${placeholders(pageIds.length)}) ORDER BY k.name COLLATE NOCASE`
-  )
-  const tagsOf = namesFor(
-    `SELECT x.session_id, g.name FROM session_tags x JOIN tags g ON g.tag_id = x.tag_id
-     WHERE x.session_id IN (${placeholders(pageIds.length)}) ORDER BY g.name COLLATE NOCASE`
-  )
-  const allNames = (table: string): string[] =>
-    (
-      db.prepare(`SELECT name FROM ${table} ORDER BY name COLLATE NOCASE`).all() as {
-        name: string
-      }[]
-    ).map((r) => r.name)
+  const typesOf = namesFor(taskTypeNamesFor)
+  const tagsOf = namesFor(tagNamesFor)
 
   const items: SessionCard[] = rows.map((r) => {
     const computed = r.has_metrics === 1
@@ -336,9 +183,9 @@ export function listSessions(
     options: {
       projects,
       models,
-      tasks: allNames('tasks'),
-      tags: allNames('tags'),
-      taskTypes: allNames('task_types')
+      tasks: allNames(db, 'tasks'),
+      tags: allNames(db, 'tags'),
+      taskTypes: allNames(db, 'task_types')
     }
   }
 }

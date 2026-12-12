@@ -12,6 +12,7 @@ Project context: `.chiron-context.md`.
 ## Architectural rules
 
 - **One owner.** Only the main process opens the database. The renderer gets data through typed IPC and never computes money or health values itself.
+- **All SQL lives in `src/main/store/`.** One repository per table group in `store/repositories/`, with intent-named functions that take `db` first. Domains are logic only and never pass raw table or column names. Open transactions through `store/transaction.ts` (`inTransaction`, `transactional`); the domain owns the boundary. Lint enforces this (`sqlOutsideStore`).
 - **Read-only on source data.** The importer reads Claude Code's history files and never writes to them.
 - **Store metrics, not content.** Conversation text, thinking blocks, tool output, and raw request payloads stay out of the database by default (spec §7). Keep only the counts, timestamps, and labels the product needs.
 - **Derived data is rebuildable.** Anything computed from imported data can be recomputed from it. That makes schema changes cheaper, and it means a bug in analysis is fixed by recomputing, not by migrating.

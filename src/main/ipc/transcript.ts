@@ -18,7 +18,7 @@ import { matchesTurn } from '@shared/turn-filter'
 import type { ScopedLogger } from '@main/logging/logger'
 import type { SettingsStore } from '@main/domains/settings/settings-store'
 import { findInTranscript, resolveSubagents } from '@main/domains/transcript/build'
-import { evictSession, getTranscript } from '@main/domains/transcript/cache'
+import { evictSession, getTranscript, sessionExists } from '@main/domains/transcript/cache'
 import { granted, parseOrThrow } from './guard'
 
 const INVALID = 'Invalid transcript query'
@@ -46,9 +46,9 @@ export interface TranscriptDeps {
 
 /** True when the session is stored. A session that is gone (retention, delete) also drops its cache. */
 function exists(db: Database.Database, sessionId: string): boolean {
-  const row = db.prepare('SELECT 1 FROM sessions WHERE session_id = ?').get(sessionId)
-  if (!row) evictSession(sessionId)
-  return row !== undefined
+  const found = sessionExists(db, sessionId)
+  if (!found) evictSession(sessionId)
+  return found
 }
 
 export async function handleTranscriptTurns(

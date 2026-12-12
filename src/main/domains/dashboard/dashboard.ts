@@ -1,6 +1,16 @@
 // Read-only dashboard aggregation. Pure: takes a better-sqlite3 connection, a clock and a time zone.
 // All SQL uses bound parameters. Money is integer micro-dollars; NULL means "not available", never 0.
 import type Database from 'better-sqlite3'
+import { toolErrorCounts } from '@main/store/repositories/activity'
+import {
+  costByCwd,
+  costPerHour,
+  firstRollupHour,
+  rollupCwds,
+  rollupTotals,
+  tokenTotals,
+  usageByModel
+} from '@main/store/repositories/rollups'
 import { dashboardSelectionSchema } from '@shared/contract/dashboard.schema'
 import { parseInput } from '@shared/parse-input'
 import type {
@@ -115,9 +125,7 @@ function resolveBounds(
     const n = range === '7d' ? 7 : 30
     return { fromMs: localMidnight(addDays(today, -(n - 1)), tz), toMs: nowMs, granularity: 'day' }
   }
-  const row = db.prepare('SELECT MIN(hour_start) AS first FROM usage_rollup').get() as {
-    first: string | null
-  }
+  const row = { first: firstRollupHour(db) }
   const first = row.first === null ? NaN : Date.parse(row.first)
   if (Number.isNaN(first)) return { fromMs: null, toMs: nowMs, granularity: 'day' }
   const span = dayDiff(localYmd(first, tz), today) + 1
@@ -179,12 +187,7 @@ export function getDashboardData(
   // --- cost: derived per message, summed straight from the rollup (NULL when nothing in the bucket is priced)
   const keys = bucketKeys(bounds, tz)
   const sums = new Map<string, number>()
-  for (const r of db
-    .prepare(
-      `SELECT hour_start AS h, SUM(cost_micro_usd) AS cost FROM usage_rollup
-       WHERE hour_start >= @lo AND hour_start <= @hi AND cost_micro_usd IS NOT NULL GROUP BY hour_start`
-    )
-    .all(p) as { h: string; cost: number }[]) {
+  for (const r of costPerHour(db, p)) {
     const k = keys.keyOf(Date.parse(r.h))
     sums.set(k, (sums.get(k) ?? 0) + r.cost)
   }
@@ -194,22 +197,7 @@ export function getDashboardData(
   }))
 
   // --- activity in range
-  const tot = db
-    .prepare(
-      `SELECT COUNT(*) AS n, COUNT(DISTINCT session_id) AS sessions,
-              SUM(cost_micro_usd) AS cost,
-              COUNT(DISTINCT CASE WHEN cost_micro_usd IS NOT NULL THEN session_id END) AS costSessions,
-              COALESCE(SUM(unpriced_count), 0) AS unpriced, COALESCE(SUM(incomplete_count), 0) AS incomplete
-       FROM usage_rollup WHERE hour_start >= @lo AND hour_start <= @hi`
-    )
-    .get(p) as {
-    n: number
-    sessions: number
-    cost: number | null
-    costSessions: number
-    unpriced: number
-    incomplete: number
-  }
+  const tot = rollupTotals(db, p)
   const spendReason = costReason(tot)
   const spend = {
     microUsd: tot.cost,
@@ -222,22 +210,11 @@ export function getDashboardData(
 
   // --- projects
   const allProjects = new Set<string>()
-  for (const r of db
-    .prepare(
-      `SELECT DISTINCT s.cwd AS cwd FROM usage_rollup u JOIN sessions s ON s.session_id = u.session_id
-       WHERE u.hour_start >= @lo AND u.hour_start <= @hi AND s.cwd IS NOT NULL`
-    )
-    .all(p) as { cwd: string }[]) {
+  for (const r of rollupCwds(db, p)) {
     allProjects.add(projectName(r.cwd))
   }
   const projectTotals = new Map<string, number>()
-  for (const r of db
-    .prepare(
-      `SELECT s.cwd AS cwd, SUM(u.cost_micro_usd) AS cost FROM usage_rollup u
-       JOIN sessions s ON s.session_id = u.session_id
-       WHERE u.hour_start >= @lo AND u.hour_start <= @hi AND u.cost_micro_usd IS NOT NULL GROUP BY s.cwd`
-    )
-    .all(p) as { cwd: string | null; cost: number }[]) {
+  for (const r of costByCwd(db, p)) {
     const name = projectName(r.cwd)
     projectTotals.set(name, (projectTotals.get(name) ?? 0) + r.cost)
   }
@@ -258,30 +235,7 @@ export function getDashboardData(
   }
 
   // --- models (tokens, requests and derived cost from the rollup)
-  const byModel = (
-    db
-      .prepare(
-        `SELECT model_key AS model, COUNT(*) AS n, SUM(request_count) AS reqs,
-                COUNT(DISTINCT session_id) AS sessions,
-                SUM(input_tokens) AS ti, SUM(output_tokens) AS [to],
-                SUM(cache_read_tokens) AS tr, SUM(cache_creation_tokens) AS tc, SUM(cost_micro_usd) AS cost,
-                SUM(unpriced_count) AS unpriced, SUM(incomplete_count) AS incomplete
-         FROM usage_rollup WHERE hour_start >= @lo AND hour_start <= @hi GROUP BY model_key`
-      )
-      .all(p) as {
-      model: string
-      n: number
-      reqs: number
-      sessions: number
-      ti: number | null
-      to: number | null
-      tr: number | null
-      tc: number | null
-      cost: number | null
-      unpriced: number
-      incomplete: number
-    }[]
-  )
+  const byModel = usageByModel(db, p)
     .map((r): DashboardModelRow => {
       const cost = r.cost
       const reason = costReason(r)
@@ -305,13 +259,7 @@ export function getDashboardData(
     )
 
   // --- token mix
-  const tk = db
-    .prepare(
-      `SELECT SUM(input_tokens) AS i, SUM(output_tokens) AS o, SUM(cache_creation_tokens) AS cc,
-              SUM(cache_read_tokens) AS cr
-       FROM usage_rollup WHERE hour_start >= @lo AND hour_start <= @hi`
-    )
-    .get(p) as { i: number | null; o: number | null; cc: number | null; cr: number | null }
+  const tk = tokenTotals(db, p)
   const slice = (
     kind: DashboardTokenSlice['kind'],
     tokens: number | null
@@ -324,12 +272,7 @@ export function getDashboardData(
   ]
 
   // --- tool error rate
-  const te = db
-    .prepare(
-      `SELECT COUNT(*) AS n, SUM(is_error) AS errs FROM tool_events
-       WHERE is_error IS NOT NULL AND occurred_at IS NOT NULL AND occurred_at >= @lo AND occurred_at <= @hi`
-    )
-    .get(p) as { n: number; errs: number | null }
+  const te = toolErrorCounts(db, p)
 
   return {
     range: { id: selection.range, fromIso, toIso, granularity: bounds.granularity, timeZone: tz },
