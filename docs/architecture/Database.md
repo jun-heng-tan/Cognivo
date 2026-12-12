@@ -436,7 +436,7 @@ Pattern: create a temp directory, `openStore(join(dir, 'x.db'))`, run the code, 
 1. Edit `schema.ts` (follow the conventions above: NULL semantics, micro-dollars, CHECK constraints, indexes for new query paths).
 2. Run `npm run db:generate` (pre-release) or add a numbered migration (post-release).
 3. Update the importer or analysis engine that writes the new data.
-4. Update dashboard queries and `ipc-contract.ts` types if the UI needs it.
+4. Update dashboard queries and `src/shared/contract/` types if the UI needs it.
 5. Add or update tests, including the NULL case.
 6. Delete your local dev database and run `npm run dev` to confirm a clean start.
 7. Run `npm test` and `npm run typecheck`.

@@ -136,7 +136,7 @@ Consent is `granted` only (revoked or outdated count as no consent).
 | Pure logic | `src/shared/pricing.ts` |
 | Loader, hash, service | `src/main/domains/pricing/index.ts`, `service.ts` |
 | Handlers | `src/main/ipc/pricing.ts`, registration in `src/main/ipc/index.ts` |
-| Channels and types | `src/shared/ipc-contract.ts` (`pricing*`, `PricingGetResult`, `PricingRow`, `PricingRules`, `DetectedModel`, `PricingRecalculateResult`) |
+| Channels and types | `src/shared/contract/pricing.ts` (`pricing*`, `PricingGetResult`, `PricingRow`, `PricingRules`, `DetectedModel`, `PricingRecalculateResult`) |
 | Settings | `src/main/domains/settings/settings-store.ts` |
 | Runner, worker | `src/main/worker/runner.ts` (`startRecalculate`), `src/main/worker/import-worker.ts`, `messages.ts`, `src/analysis-engine/reprice.ts` |
 | Wiring | `src/main/app/index.ts` (`getPricing`, `onPricedImport`, `onRecalculated`, `onDeleted`) |
@@ -154,6 +154,6 @@ Consent is `granted` only (revoked or outdated count as no consent).
 5. Keep overrides in `settings.json`, never in the database. Delete database clears `appliedHash` and keeps overrides.
 6. Never write overrides from the sanitised view. Only `setOverride`, `removeOverride` and `clearOverrides` change `pricing.overrides` on disk.
 7. When a new field changes `priceMessage`'s result, add it to `canonicalPricingJson`, or costs will not be marked out of date when it changes.
-8. If the shape of `PricingGetResult` or a result type changes, update `ipc-contract.ts`, the handler, the preload bridge, `lib/ipc.ts` and the tests together.
+8. If the shape of `PricingGetResult` or a result type changes, update `contract/pricing.ts`, the handler, the preload bridge, `lib/ipc.ts` and the tests together.
 9. Never show a path or message content on this page.
 10. Update the acceptance table in [Pricing_Spec.md](Pricing_Spec.md) and run `graphify update .`.

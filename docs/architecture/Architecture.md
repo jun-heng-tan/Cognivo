@@ -215,7 +215,7 @@ The window asks for one period: a preset (`{ range: 'today' | '7d' | '30d' | 'al
 
 ## How the parts talk
 
-`src/shared/ipc-contract.ts` is the single list of messages. It defines:
+`src/shared/contract/` is the single list of messages, with one file per domain (`sessions.ts`, `pricing.ts`, `labels.ts` and so on). `contract/index.ts` assembles them into one `IPC_CHANNELS` and one `Api`. `src/shared/ipc-contract.ts` re-exports that folder, so `@shared/ipc-contract` stays the one import path. It defines:
 
 - the message names (`IPC_CHANNELS`):
 
@@ -239,7 +239,7 @@ The window asks for one period: a preset (`{ range: 'today' | '7d' | '30d' | 'al
 
 All three sides import this one file. If a message is changed on one side only, the code will not compile. To add a message:
 
-1. Add the channel name to `IPC_CHANNELS`, the types, and a member on `Api` in `src/shared/ipc-contract.ts`.
+1. In the domain's file under `src/shared/contract/` (a new domain gets its own file), add the channel name to its `*Channels` object, the types, and a member on its `*Api` interface. A new domain file is also added to the spreads in `contract/index.ts`. Constants that other code needs at runtime (limits, option lists) go in `src/shared/<domain>.ts`, and `contract/index.ts` re-exports them.
 2. Write the handler logic in `src/main/ipc/<group>.ts`. Take `unknown`, validate, return typed data. Keep it free of `electron` imports so it is unit-testable.
 3. Register it in `src/main/ipc/index.ts` with `assertTrusted` as the first line.
 4. Implement it in `src/preload/index.ts`. TypeScript will error until you do, because `api: Api` must be complete.
@@ -290,7 +290,7 @@ Full detail is in [Database.md](Database.md). In short:
 
 | You are adding... | Put it in |
 | --- | --- |
-| A new message between window and backend | `shared/ipc-contract.ts`, `main/ipc/`, `preload/index.ts`, `renderer/src/lib/ipc.ts`. Decide whether it needs consent; database-touching handlers use `withDb` |
+| A new message between window and backend | `shared/contract/<domain>.ts`, `main/ipc/`, `preload/index.ts`, `renderer/src/lib/ipc.ts`. Decide whether it needs consent; database-touching handlers use `withDb` |
 | A new table or column | `main/store/schema.ts`, then run `npm run db:generate` (pre-release: this rewrites `0000_init.sql`; old local databases must be deleted) |
 | A new number calculated from imported data | `analysis-engine/`, called from `recompute-stale.ts` |
 | Support for a new history field | `domains/importer/parser/` first, then `domains/importer/import.ts` |

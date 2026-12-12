@@ -15,7 +15,7 @@ Scope: what the code in this repo does today for **Sync only**: the import runne
 
 ## 2. Data
 
-### 2.1 Run status (`ImportRunStatus`, `src/shared/ipc-contract.ts`)
+### 2.1 Run status (`ImportRunStatus`, `src/shared/contract/import.ts`)
 
 | Field | Meaning |
 |---|---|
@@ -457,7 +457,7 @@ Where the flag is raised is described in the producers' docs (source add/remove:
 | Reset shutdown | `src/main/store/reset.ts` |
 | Startup, dev override, quit | `src/main/app/index.ts` |
 | Settings | `src/main/domains/settings/settings-store.ts` |
-| Types and channels | `src/shared/ipc-contract.ts`, `src/preload/index.ts` |
+| Types and channels | `src/shared/contract/import.ts`, `src/preload/index.ts` |
 | Hook | `src/renderer/src/lib/useImportRun.ts` |
 | Overview, banners | `src/renderer/src/app/Shell.tsx` |
 | Sources page status | `src/renderer/src/features/settings/sources-sync/SourcesSync.tsx` |

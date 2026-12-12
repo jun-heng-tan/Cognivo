@@ -271,7 +271,7 @@ flowchart TD
 | Handlers | `src/main/ipc/diagnostics.ts`, `src/main/ipc/log.ts` |
 | Registration, `assertTrusted`, recovery set | `src/main/ipc/index.ts` (`registerCommonIpc`, `registerRecoveryIpc`), `src/main/ipc/guard.ts` (`withDb`) |
 | Logger, redaction, rotation | `src/main/logging/logger.ts`, `src/main/logging/main-logger.ts` |
-| Shared types | `src/shared/log-types.ts`, `src/shared/ipc-contract.ts` (`DiagnosticsInfo`, `LogWriteRequest`, channels) |
+| Shared types | `src/shared/log-types.ts`, `src/shared/contract/app.ts` (`DiagnosticsInfo`, channels), `src/shared/contract/log.ts` (`LogWriteRequest`) |
 | Preload | `src/preload/index.ts` |
 | Page | `src/renderer/src/features/settings/diagnostics/Diagnostics.tsx` |
 | Renderer error reporting | `src/renderer/src/main.tsx` |

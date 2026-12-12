@@ -95,6 +95,15 @@ Each module takes a raw `better-sqlite3` `Database` and writes its own queries a
 - Move domain constants into `src/shared/<domain>.ts`.
 - Callers keep one import path, and the single source of truth stays.
 
+**Status: done (2026-12-12).** Structure only; no channel, type or behaviour changed. Notes:
+- **Slices.** `src/shared/contract/` has `app`, `consent`, `import`, `log`, `dashboard`, `sources`, `data` (summary and retention), `pricing`, `labels` (including bulk edit), `sessions`, `calls`, `turn-figures` and `transcript`, plus `common.ts` for `CertaintyLabel`, `NullReason` and `Figure<T>`, which several slices share. Each slice exports its own `*Channels` object and, where it has any, a `*Api` interface. `contract/index.ts` spreads the channels into `IPC_CHANNELS` and builds `Api` with `extends`. Slice dependencies form a DAG: `common` and `labels` are leaves, `calls` and `turn-figures` feed `sessions` and `transcript`.
+- **Constants.** `PING_MAX_LENGTH`, `DASHBOARD_RANGES`, `SESSION_SORTS`, `SESSION_PAGE_SIZE`, `LABEL_LIMITS` and `LABEL_KINDS` moved to `src/shared/{app,dashboard,sessions,labels}.ts` and are re-exported from `contract/index.ts`.
+- **Import path.** `src/shared/ipc-contract.ts` is now a one-line barrel (`export * from './contract'`), so no importer changed. A codemod to `@shared/contract` is optional and can be done gradually.
+- **Count.** The file had 47 channels, not 46. A diff of the channel map before and after shows all 47 names and values unchanged.
+- **Guard.** `tests/shared/contract.test.ts` checks that the channel count is 47 (a repeated key across slices would silently drop one), that names are unique, and that each is `domain:action`. It also checks that the barrel and the constants still export.
+- **Checks.** Typecheck, lint, unit (1,102 passed: the earlier 1,097 plus 5 new), perf (2) and e2e (40 passed) match the pre-change baseline. The known `Recovery.test.tsx` unhandled error is unchanged.
+- **Next.** Finding 8 can now put request schemas next to each slice.
+
 ---
 
 ## Medium impact

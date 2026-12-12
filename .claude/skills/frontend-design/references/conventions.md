@@ -7,7 +7,8 @@ Code conventions for the renderer. This file covers what is specific to this app
 ```
 src/
   shared/
-    ipc-contract.ts          # typed request and response shapes, shared by main and renderer
+    contract/                # typed request and response shapes, one file per domain, shared by main and renderer
+    ipc-contract.ts          # re-exports contract/, so imports use @shared/ipc-contract
   main/                      # Node: files, database, importer, analysis (not covered here)
   renderer/
     styles/

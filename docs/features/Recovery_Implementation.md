@@ -280,7 +280,7 @@ Differences from the spec: none contradictory. The spec says the screen "shows t
 | Boot branch in main | `src/main/app/index.ts` |
 | `registerRecoveryIpc`, `registerCommonIpc`, `assertTrusted` | `src/main/ipc/index.ts` |
 | `bootInfoFrom`, `handleRecoveryReset`, `handleRecoveryQuit` | `src/main/ipc/recovery.ts` |
-| Channels, `RecoveryCode`, `BootInfo`, `RecoveryActionResult` | `src/shared/ipc-contract.ts` |
+| Channels, `RecoveryCode`, `BootInfo`, `RecoveryActionResult` | `src/shared/contract/app.ts` |
 | Preload bridge | `src/preload/index.ts` |
 | Renderer wrappers | `src/renderer/src/lib/ipc.ts` |
 | Boot routing | `src/renderer/src/App.tsx` |

@@ -22,7 +22,7 @@ Stored (`settings.consent`, `src/main/domains/settings/settings-store.ts`):
 | `grantedAt` | ISO string or `null` | set on grant, `null` on revoke |
 | `policyVersion` | number | version at the time of the last grant/revoke |
 
-Derived (`consentState()`), returned to the renderer as `ConsentState` (`src/shared/ipc-contract.ts`):
+Derived (`consentState()`), returned to the renderer as `ConsentState` (`src/shared/contract/consent.ts`):
 
 ```
 status = (stored.status === 'granted' && stored.policyVersion < CONSENT_POLICY_VERSION)
@@ -356,7 +356,7 @@ All three use `assertTrusted` and log only the status code. No consent channel r
 | Handlers | `src/main/ipc/consent.ts`, registration in `src/main/ipc/index.ts` |
 | Startup sync | `src/main/app/index.ts` (`runner.start()`), `src/main/worker/runner.ts` |
 | Gated handlers | `src/main/ipc/{dashboard,sources,retention}.ts` |
-| Types and channels | `src/shared/ipc-contract.ts`, `src/preload/index.ts` |
+| Types and channels | `src/shared/contract/consent.ts`, `src/preload/index.ts` |
 | Provider, modal, setup, notice, details | `src/renderer/src/features/consent/` |
 | Shell gating | `src/renderer/src/app/Shell.tsx` |
 | Settings UI | `src/renderer/src/features/settings/data-privacy/`, `.../sources-sync/SourcesSync.tsx` |

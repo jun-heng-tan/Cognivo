@@ -191,7 +191,7 @@ Rules:
 
 ### 2.3 Shared contract
 
-Types live in `src/shared/ipc-contract.ts` (there is no `sessions-contract.ts`); channels are in `IPC_CHANNELS`:
+Types live in `src/shared/contract/sessions.ts` (there is no `sessions-contract.ts`); channels are in `IPC_CHANNELS`:
 `SessionListQuery`, `SessionListPage`, `SessionCard`, `SessionDetail`, `LabelPatch`, `BulkEdit`, `LabelSummary`, `TurnPage`, `TurnContent`, `CallPage`, `CallRow`, `ToolCostRow`. Figures use one wrapper, `Figure<T>` = `{ value: T | null; label: CertaintyLabel; reason?: string }`, so the UI handles "not available" in one place.
 
 ### 2.4 Frontend

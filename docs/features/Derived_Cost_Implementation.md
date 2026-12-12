@@ -152,7 +152,7 @@ Pricing happens only inside an `import` or `reprice` worker job, and both are re
 | Worker | `src/main/worker/import-worker.ts`, `messages.ts` |
 | Schema | `src/main/store/schema.ts`, `src/main/store/migrations/0000_init.sql` |
 | Read side | `src/main/domains/dashboard/dashboard.ts`, `src/main/ipc/dashboard.ts`, `src/main/store/repositories/stored-data-summary.ts`, `src/main/ipc/pricing.ts` (`detectedModels`, `hasMessages`) |
-| Contract | `src/shared/ipc-contract.ts` (`DashboardData`, `DashboardSpend`, `DashboardModelRow`, `NullReason`, `DetectedModel`) |
+| Contract | `src/shared/contract/dashboard.ts` (`DashboardData`, `DashboardSpend`, `DashboardModelRow`), `common.ts` (`NullReason`), `pricing.ts` (`DetectedModel`) |
 | Renderer | `src/renderer/src/features/dashboard/Dashboard.tsx`, `sections/*`, `src/renderer/src/lib/format.ts`, `features/settings/data-privacy/StoredData.tsx` |
 | Tests | `tests/backend/domains/pricing/`, `tests/backend/ipc/pricing.test.ts`, `tests/backend/analysis-engine/` (`reprice`, `usage-rollup`, `recompute-stale`), `tests/backend/domains/importer/`, `tests/backend/domains/dashboard/dashboard.test.ts`, `tests/backend/store/repositories/stored-data-summary.test.ts`, `tests/backend/integration/import-worker.test.ts`, `tests/frontend/features/dashboard/`, `tests/e2e/data/pricing.spec.ts` |
 

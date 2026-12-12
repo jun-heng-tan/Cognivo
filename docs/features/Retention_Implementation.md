@@ -69,7 +69,7 @@ Scope: what the code in this repo does today. Every statement is backed by a fil
 
 ## 4. IPC contract
 
-Defined in `src/shared/ipc-contract.ts` (`IPC_CHANNELS`, `Api.retention`).
+Defined in `src/shared/contract/data.ts` (`IPC_CHANNELS`, `Api.retention`).
 
 | Channel | Renderer call | Wire payload | Success result | Failure codes |
 |---|---|---|---|---|
@@ -327,7 +327,7 @@ Kept: consent, sources, the retention setting, logs, recent sessions (in full), 
 | Importer pre-filter and per-session delete | `src/main/domains/importer/import.ts` |
 | Schema (cascades) | `src/main/store/migrations/0000_init.sql` |
 | Stored-data summary | `src/main/store/repositories/stored-data-summary.ts` |
-| Contract and preload | `src/shared/ipc-contract.ts`, `src/preload/index.ts` |
+| Contract and preload | `src/shared/contract/data.ts`, `src/preload/index.ts` |
 | UI | `src/renderer/src/features/settings/data-privacy/Retention.tsx`, `DataPrivacy.tsx` |
 | Tests | see section 8 |
 

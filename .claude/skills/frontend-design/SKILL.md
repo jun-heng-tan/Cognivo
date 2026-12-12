@@ -54,7 +54,7 @@ These come from the product spec. Breaking them is a bug, not a style choice.
 
 ## 5. Certainty tags
 
-The three labels are fixed and match `CertaintyLabel` in `shared/ipc-contract.ts`. Use these exact words, capitalised as written, in every surface:
+The three labels are fixed and match `CertaintyLabel` in `shared/contract/common.ts`. Use these exact words, capitalised as written, in every surface:
 
 | Label     | Meaning                                                                   | Colour (token)              | Shape inside the tag |
 | --------- | ------------------------------------------------------------------------- | --------------------------- | -------------------- |

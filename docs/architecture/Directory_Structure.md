@@ -84,8 +84,9 @@ src/main/
 
 ```
 src/preload/index.ts   Exposes the fixed window.api list; nothing else
-src/shared/            ipc-contract.ts (channels and types), log-types, model-id, pricing, turn-filter.
-                       No Node, Electron or DOM imports; runs in main and renderer.
+src/shared/            contract/ (channels and types, one file per domain; ipc-contract.ts re-exports it),
+                       app, dashboard, labels, sessions (domain constants), log-types, model-id,
+                       pricing, turn-filter. No Node, Electron or DOM imports; runs in main and renderer.
 src/analysis-engine/   price-messages, reprice, session-metrics, usage-rollup, recompute-stale,
                        turn-assignment, skill-attribution. No Electron, no fs, no clock.
 src/renderer/
@@ -155,7 +156,7 @@ docs/
 
 | You are adding... | Put it in |
 | --- | --- |
-| An IPC channel handler | `src/main/ipc/<group>.ts`, registered in `ipc/index.ts`; contract in `src/shared/ipc-contract.ts` |
+| An IPC channel handler | `src/main/ipc/<group>.ts`, registered in `ipc/index.ts`; contract in `src/shared/contract/<domain>.ts` |
 | Business logic for an existing feature | `src/main/domains/<domain>/` |
 | A new domain | `src/main/domains/<name>/` (one folder, 1 to 10 files), tests in `tests/backend/domains/<name>/` |
 | A SQL query | `src/main/store/repositories/` (new queries; existing ones move here domain by domain) |
@@ -173,4 +174,4 @@ docs/
 - SQL still lives in about 20 domain and engine files; they move into `store/repositories/` gradually (finding 1).
 - Domains have no `index.ts` public API yet (finding 10's convention); cross-domain imports reach into files.
 - `domains/sessions` imports helpers from `domains/dashboard` (finding 4).
-- `src/shared/ipc-contract.ts` is still one file (finding 3).
+- About 135 files still import `@shared/ipc-contract` (the barrel) rather than `@shared/contract`; migrating them is optional and can be done gradually.

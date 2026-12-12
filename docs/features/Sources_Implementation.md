@@ -370,7 +370,7 @@ All channels call `assertTrusted(event, channel)` first.
 | `sources:completeSetup` | `{ path }` | `{ ok: true, started: boolean }` or `{ ok: false, code: SourceValidationCode \| 'invalid_input' \| 'no_consent' \| 'already_setup' }`; throws `database_unavailable` while resetting | scans the folder, saves the only source with its status and file count, clears flag, calls `runner.start()` | yes |
 | `import:status` (related) | none | `ImportRunStatus` plus `sourcesChangedSinceSync` | none | no |
 
-`SourceInfo` is `{ id, path, status: 'found' \| 'no_history' \| 'not_found', sessionFiles, lastSyncedAt }`. Types are in `src/shared/ipc-contract.ts`; the preload methods take a plain `path` / `id` string and wrap it.
+`SourceInfo` is `{ id, path, status: 'found' \| 'no_history' \| 'not_found', sessionFiles, lastSyncedAt }`. Types are in `src/shared/contract/sources.ts`; the preload methods take a plain `path` / `id` string and wrap it.
 
 ## 9. Not implemented / non-behaviours
 
@@ -414,7 +414,7 @@ All channels call `assertTrusted(event, channel)` first.
 | Flag from status | `src/main/ipc/import.ts` |
 | Re-grant flag | `src/main/ipc/consent.ts` |
 | Longer-retention flag | `src/main/ipc/retention.ts` |
-| Types and channels | `src/shared/ipc-contract.ts`, `src/preload/index.ts` |
+| Types and channels | `src/shared/contract/sources.ts`, `src/preload/index.ts` |
 | Page, add form, remove dialog | `src/renderer/src/features/settings/sources-sync/SourcesSync.tsx` |
 | Field and messages | `.../SourcePathField.tsx`, `.../sourceMessages.ts` |
 | First-run step | `src/renderer/src/features/consent/SourceSetupStep.tsx`, `ConsentModal.tsx` |

@@ -82,7 +82,7 @@ Both are ignored in packaged builds.
 
 ## Where things live
 
-- IPC contract (single source of truth for channels and payload types): `src/shared/ipc-contract.ts`
+- IPC contract (single source of truth for channels and payload types): `src/shared/contract/` (one file per domain; `src/shared/ipc-contract.ts` re-exports it)
 - Dashboard: `dashboard:get` (`api.dashboard.get(range)`, range is `today|7d|30d|all`, anything else is rejected) returns `DashboardData`, aggregated in main (`src/main/domains/dashboard/`) on a separate read-only connection. Money is integer micro-dollars, NULL means unavailable with a reason, and `ImportRunStatus.lastSyncedAt` (also stored in `settings.json`) tells when the last import finished.
 - Adding a migration: create the next numbered file in `src/main/store/migrations/`, for example `0002_<name>.sql`. Migrations are forward-only and each runs in a transaction; the version is stored in `PRAGMA user_version`. The existing file is `0001_init.sql`.
 

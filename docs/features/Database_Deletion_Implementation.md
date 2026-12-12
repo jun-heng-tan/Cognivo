@@ -339,7 +339,7 @@ The recovery reset relaunches into the same startup path.
 | `resetting`, handle ownership, real reset closure, relaunch, `before-quit`, startup `runner.start()` | `src/main/app/index.ts` |
 | Runner `shutdown`, `cancel`, `start` gates (`isResetting`, consent, sources) | `src/main/worker/runner.ts` |
 | Boot decision and recovery codes | `src/main/app/boot.ts` |
-| Contract types: `DatabaseDeleteResult`, `RecoveryActionResult`, `RecoveryCode`, channels `database:delete`, `recovery:reset`, `recovery:quit` | `src/shared/ipc-contract.ts` |
+| Contract types: `DatabaseDeleteResult`, `RecoveryActionResult`, `RecoveryCode`, channels `database:delete`, `recovery:reset`, `recovery:quit` | `src/shared/contract/app.ts` |
 | Bridges | `src/preload/index.ts`, `src/renderer/src/lib/ipc.ts` |
 | Settings UI | `src/renderer/src/features/settings/data-privacy/DeleteDatabase.tsx`, `DataPrivacy.tsx` |
 | Recovery UI and routing | `src/renderer/src/features/recovery/Recovery.tsx`, `src/renderer/src/App.tsx` |
@@ -367,7 +367,7 @@ All handlers call `assertTrusted(event, channel)` first; an untrusted sender get
 3. Any new channel that uses `store`, `readStore` or the worker must be wrapped in `withDb(isResetting, ...)`. Channels that do not touch the database may stay unguarded, but state that choice.
 4. Keep main as the authority: the typed `DELETE` check stays in `handleDatabaseDelete`, independent of the dialog.
 5. Never log paths or error messages from the reset; code only (`reset.delete_failed`).
-6. Adding a result code means updating `DatabaseDeleteResult` (`ipc-contract.ts`), the renderer `MESSAGES` map, the tests, and this doc. Note `MESSAGES[result.code] ?? GENERIC` falls back to the generic message for unknown codes.
+6. Adding a result code means updating `DatabaseDeleteResult` (`contract/app.ts`), the renderer `MESSAGES` map, the tests, and this doc. Note `MESSAGES[result.code] ?? GENERIC` falls back to the generic message for unknown codes.
 7. If you make `delete_failed` lock the UI or clear the mark, revisit the spec decision ("restart is required") and the comments in `reset.ts`.
 8. Do not make delete depend on consent unless the spec changes; the unit test runs it in all four states.
 9. Keep recovery reset and Settings delete on the same `resetDatabase`; if recovery ever gains a runner or handles, pass them in.

@@ -25,7 +25,7 @@ Scope: what the code in this repo does today. Every statement is backed by a fil
 | Renderer | `Shell.tsx` | Owns `refreshKey`, incremented when a sync run finishes. |
 | Renderer | `lib/format.ts` | `formatCount`, `formatDate`. |
 
-The shared type is `DataSummary` / `DataSummaryResult` in `src/shared/ipc-contract.ts`. `StoredDataSummary` in `summary.ts` has the same fields.
+The shared type is `DataSummary` / `DataSummaryResult` in `src/shared/contract/data.ts`. `StoredDataSummary` in `summary.ts` has the same fields.
 
 ## 3. The figures
 
@@ -244,7 +244,7 @@ flowchart TD
 | Consent gate, handler | `src/main/ipc/retention.ts` (`handleDataSummary`) |
 | Registration, reset guard | `src/main/ipc/index.ts`, `src/main/ipc/guard.ts` |
 | DB path and read connection | `src/main/app/index.ts` (`dbPath`, `readStore`) |
-| Channel name and types | `src/shared/ipc-contract.ts` (`dataSummary: 'data:summary'`, `DataSummary`, `DataSummaryResult`) |
+| Channel name and types | `src/shared/contract/data.ts` (`dataSummary: 'data:summary'`, `DataSummary`, `DataSummaryResult`) |
 | Preload bridge | `src/preload/index.ts` |
 | Renderer client | `src/renderer/src/lib/ipc.ts` |
 | Panel, `formatBytes` | `src/renderer/src/features/settings/data-privacy/StoredData.tsx` |
@@ -266,7 +266,7 @@ flowchart TD
 ## 11. Rules for changing it
 
 1. Keep it numbers and timestamps only. Any new field must not carry a path, title, project name or text. Extend the `ipc-retention.test.ts` "numbers and timestamps only" check if the shape changes.
-2. Change `StoredDataSummary` (`summary.ts`) and `DataSummary` (`ipc-contract.ts`) together; the two are separate declarations and TypeScript will not link them for you.
+2. Change `StoredDataSummary` (`summary.ts`) and `DataSummary` (`contract/data.ts`) together; the two are separate declarations and TypeScript will not link them for you.
 3. Keep the consent check in main (`handleDataSummary`). Do not rely on the renderer to hide it.
 4. Keep queries read-only and run them on `readDb`. Do not write or checkpoint from this path.
 5. Keep `fileSize` tolerant: a missing file must count as `0` and never throw.
