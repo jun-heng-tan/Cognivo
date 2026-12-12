@@ -23,7 +23,7 @@ Rules for every subagent prompt: run `graphify query "<question>"` before greppi
 |---|---|---|---|---|
 | 1. List backend + Overview on labels | done | [phase-1-plan.md](phase-1-plan.md) | (see git log: "feat: Projects list backend") | typecheck, lint, 1183 tests green. Deviations noted in plan. |
 | 2. List UI | done | [phase-2-plan.md](phase-2-plan.md) | (git log: "feat: Projects list UI") | typecheck, lint, 1230 unit tests, projects + keyboard e2e green. |
-| 3. Detail backend | not started | phase-3-plan.md | | |
+| 3. Detail backend | implementing | [phase-3-plan.md](phase-3-plan.md) | | |
 | 4. Detail UI | not started | phase-4-plan.md | | |
 | 5. CSV export | not started | phase-5-plan.md | | |
 | 6. Docs close-out | not started | phase-6-plan.md | | |
@@ -56,6 +56,15 @@ Statuses: `not started` → `planning` → `plan approved` → `implementing` �
 | OD19 | 2 | DataTable rows open on click (not from nested controls or text selection); Enter opens only when the row itself has focus. | Behaviour change from "Enter anywhere in row"; no caller relied on it. |
 | OD20 | 2 | Sidebar "Projects" closes an open project; both Overview and Projects report their loaded range to Shell for the shared PeriodControl. | Same as Sessions; PD2. |
 | OD21 | 2 | The Unknown badge reads "Unknown folder". | The row name is already "Unknown". |
+| OD22 | 3 | Detail sections cover sessions with usage in the range, using their in-range figures; the sessions list returns every such session. | Same set as the list row and headline (PD10). |
+| OD23 | 3 | Skills: attribute over the whole session, then count responses whose rollup hour is in range, and calls whose response is kept. Attributed-but-never-called skills are included, sorting after called ones. | A subagent's parent call may fall outside the range; skill cost matches the rollup's hour rule. |
+| OD24 | 3 | Error rate uses the Overview rule (`toolErrorCounts`), so rejected calls stored with `is_error = 1` count as errors (unlike the Sessions Calls view). Documented. | PD11. |
+| OD25 | 3 | None rows only appear when at least one session lacks that value. | No all-zero rows. |
+| OD26 | 3 | First activity ignores the range, like last activity: `MIN(COALESCE(started_at, rollup hour))`. | Consistent with OD3/OD4. |
+| OD27 | 3 | Cost per 100 lines only counts sessions where both lines added and removed are known. | Never understates the measure. |
+| OD28 | 3 | Opening an Unused project returns `ok` with `headline: null` and empty sections, not `not_found`. | It exists in Labels. |
+| OD29 | 3 | Batched reads pass session ids as one JSON parameter via `json_each`; a perf case (80k responses) is kept as a regression guard. | No SQL variable limit; plan §4 risk. |
+| OD30 | 3 | Subagents show counts only; cost series shape is `models[]` + per-bucket arrays aligned to it. | Spec §5.2.7; compact for a stacked chart. |
 
 ## Open issues
 
