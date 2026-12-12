@@ -97,7 +97,7 @@ const sqlCall = [
 ].join(', ')
 
 export default tseslint.config(
-  { ignores: ['node_modules', 'out', 'dist', 'release', '.claude'] },
+  { ignores: ['node_modules', 'out', 'dist', 'release', '.claude', 'prototype'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
