@@ -22,7 +22,7 @@ Rules for every subagent prompt: run `graphify query "<question>"` before greppi
 | Phase | Status | Plan | Commit | Notes |
 |---|---|---|---|---|
 | 1. List backend + Overview on labels | done | [phase-1-plan.md](phase-1-plan.md) | (see git log: "feat: Projects list backend") | typecheck, lint, 1183 tests green. Deviations noted in plan. |
-| 2. List UI | not started | phase-2-plan.md | | |
+| 2. List UI | implementing | [phase-2-plan.md](phase-2-plan.md) | | |
 | 3. Detail backend | not started | phase-3-plan.md | | |
 | 4. Detail UI | not started | phase-4-plan.md | | |
 | 5. CSV export | not started | phase-5-plan.md | | |
@@ -48,6 +48,14 @@ Statuses: `not started` → `planning` → `plan approved` → `implementing` �
 | OD11 | 1 | A custom range's previous period across a DST change is equal length in ms, not whole local days. | Spec §2 defines it by length. |
 | OD12 | 1 | `projectHours` (one row per project × hour) accepted without a perf case for now. | Revisit if the list exceeds ~200 ms. |
 | OD13 | 1 | Helpers move to `dashboard/range.ts`; `projectName` moves to `domains/projects/name.ts`. | Avoids projects ↔ dashboard import cycle. |
+| OD14 | 2 | No Export button until Phase 5 (rather than a disabled one). | Avoid a dead control. |
+| OD15 | 2 | New shared focusable `Tooltip` (extracted from `CertaintyMark`) for change reason, rating "n of m" and partial reason; badges use native `title`. | Keyboard-accessible tooltips; one look. |
+| OD16 | 2 | ▲/▼ change arrows in ink colour, not red/green; `conventions.md` §9 gets an exception for these arrows. | Green/amber/red are reserved for health/status; arrow + text means colour isn't the only signal. |
+| OD17 | 2 | `Money` moves to `components/ui`; `selectionKey` to `app/ranges.ts`; search rule `matchesProjectSearch` in `src/shared/projects.ts` (reused by CSV export in main). | Features must not import each other's internals; one search rule for UI and export. |
+| OD18 | 2 | DataTable: a column's first click sorts ascending (existing rule); missing values sort last in both directions. | Consistent with other tables; dashes never float to top. |
+| OD19 | 2 | DataTable rows open on click (not from nested controls or text selection); Enter opens only when the row itself has focus. | Behaviour change from "Enter anywhere in row"; no caller relied on it. |
+| OD20 | 2 | Sidebar "Projects" closes an open project; both Overview and Projects report their loaded range to Shell for the shared PeriodControl. | Same as Sessions; PD2. |
+| OD21 | 2 | The Unknown badge reads "Unknown folder". | The row name is already "Unknown". |
 
 ## Open issues
 
