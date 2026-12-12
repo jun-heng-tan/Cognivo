@@ -24,7 +24,7 @@ Rules for every subagent prompt: run `graphify query "<question>"` before greppi
 | 1. List backend + Overview on labels | done | [phase-1-plan.md](phase-1-plan.md) | (see git log: "feat: Projects list backend") | typecheck, lint, 1183 tests green. Deviations noted in plan. |
 | 2. List UI | done | [phase-2-plan.md](phase-2-plan.md) | (git log: "feat: Projects list UI") | typecheck, lint, 1230 unit tests, projects + keyboard e2e green. |
 | 3. Detail backend | done | [phase-3-plan.md](phase-3-plan.md) | (git log: "feat: Projects detail backend") | typecheck, lint, 1277 tests green; perf All history ~258 ms (budget 1 s), 30 d ~100 ms (budget 200 ms). |
-| 4. Detail UI | not started | phase-4-plan.md | | |
+| 4. Detail UI | implementing | [phase-4-plan.md](phase-4-plan.md) | | |
 | 5. CSV export | not started | phase-5-plan.md | | |
 | 6. Docs close-out | not started | phase-6-plan.md | | |
 | Final review | not started | | | |
@@ -65,6 +65,15 @@ Statuses: `not started` → `planning` → `plan approved` → `implementing` �
 | OD28 | 3 | Opening an Unused project returns `ok` with `headline: null` and empty sections, not `not_found`. | It exists in Labels. |
 | OD29 | 3 | Batched reads pass session ids as one JSON parameter via `json_each`; a perf case (80k responses) is kept as a regression guard. | No SQL variable limit; plan §4 risk. |
 | OD30 | 3 | Subagents show counts only; cost series shape is `models[]` + per-bucket arrays aligned to it. | Spec §5.2.7; compact for a stacked chart. |
+| OD31 | 4 | Clicking a breakdown row resets all Sessions filters and search (keeps sort), then applies project + value + range days. | `update` merges; stale filters would narrow the list unexpectedly. |
+| OD32 | 4 | The detail tab is kept when opening another project (as Sessions does). | Consistency. |
+| OD33 | 4 | Breakdown rows whose project name exceeds 200 characters (Sessions' filter limit) are not clickable, with a note. | Sessions would reject the filter. |
+| OD34 | 4 | Detail sessions table shows 10 rows with "Show all n", no paging. | Prototype. |
+| OD35 | 4 | `StackedBarChart` is a new component (BarChart look, LineChart keyboard + table toggle); `modelSeries` moves to `components/charts/`. | Keeps BarChart simple; features can't import each other. |
+| OD36 | 4 | KPI strip has **5** cards: Cost, Tokens, Sessions, Avg rating, Cache hit rate (orchestrator override of the subagent's 4). Other headline figures go in an Efficiency panel on the Overview tab; first/last activity in the header line. | Matches prototype; cache hit is the key cost-explaining metric (spec §7.1). |
+| OD37 | 4 | No usage in the range: banner with "Widen to All history", no KPI strip or tabs. | Nothing to show but dashes. |
+| OD38 | 4 | Opening a session from the detail closes the project, so the session's Back returns to the Sessions list, not the project. Accepted for v1. | Sessions owns its Back; a return-to-project would need new navigation state. |
+| OD39 | 4 | The chart's "Other models" series is summed in the renderer, as Overview's Spend by model already does. | Existing precedent; presentation-only grouping. |
 
 ## Open issues
 
