@@ -45,13 +45,15 @@ import type {
   LabelRenameResult,
   LabelsListResult,
   LabelUpdate,
-  LeaveKind
+  LeaveKind,
+  LogWriteRequest
 } from '@shared/ipc-contract'
 
 /** The one place the renderer touches window.api. */
 export const ipc = {
   ping: (message: string): Promise<PingResponse> => window.api.ping({ message }),
   appQuit: (): Promise<RecoveryActionResult> => window.api.quit(),
+  logWrite: (request: LogWriteRequest): Promise<void> => window.api.log.write(request),
   consentGet: (): Promise<ConsentState> => window.api.consent.get(),
   consentGrant: (): Promise<ConsentState> => window.api.consent.grant(),
   consentRevoke: (): Promise<ConsentState> => window.api.consent.revoke(),

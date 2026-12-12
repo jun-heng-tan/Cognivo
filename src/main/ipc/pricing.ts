@@ -9,6 +9,7 @@ import { normalizeModelId } from '@shared/model-id'
 import type { ImportRunner } from '@main/import-runner'
 import type { PricingService } from '@main/pricing/service'
 import type { SettingsStore } from '@main/settings/settings-store'
+import { hasMessages } from '@main/store/repositories/api-messages'
 
 export interface PricingDeps {
   settings: SettingsStore
@@ -20,9 +21,6 @@ export interface PricingDeps {
 
 const hasConsent = (settings: SettingsStore): boolean =>
   settings.getConsentState().status === 'granted'
-
-export const hasMessages = (db: Database.Database): boolean =>
-  db.prepare('SELECT 1 FROM api_messages LIMIT 1').get() !== undefined
 
 /** Models seen in stored data that the effective prices do not price exactly. */
 function detectedModels(deps: PricingDeps): DetectedModel[] {

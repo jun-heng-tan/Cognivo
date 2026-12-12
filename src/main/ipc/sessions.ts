@@ -17,7 +17,7 @@ import { turnFigures } from '@main/sessions/turns'
 import { parseLabelUpdate, updateSessionLabels } from '@main/sessions/labels'
 import type { SettingsStore } from '@main/settings/settings-store'
 import { readSubagentDescriptions } from '@main/sessions/subagent-descriptions'
-import { granted, isBusy } from './guard'
+import { granted, isBusy, isSessionId } from './guard'
 
 /**
  * Refuses unless consent is granted (typed result, not a throw). Validates the untrusted query
@@ -33,9 +33,6 @@ export function handleSessionsList(
   if (query === null) throw new Error('Invalid sessions query')
   return { ok: true, data: listSessions(db, query) }
 }
-
-export const isSessionId = (v: unknown): v is string =>
-  typeof v === 'string' && v.length > 0 && v.length <= 200
 
 /** One session's detail from the read connection. Throws on an invalid id. */
 export function handleSessionsGet(

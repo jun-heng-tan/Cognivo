@@ -15,8 +15,7 @@ import type { ScopedLogger } from '@main/logging/logger'
 import type { SettingsStore } from '@main/settings/settings-store'
 import { findInTranscript, resolveSubagents } from '@main/transcript/build'
 import { evictSession, getTranscript } from '@main/transcript/cache'
-import { granted } from './guard'
-import { isSessionId } from './sessions'
+import { granted, isSessionId } from './guard'
 
 const MAX_LIMIT = 500
 const MAX_TURN_ID = 200

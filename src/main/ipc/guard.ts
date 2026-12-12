@@ -11,6 +11,10 @@ export function withDb<A extends unknown[], R>(
   }
 }
 
+/** A non-empty session id of sane length. */
+export const isSessionId = (v: unknown): v is string =>
+  typeof v === 'string' && v.length > 0 && v.length <= 200
+
 /** True while consent is granted. */
 export const granted = (settings: SettingsStore): boolean =>
   settings.getConsentState().status === 'granted'

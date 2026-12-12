@@ -3,7 +3,7 @@ import type { DashboardResult } from '@shared/ipc-contract'
 import { getDashboardData, parseDashboardRequest } from '@main/dashboard/dashboard'
 import type { PricingService } from '@main/pricing/service'
 import type { SettingsStore } from '@main/settings/settings-store'
-import { hasMessages } from './pricing'
+import { hasMessages } from '@main/store/repositories/api-messages'
 
 /**
  * Refuses unless consent is granted (typed result, not a throw). Validates the untrusted

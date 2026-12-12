@@ -259,6 +259,19 @@ Do not send huge payloads or class instances over IPC; arguments are copied with
 - Tool events store a hash of each file path (`tool_events.file_path_hash`). Session working directories and failed-file paths (`source_files.last_error`) are stored in full in the local database and shown only in the app.
 - The window never supplies a path that main reads. Folder choice (`sources:browse`) and "reveal logs" run in main.
 
+## Boundaries enforced by lint
+
+`eslint.config.js` turns the layer rules into errors, so `npm run lint` fails on a regression:
+
+- The renderer cannot import `electron`, `better-sqlite3`, Node built-ins, `main/`, `analysis-engine/` or `preload/`. Only `renderer/src/lib/ipc.ts` may touch `window.api`.
+- `src/shared/` cannot import Node, Electron, SQLite, `main/` or the renderer, and cannot use `process`, `Buffer`, `__dirname` or `require`.
+- `src/analysis-engine/` cannot import Electron, Node built-ins, `main/` or the renderer. It may import types from `better-sqlite3`, but not the module itself.
+- Only `main/index.ts`, `main/ipc/index.ts` and `main/logging/main-logger.ts` may import `electron`.
+- Files in `main/ipc/` cannot import each other. Shared handler helpers go in `ipc/guard.ts`. `ipc/index.ts` is the only file that composes them.
+- SQL (`prepare`, `transaction`, or `exec` with a string) belongs in `main/store/`. A fixed list of existing files in `eslint.config.js` (`sqlOutsideStore`) is still exempt. Remove a file from that list when its queries move to `store/repositories/`.
+
+If you move a layer's folders, update the globs in `eslint.config.js` in the same change.
+
 ## Data rules
 
 Full detail is in [Database.md](Database.md). In short:
