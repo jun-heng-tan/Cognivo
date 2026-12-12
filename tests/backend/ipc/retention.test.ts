@@ -3,8 +3,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type Database from 'better-sqlite3'
-import { openStore } from '../../../src/main/store/db'
-import { createSettingsStore, type SettingsStore } from '../../../src/main/settings/settings-store'
+import { openStore } from '../../../src/main/store/connection'
+import {
+  createSettingsStore,
+  type SettingsStore
+} from '../../../src/main/domains/settings/settings-store'
 import {
   handleDataSummary,
   handleRetentionGet,

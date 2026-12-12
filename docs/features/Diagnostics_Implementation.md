@@ -21,9 +21,9 @@ Scope: what the code in this repo does today. Every statement is backed by a fil
 | Main | `src/main/ipc/diagnostics.ts` | Pure handlers `handleDiagnosticsInfo`, `handleDiagnosticsReveal`. |
 | Main | `src/main/ipc/log.ts` | `handleLogWrite`: validates untrusted renderer log requests. |
 | Main | `src/main/ipc/index.ts` | Registers `diagnostics:info`, `diagnostics:reveal`, `log:write` in `registerCommonIpc` (each `assertTrusted`). |
-| Main | `src/main/importer/skip-log.ts` | `logLinesSkipped`: per-sync skipped-line counts. |
+| Main | `src/main/domains/importer/skip-log.ts` | `logLinesSkipped`: per-sync skipped-line counts. |
 | Worker | `src/main/worker/import-worker.ts` | Creates its own logger on the same file; logs `worker.*`, `import.source_skipped`, `import.file_failed`, `import.lines_skipped`, `import.untested_version`, `analysis.*`, `retention.*`. |
-| Main | `src/main/import-runner.ts` | Logs `import.start`, `import.progress` (debug), `import.done` / `import.cancelled`, `import.error`. |
+| Main | `src/main/worker/runner.ts` | Logs `import.start`, `import.progress` (debug), `import.done` / `import.cancelled`, `import.error`. |
 | Preload | `src/preload/index.ts` | Exposes `diagnostics.info()`, `diagnostics.reveal()`, `log.write(request)`. |
 | Renderer | `Diagnostics.tsx` | The page. |
 | Renderer | `src/renderer/src/main.tsx` | Sends `renderer.error` and `renderer.unhandled_rejection` through `log.write`. |
@@ -275,8 +275,8 @@ flowchart TD
 | Preload | `src/preload/index.ts` |
 | Page | `src/renderer/src/features/settings/diagnostics/Diagnostics.tsx` |
 | Renderer error reporting | `src/renderer/src/main.tsx` |
-| Import logging | `src/main/import-runner.ts`, `src/main/worker/import-worker.ts`, `src/main/importer/import.ts` (`onFileFailed`), `src/main/importer/skip-log.ts` |
-| Boot and process events | `src/main/index.ts`, `src/main/boot.ts`, `src/main/store/db.ts` |
+| Import logging | `src/main/worker/runner.ts`, `src/main/worker/import-worker.ts`, `src/main/domains/importer/import.ts` (`onFileFailed`), `src/main/domains/importer/skip-log.ts` |
+| Boot and process events | `src/main/app/index.ts`, `src/main/app/boot.ts`, `src/main/store/connection.ts` |
 | Product intent | [Diagnostics_Spec.md](Diagnostics_Spec.md) |
 | Tests | `tests/unit/logger.test.ts`, `tests/unit/ipc-log.test.ts`, `tests/unit/import-failure-log.test.ts`, `tests/unit/ipc-consent.test.ts` (diagnostics block), `src/renderer/src/features/settings/Settings.test.tsx` (Diagnostics), `tests/e2e/logging.spec.ts`, `tests/e2e/consent-flow.spec.ts`, `tests/e2e/recovery.spec.ts` |
 

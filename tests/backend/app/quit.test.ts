@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, type Mock } from 'vitest'
-import { createQuitHandler, type QuitDeps } from '../../../src/main/quit'
+import { createQuitHandler, type QuitDeps } from '../../../src/main/app/quit'
 
 const flush = (): Promise<void> => new Promise((r) => setTimeout(r, 0))
 const event = (): { preventDefault: Mock } => ({ preventDefault: vi.fn() })

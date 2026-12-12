@@ -14,7 +14,8 @@
     "forceConsistentCasingInFileNames": true,
     "paths": {
       "@shared/*": ["./src/shared/*"],
-      "@main/*": ["./src/main/*"]
+      "@main/*": ["./src/main/*"],
+      "@engine/*": ["./src/analysis-engine/*"]
     }
   },
   "include": [
@@ -23,6 +24,7 @@
     "src/shared/**/*",
     "src/analysis-engine/**/*",
     "tests/backend/**/*",
+    "tests/shared/**/*",
     "tests/helpers/**/*",
     "electron.vite.config.ts"
   ]

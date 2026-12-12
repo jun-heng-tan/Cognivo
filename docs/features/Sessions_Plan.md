@@ -175,16 +175,16 @@ Rules:
 
 | Module | Responsibility | Phase |
 |---|---|---|
-| `src/main/sessions/queries.ts` | List (filter, sort, search, page 10), card and detail summary SQL | 1 |
-| `src/main/sessions/labels.ts` | Update a session's fields in one transaction (creates missing names, rejects an empty project), bulk edit, rename, merge, delete, prune. Each runs in one transaction (§11.7). | 2–3 |
+| `src/main/domains/sessions/queries.ts` | List (filter, sort, search, page 10), card and detail summary SQL | 1 |
+| `src/main/domains/sessions/labels.ts` | Update a session's fields in one transaction (creates missing names, rejects an empty project), bulk edit, rename, merge, delete, prune. Each runs in one transaction (§11.7). | 2–3 |
 | `src/main/ipc/sessions.ts`, `ipc/labels.ts` | Validated IPC handlers behind the consent guard (`ipc/guard.ts`) | 1–3 |
 | `src/analysis-engine/session-metrics.ts` | Extended to fill the cached card figures. Also runs after repricing. | 1 |
-| `src/main/importer/parser` + `import.ts` | New imported fields (Phase 4). Parser types must still be unable to carry text. | 4 |
-| `src/main/transcript/` | On-demand `.jsonl` reader: classify entries (§7.2), group into turns, merge each tool call with its result, attach subagent files. Holds text in memory only, with no logging of content. | 5 |
-| `src/main/sessions/calls.ts` | Session facts loader and the Calls page: one row per tool call, joined to its response (time, cost, "shared by n") and to subagent runs. Filters Errors, Tool, Subagents, Rejected. Sort by time or response cost, NULL last (D21, D22). | 5a |
+| `src/main/domains/importer/parser` + `import.ts` | New imported fields (Phase 4). Parser types must still be unable to carry text. | 4 |
+| `src/main/domains/transcript/` | On-demand `.jsonl` reader: classify entries (§7.2), group into turns, merge each tool call with its result, attach subagent files. Holds text in memory only, with no logging of content. | 5 |
+| `src/main/domains/sessions/calls.ts` | Session facts loader and the Calls page: one row per tool call, joined to its response (time, cost, "shared by n") and to subagent runs. Filters Errors, Tool, Subagents, Rejected. Sort by time or response cost, NULL last (D21, D22). | 5a |
 | `src/analysis-engine/turn-assignment.ts` | Pure: the turn of each response and call, by timestamp (D25). | 5a |
-| `src/main/sessions/turns.ts` | Per-turn stored figures (fallback rows for the Turns tab). | 5a |
-| `src/main/sessions/summary.ts` (extended) | Tools table with one row per response (D23), Spent on errors (D24), errored tool names and their response cost per turn | 5a, 6 |
+| `src/main/domains/sessions/turns.ts` | Per-turn stored figures (fallback rows for the Turns tab). | 5a |
+| `src/main/domains/sessions/summary.ts` (extended) | Tools table with one row per response (D23), Spent on errors (D24), errored tool names and their response cost per turn | 5a, 6 |
 | `src/main/worker/` session facts pass | Re-reads touched sessions, feeds the detectors, stores integers only (D4) | 6 |
 | `src/analysis-engine/signals/` | Pure detectors: `correction.ts` (interface: text → boolean), `commands.ts` (verification and commit patterns), `edit-regions.ts`, `retries.ts`, `thresholds.ts`, `label.ts` | 6 |
 | `src/shared/model-id.ts` (or the pricing module) | Context-window size per model. Unknown size → "not available". | 6 |
@@ -285,12 +285,12 @@ Legend: ⚡ quick win (existing data and patterns, low risk) · 🔧 moderate ·
 
 - **Scope:** §7.2 to §7.5: fills the Turns tab (a placeholder since Phase 2), adds the Calls view and the cost figures for calls, tools and errors. Message text is read on demand and never stored.
 - **Tasks:**
-  1. `src/main/transcript/`: stream-read the main file and subagent files, classify every entry, build the "Session start" group and the turns, merge each tool call with its result. Returns pages through `transcript:turns` (summaries) and `transcript:turn` (expanded content).
+  1. `src/main/domains/transcript/`: stream-read the main file and subagent files, classify every entry, build the "Session start" group and the turns, merge each tool call with its result. Returns pages through `transcript:turns` (summaries) and `transcript:turn` (expanded content).
   2. Missing source file: fall back to turn rows built from stored figures, with a notice giving the reason (§3.2).
   3. Turn row and in-place expansion: prompt, replies, collapsed thinking, tool rows with "show more", highlighted errors, edits as code, nested subagent runs.
   4. Turn filters with "showing N of M", kept across sessions. Find in this session (highlight, next, previous). Progressive loading with `VirtualList`.
   5. Tests: classifier fixtures (slash commands, notifications and injected context never start a turn); a 500+ turn performance check; a privacy test that no text reaches the database, logs or diagnostics.
-  6. **Calls view (5a).** `src/main/sessions/calls.ts` and the `sessions:calls` IPC (D21): one row per tool call with tool, outcome, time, turn, main thread or subagent run, and response cost with "shared by n calls" (D22). Filters Errors, Tool, Subagents, Rejected, with "showing N of M", kept across sessions. Sort by time or response cost. Paging with `VirtualList`. Built from stored data, so it works with the source file missing. Clicking a row opens its turn at that call when the file is present. An Agent call also shows its run's cost, separate from its own response cost.
+  6. **Calls view (5a).** `src/main/domains/sessions/calls.ts` and the `sessions:calls` IPC (D21): one row per tool call with tool, outcome, time, turn, main thread or subagent run, and response cost with "shared by n calls" (D22). Filters Errors, Tool, Subagents, Rejected, with "showing N of M", kept across sessions. Sort by time or response cost. Paging with `VirtualList`. Built from stored data, so it works with the source file missing. Clicking a row opens its turn at that call when the file is present. An Agent call also shows its run's cost, separate from its own response cost.
   7. **Turn row additions (5a figures, 5c rows).** Names of the tools that errored (first 3, then "+n") and the cost of the responses that made them, from stored data.
   8. **Overview figures (5a).** In `sessions/summary.ts`: the Tools table, one row per response (D23), and Spent on errors, direct (D24).
   9. Tests: Tools rows add up to the session cost with subagents; a parallel-call response lands in "Several tools" and its calls show "shared by n calls"; a call's cost is never summed across calls; an unpriced response gives "not available" with a reason, never 0; Spent on errors counts each response once; the Calls view works with the source file missing; sort puts NULL cost last.

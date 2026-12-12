@@ -9,14 +9,14 @@ import type {
   SubagentDescriptionsResult,
   TurnFiguresResult
 } from '@shared/ipc-contract'
-import { bulkUpdateLabels, parseBulkEdit } from '@main/sessions/bulk-edit'
-import { listSessions, parseSessionListQuery } from '@main/sessions/queries'
-import { listCalls } from '@main/sessions/calls'
-import { getSessionDetail } from '@main/sessions/detail'
-import { turnFigures } from '@main/sessions/turns'
-import { parseLabelUpdate, updateSessionLabels } from '@main/sessions/labels'
-import type { SettingsStore } from '@main/settings/settings-store'
-import { readSubagentDescriptions } from '@main/sessions/subagent-descriptions'
+import { bulkUpdateLabels, parseBulkEdit } from '@main/domains/sessions/bulk-edit'
+import { listSessions, parseSessionListQuery } from '@main/domains/sessions/queries'
+import { listCalls } from '@main/domains/sessions/calls'
+import { getSessionDetail } from '@main/domains/sessions/detail'
+import { turnFigures } from '@main/domains/sessions/turns'
+import { parseLabelUpdate, updateSessionLabels } from '@main/domains/sessions/labels'
+import type { SettingsStore } from '@main/domains/settings/settings-store'
+import { readSubagentDescriptions } from '@main/domains/sessions/subagent-descriptions'
 import { granted, isBusy, isSessionId } from './guard'
 
 /**

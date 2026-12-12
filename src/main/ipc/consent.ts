@@ -1,5 +1,5 @@
 import type { ConsentState } from '@shared/ipc-contract'
-import type { SettingsStore } from '@main/settings/settings-store'
+import type { SettingsStore } from '@main/domains/settings/settings-store'
 
 /** Pure handlers: no Electron imports, so they test in plain Node. */
 export function handleConsentGet(settings: SettingsStore): ConsentState {

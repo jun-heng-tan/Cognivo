@@ -15,8 +15,8 @@ The session overview shows lines added and removed as "not recorded", although t
 
 ### Root cause (verified)
 
-- Line totals are read only from `cost-state` records (`parseCostState`, `src/main/importer/parser/index.ts:164-172`). They are stored in `sessions.measured_lines_added` and `measured_lines_removed` with MAX semantics (`src/main/importer/import.ts:275-288`). NULL means unmeasured.
-- This session file has no `cost-state` record, so both values stay NULL. The UI shows "not recorded" (`src/main/sessions/detail.ts:222`).
+- Line totals are read only from `cost-state` records (`parseCostState`, `src/main/domains/importer/parser/index.ts:164-172`). They are stored in `sessions.measured_lines_added` and `measured_lines_removed` with MAX semantics (`src/main/domains/importer/import.ts:275-288`). NULL means unmeasured.
+- This session file has no `cost-state` record, so both values stay NULL. The UI shows "not recorded" (`src/main/domains/sessions/detail.ts:222`).
 - Nothing derives line counts from the Edit or Write tool calls themselves.
 
 ### Survey of 50 Cognivo session files (all Claude Code 2.1.308)
@@ -67,7 +67,7 @@ For the same session, the Turns view appears to show only the Write and Edit cal
 
 - The JSONL has 24 tool_use blocks (Bash 13, Read 7, Skill 1, AskUserQuestion 1, Write 1, Edit 1). There are no duplicate message ids, no sidechains and no subagent directory.
 - The database (`~/Library/Application Support/cognivo/cognivo.db`) has the same 24 `tool_events` rows, `source_files.status = ok`, and 3 `turns` rows. Running the real `classifyRecord` and `isTypedPrompt` over the file groups them as 16, 5 and 3 calls per turn.
-- `src/main/transcript/build.ts:139-170` pushes every call, `src/main/ipc/transcript.ts:156` returns all entries, and `ExpandedTurn.tsx` renders every `tool` entry as a `ToolRow`. No tool-name allowlist exists in `src`.
+- `src/main/domains/transcript/build.ts:139-170` pushes every call, `src/main/ipc/transcript.ts:156` returns all entries, and `ExpandedTurn.tsx` renders every `tool` entry as a `ToolRow`. No tool-name allowlist exists in `src`.
 
 ### Likely cause (inferred, not reproduced in the running app)
 
@@ -86,7 +86,7 @@ A screenshot of the Turns view for this session. If Read and Bash rows are truly
 - Per-version fixtures: Edit with a patch, Write create, Write update, MultiEdit, a missing result, a subagent edit, and a Bash-only change (expect NULL).
 - Parser tests assert counts only and that no text is persisted.
 - A temporary-database importer test for a re-run, and for a `tool_result` arriving in a later batch.
-- A `tests/backend/transcript/build.test.ts` case for the capped Write block.
+- A `tests/backend/domains/transcript/build.test.ts` case for the capped Write block.
 
 ## Open questions
 

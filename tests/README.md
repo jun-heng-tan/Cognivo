@@ -12,7 +12,7 @@
 ## Where a new test goes
 
 - Backend: `tests/backend/<area>/<name>.test.ts`, where `<area>` matches the folder in `src/main`
-  (or `analysis-engine`). Anything that bundles and runs the real worker goes in `integration/`.
+  (domains live under `domains/<domain>/`) or `analysis-engine`. Tests for `src/shared` go in `tests/shared/`. Anything that bundles and runs the real worker goes in `integration/`.
 - Frontend: `tests/frontend/<path under src/renderer/src>/<Component>.test.tsx`. Mirror the source
   path. Import renderer code with `@renderer/...` and shared types with `@shared/...`.
   Shared test doubles (the `window.api` stub) live in `frontend/helpers/test-api.ts`.
@@ -31,4 +31,4 @@ npm run test:perf    # importer performance
 npm run typecheck    # includes tests/backend, tests/helpers, tests/frontend
 ```
 
-Run one file with `npm test -- tests/backend/store/db.test.ts`.
+Run one file with `npm test -- tests/backend/store/connection.test.ts`.

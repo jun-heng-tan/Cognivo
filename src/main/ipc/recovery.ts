@@ -1,5 +1,5 @@
 import type { BootInfo, RecoveryCode } from '@shared/ipc-contract'
-import type { BootResult } from '@main/boot'
+import type { BootResult } from '@main/app/boot'
 
 /** Pure handlers: no Electron imports, so they test in plain Node. */
 export function bootInfoFrom(boot: BootResult): BootInfo {

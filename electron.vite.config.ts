@@ -6,11 +6,12 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineConfig({
   main: {
     build: {
-      rollupOptions: { input: { index: resolve(__dirname, 'src/main/index.ts') } }
+      rollupOptions: { input: { index: resolve(__dirname, 'src/main/app/index.ts') } }
     },
     resolve: {
       alias: {
         '@main': resolve(__dirname, 'src/main'),
+        '@engine': resolve(__dirname, 'src/analysis-engine'),
         '@shared': resolve(__dirname, 'src/shared')
       }
     }

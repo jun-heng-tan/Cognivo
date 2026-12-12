@@ -34,7 +34,7 @@ Status: **Met** or **Partial**. Evidence names tests and code as of the last acc
 
 | Criterion | Status | Evidence |
 |---|---|---|
-| Sync runs on every start and via "Sync now"; there is no pause control. | Met | `launch.spec.ts` "seeded granted consent ... syncs at startup", "restart ... re-import is idempotent"; `dashboard.spec.ts` Sync now; `SourcesSync.test.tsx` "shows the how-syncing-works text" (no pause switch). Code: `main/index.ts:267` `runner.start()`. |
+| Sync runs on every start and via "Sync now"; there is no pause control. | Met | `launch.spec.ts` "seeded granted consent ... syncs at startup", "restart ... re-import is idempotent"; `dashboard.spec.ts` Sync now; `SourcesSync.test.tsx` "shows the how-syncing-works text" (no pause switch). Code: `main/app/index.ts:267` `runner.start()`. |
 | A session that is still running shows tokens and activity but no spend, and its spend appears after it ends and a sync runs. | **Partial** | No spend while running: `dashboard.test.ts` "a running session (no cost-state yet) gives null spend with a reason"; `store-summary.test.ts` "counts a running session without cost"; `sections.test.tsx` no invented spend. Spend after end: `importer.test.ts` "stores per-model costs from the cost-state record". **Not covered:** no test asserts tokens are displayed for a running session, and no single test runs running, then cost appended, then resync. Code: `dashboard/dashboard.ts`, importer cost-state handling. |
 
 ### Findings (not fixed)

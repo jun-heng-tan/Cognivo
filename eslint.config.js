@@ -19,7 +19,7 @@ const deepRelative = {
 
 const electronPath = {
   name: 'electron',
-  message: 'Only main/index.ts, ipc/index.ts and logging/main-logger.ts may import electron.'
+  message: 'Only app/index.ts, ipc/index.ts and logging/main-logger.ts may import electron.'
 }
 const sqlitePath = {
   name: 'better-sqlite3',
@@ -43,6 +43,15 @@ const ipcSibling = {
   message: "IPC handlers must not import each other. Share through './guard' or a domain module."
 }
 
+const domainUpward = {
+  regex: '^@main/(ipc|app|worker)(/|$)',
+  message: 'Domains hold logic only: they must not depend on ipc/, app/ or worker/.'
+}
+const ipcRepositories = {
+  regex: '^@main/store/repositories(/|$)',
+  message: 'ipc/ calls domains; repositories are reached from domains (finding 1).'
+}
+
 const zone = ({ paths = [], patterns = [] }) => ['error', { paths, patterns }]
 
 // Files that still run SQL outside store/ (finding 1). Remove a file from this list when its
@@ -53,24 +62,32 @@ const sqlOutsideStore = [
   'src/analysis-engine/reprice.ts',
   'src/analysis-engine/session-metrics.ts',
   'src/analysis-engine/usage-rollup.ts',
-  'src/main/dashboard/dashboard.ts',
-  'src/main/dashboard/time.ts',
-  'src/main/importer/import.ts',
-  'src/main/importer/parser/classify.ts',
+  'src/main/domains/dashboard/dashboard.ts',
+  'src/main/domains/dashboard/time.ts',
+  'src/main/domains/importer/import.ts',
+  'src/main/domains/importer/parser/classify.ts',
   'src/main/ipc/pricing.ts',
   'src/main/ipc/transcript.ts',
-  'src/main/retention/index.ts',
-  'src/main/sessions/bulk-edit.ts',
-  'src/main/sessions/calls.ts',
-  'src/main/sessions/detail.ts',
-  'src/main/sessions/figures.ts',
-  'src/main/sessions/label-names.ts',
-  'src/main/sessions/labels.ts',
-  'src/main/sessions/queries.ts',
-  'src/main/sessions/subagent-descriptions.ts',
-  'src/main/sessions/summary.ts',
-  'src/main/sessions/turns.ts',
-  'src/main/transcript/locate.ts'
+  'src/main/domains/retention/index.ts',
+  'src/main/domains/sessions/bulk-edit.ts',
+  'src/main/domains/sessions/calls.ts',
+  'src/main/domains/sessions/detail.ts',
+  'src/main/domains/sessions/figures.ts',
+  'src/main/domains/sessions/label-names.ts',
+  'src/main/domains/sessions/labels.ts',
+  'src/main/domains/sessions/queries.ts',
+  'src/main/domains/sessions/subagent-descriptions.ts',
+  'src/main/domains/sessions/summary.ts',
+  'src/main/domains/sessions/turns.ts',
+  'src/main/domains/transcript/locate.ts'
+]
+
+// ipc/ files that still read from store/repositories directly (finding 2). Remove a file from this
+// list once its repository call moves behind a domain function.
+const ipcUsesRepositories = [
+  'src/main/ipc/dashboard.ts',
+  'src/main/ipc/pricing.ts',
+  'src/main/ipc/retention.ts'
 ]
 
 const sqlCall = [
@@ -149,12 +166,35 @@ export default tseslint.config(
   },
   {
     files: ['src/main/**/*.ts'],
-    ignores: ['src/main/index.ts', 'src/main/ipc/index.ts', 'src/main/logging/main-logger.ts'],
+    ignores: [
+      'src/main/app/index.ts',
+      'src/main/ipc/index.ts',
+      'src/main/logging/main-logger.ts',
+      'src/main/domains/**'
+    ],
     rules: { 'no-restricted-imports': zone({ paths: [electronPath], patterns: [sharedAlias] }) }
+  },
+  {
+    files: ['src/main/domains/**/*.ts'],
+    rules: {
+      'no-restricted-imports': zone({
+        paths: [electronPath],
+        patterns: [sharedAlias, domainUpward]
+      })
+    }
   },
   {
     files: ['src/main/ipc/*.ts'],
     ignores: ['src/main/ipc/index.ts', 'src/main/ipc/guard.ts'],
+    rules: {
+      'no-restricted-imports': zone({
+        paths: [electronPath],
+        patterns: [sharedAlias, ipcSibling, ipcRepositories]
+      })
+    }
+  },
+  {
+    files: ipcUsesRepositories,
     rules: {
       'no-restricted-imports': zone({ paths: [electronPath], patterns: [sharedAlias, ipcSibling] })
     }

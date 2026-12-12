@@ -1,0 +1,176 @@
+# Directory structure
+
+Where every folder is, what it is for, and where a new file goes. For how the parts work together, read [Architecture.md](Architecture.md). For the database, read [Database.md](Database.md).
+
+Last updated after the `src/main` layout move (finding 10 of `docs/review/Architecture_Review_2026-12-10.md`).
+
+## The repository at a glance
+
+```
+Cognivo/
+  src/                 All application code
+    main/              Electron main process (backend)
+    preload/           The window.api bridge
+    renderer/          The React UI
+    shared/            Contract and pure helpers used by every side
+    analysis-engine/   Calculations on data already in the database
+  tests/               Every automated test
+  docs/                Product, architecture, features, reviews
+  resources/           Files bundled with the app (pricing.json)
+  scripts/             Node scripts for the database, test runner and history survey
+  prototype/           Static HTML design prototype (reference only, not shipped)
+  .claude/             Project skills and settings for Claude Code
+  <config files>       package.json, tsconfig*.json, eslint, vitest, electron-vite, playwright, electron-builder
+```
+
+## `src/main`: four layers
+
+The top level of `src/main` is organised by **layer**. Inside a layer, files are organised by **domain**. Dependencies point one way:
+
+```
+app  ->  ipc  ->  domains  ->  store
+          \                      ^
+           \-> worker -----------/
+```
+
+```
+src/main/
+  app/                 Composition root and lifecycle
+    index.ts           App start: single-instance lock, security rules, window, shutdown. Wires everything.
+    boot.ts            Opens the database or reports a recovery code
+    quit.ts            Quit handling
+    unsaved-guard.ts   Leave-guard for unsaved edits
+  ipc/                 Transport only: check the sender, validate input, call a domain, return the result
+    index.ts           Registers every channel (the only file that may import electron here)
+    guard.ts           Shared helpers (consent gate, busy check, withDb, isSessionId)
+    <group>.ts         One file per channel group: sessions, labels, pricing, sources, retention, ...
+  domains/             Business logic. No electron, no ipc/app/worker imports.
+    dashboard/         Read-only queries behind the Overview
+    importer/          Finds history files and imports them in batches
+      parser/          The only code that knows the Claude Code file format
+    pricing/           Bundled price list plus custom prices from settings
+    retention/         Session-level retention: cutoff, preview, delete pass
+    sessions/          List, detail, calls, turn figures, labels, bulk edit
+    settings/          settings.json: consent, sources, retention, custom prices, last sync time
+    sources/           Path rules, validation and status of each source
+    transcript/        Builds a readable transcript from Claude's file (memory only, cached)
+  store/               Data access: database infrastructure, and (over time) the only place with SQL
+    connection.ts      Opening connections (openStore, openReadOnly, openDrizzle)
+    schema.ts          Drizzle schema, the single source of truth for tables
+    migrate.ts         Versioned migrations and the newer-schema check
+    reset.ts           Delete and recreate the database
+    migrations/        Generated SQL (do not edit by hand; run npm run db:generate)
+    repositories/      Query modules, one file per table group (api-messages, stored-data-summary, ...)
+  worker/              The import worker thread
+    import-worker.ts   Worker entry: sequences import, reprice, recompute, retention, labels
+    runner.ts          Main-side owner of the worker: start gating, status, cancel, shutdown
+    messages.ts        Message types between runner and worker
+  logging/             Logger that never records private content (cross-cutting)
+  env.d.ts             electron-vite type reference
+```
+
+### Rules per layer (enforced by `eslint.config.js`)
+
+| Layer | May import | Must not |
+| --- | --- | --- |
+| `app/` | everything in `main/`, `electron` | - |
+| `ipc/` | `domains/`, `worker/` types, `app/` types, `ipc/guard` | `electron` (except `ipc/index.ts`), other `ipc/*` files, `store/repositories/` (three files exempt) |
+| `domains/` | other domains, `store/`, `@engine`, `@shared` | `electron`, `ipc/`, `app/`, `worker/` |
+| `store/` | `logging/`, `@shared`, `better-sqlite3`, `drizzle-orm` | domains, ipc |
+| `worker/` | `domains/`, `store/`, `@engine` | `electron` |
+| SQL calls (`prepare`, `transaction`, `exec`) | allowed in `store/` | elsewhere in `main/` and `analysis-engine/` (a listed set of existing files is exempt until finding 1 moves their queries) |
+
+## Other `src` folders
+
+```
+src/preload/index.ts   Exposes the fixed window.api list; nothing else
+src/shared/            ipc-contract.ts (channels and types), log-types, model-id, pricing, turn-filter.
+                       No Node, Electron or DOM imports; runs in main and renderer.
+src/analysis-engine/   price-messages, reprice, session-metrics, usage-rollup, recompute-stale,
+                       turn-assignment, skill-attribution. No Electron, no fs, no clock.
+src/renderer/
+  index.html           Page shell with the CSP meta tag
+  src/
+    main.tsx, App.tsx  Start the UI; App asks main for the boot state first
+    app/               Shell (renders the current page), nav, period control, leave guard
+    features/          One folder per screen: dashboard/, sessions/ (detail/, bulk/), consent/, recovery/,
+                       settings/ (labels, data-privacy, sources-sync, pricing, diagnostics)
+    components/        Reusable pieces: ui/, charts/, layout/
+    lib/               ipc.ts (the only file that calls window.api), shared hooks, formatting
+    styles/            tokens.css, themes/ (light and dark)
+```
+
+## Path aliases
+
+| Alias | Points to | Used in |
+| --- | --- | --- |
+| `@shared/*` | `src/shared/*` | main, preload, renderer, analysis-engine, tests |
+| `@main/*` | `src/main/*` | `src/main` for imports that cross a folder |
+| `@engine/*` | `src/analysis-engine/*` | `src/main` |
+| `@renderer/*` | `src/renderer/src/*` | renderer and frontend tests |
+
+Imports inside one folder (`./x`) or one domain (`../x`) stay relative so a domain can move as a unit. Backend tests import `src/` by relative path.
+
+An alias is defined in `tsconfig.node.json` or `tsconfig.web.json`, `electron.vite.config.ts`, `vitest.config.ts`, `vitest.perf.config.ts` and `tests/helpers/build-worker.ts`. Add a new alias to all of them.
+
+## `tests/`
+
+Tests mirror `src/`. Find a module's tests by following the same path.
+
+```
+tests/
+  backend/             Vitest (node). Mirrors src/main and src/analysis-engine.
+    app/               src/main/app
+    domains/<domain>/  src/main/domains/<domain>   (fixture.ts helpers sit beside the tests)
+    ipc/               src/main/ipc
+    store/             src/main/store (repositories/ for store/repositories)
+    worker/            src/main/worker (runner.test.ts)
+    logging/           src/main/logging
+    analysis-engine/   src/analysis-engine
+    integration/       Suites that bundle and run the real worker thread
+  shared/              Tests for src/shared (code that runs in both environments)
+  frontend/            Vitest (jsdom). Mirrors src/renderer/src; helpers/test-api.ts stubs window.api
+  e2e/                 Playwright against the built Electron app, grouped by user-facing area; support/ is plumbing
+  perf/                *.perf.ts importer and transcript throughput
+  fixtures/            Synthetic Claude Code JSONL files. Never commit real history.
+  helpers/             build-worker.ts (bundles the real worker), synthetic-history.ts
+```
+
+Run them with `npm test`, `npm run test:e2e`, `npm run test:perf`. See [tests/README.md](../../tests/README.md).
+
+## `docs/`
+
+```
+docs/
+  README.md            Index and which doc to trust
+  product/             Product goals and scope
+  architecture/        Architecture.md, Directory_Structure.md (this file), Database.md, history field survey
+  features/            <Feature>_Spec.md (intent and acceptance), <Feature>_Implementation.md (from the code)
+  issues/              Investigations of specific problems
+  process/             Release guide and automation spec
+  review/              Dated architecture and database reviews
+```
+
+## Where does a new file go?
+
+| You are adding... | Put it in |
+| --- | --- |
+| An IPC channel handler | `src/main/ipc/<group>.ts`, registered in `ipc/index.ts`; contract in `src/shared/ipc-contract.ts` |
+| Business logic for an existing feature | `src/main/domains/<domain>/` |
+| A new domain | `src/main/domains/<name>/` (one folder, 1 to 10 files), tests in `tests/backend/domains/<name>/` |
+| A SQL query | `src/main/store/repositories/` (new queries; existing ones move here domain by domain) |
+| A table or column | `src/main/store/schema.ts`, then `npm run db:generate` |
+| App start, window or shutdown code | `src/main/app/` |
+| Background job work | `src/main/worker/` |
+| A calculation over stored data | `src/analysis-engine/` |
+| A screen | `src/renderer/src/features/<name>/` |
+| A reusable UI piece | `src/renderer/src/components/ui/` |
+| A test | The matching folder under `tests/` (see above) |
+| A decision record | `docs/architecture/` (an ADR folder is planned, finding 14) |
+
+## Known gaps (planned, not done)
+
+- SQL still lives in about 20 domain and engine files; they move into `store/repositories/` gradually (finding 1).
+- Domains have no `index.ts` public API yet (finding 10's convention); cross-domain imports reach into files.
+- `domains/sessions` imports helpers from `domains/dashboard` (finding 4).
+- `src/shared/ipc-contract.ts` is still one file (finding 3).

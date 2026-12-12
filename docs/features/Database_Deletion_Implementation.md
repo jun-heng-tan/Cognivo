@@ -20,10 +20,10 @@ Scope: what the code in this repo does today. Every statement is backed by a fil
 | Main | `src/main/ipc/database.ts` | `handleDatabaseDelete(input, reset)`: validates `confirm === 'DELETE'`, else `confirmation_required`; otherwise returns `reset()`. |
 | Main | `src/main/ipc/recovery.ts` | `handleRecoveryReset(recoveryCode, reset)`: refuses when not in recovery state; collapses the result to `{ ok }`. `handleRecoveryQuit` (related escape hatch). |
 | Main | `src/main/ipc/guard.ts` | `withDb(isResetting, handler)`: throws `Error('database_unavailable')` while a reset is in progress. |
-| Main | `src/main/index.ts` | Owns `resetting`, `store`, `readStore`, `runner`. Builds the real `reset` closure: `markResetting`, `clearResetting`, `closeHandles`, `deleteFiles`, `relaunch`, `log`. |
+| Main | `src/main/app/index.ts` | Owns `resetting`, `store`, `readStore`, `runner`. Builds the real `reset` closure: `markResetting`, `clearResetting`, `closeHandles`, `deleteFiles`, `relaunch`, `log`. |
 | Main | `src/main/ipc/index.ts` | Registers `database:delete` (normal state) and `recovery:reset` / `recovery:quit` (recovery state). Wraps database-touching channels in `withDb`. |
-| Main | `src/main/import-runner.ts` | `shutdown(timeoutMs)`, `cancel()`, `status()`, and an `isResetting` check at the top of `start()`. |
-| Main | `src/main/boot.ts` | `openDatabaseOrRecover` decides ok vs recovery (closes any handle it opened before failing). |
+| Main | `src/main/worker/runner.ts` | `shutdown(timeoutMs)`, `cancel()`, `status()`, and an `isResetting` check at the top of `start()`. |
+| Main | `src/main/app/boot.ts` | `openDatabaseOrRecover` decides ok vs recovery (closes any handle it opened before failing). |
 | Preload | `src/preload/index.ts` | `api.database.delete(confirm)` sends `{ confirm }`; `api.recovery.reset()` / `quit()`. |
 | Renderer | `DeleteDatabase.tsx` | Panel, typed-confirm dialog, phases `idle` / `deleting` / `relaunching`, error mapping. |
 | Renderer | `Recovery.tsx`, `App.tsx` | Recovery screen and confirm dialog; `App` shows it when `boot.get()` says `recovery` (or when `boot.get()` rejects, treated as `cannot_open`). |
@@ -33,7 +33,7 @@ Scope: what the code in this repo does today. Every statement is backed by a fil
 
 Order is fixed and unit-tested (`tests/unit/database-delete.test.ts`):
 
-1. `markResetting()` (optional dep). In Settings this sets `resetting = true` in `main/index.ts`.
+1. `markResetting()` (optional dep). In Settings this sets `resetting = true` in `main/app/index.ts`.
 2. If a `runner` was supplied: `await runner.shutdown(5000)`. Then if `runner.status().state === 'running'`: `clearResetting()` and return `{ ok:false, code:'sync_still_running' }`. Nothing was closed or deleted.
 3. `closeHandles()`. In Settings: close `readStore`, set to `undefined`, close `store`, set to `undefined`. In recovery: a no-op (no handles are open in recovery state).
 4. `deleteFiles()` inside try/catch. On a throw: log `reset.delete_failed` with an error **code only** (matches `^[A-Za-z0-9_]{1,32}$`, else `unknown`) and return `{ ok:false, code:'delete_failed' }`. No relaunch. The resetting mark is **not** cleared and the handles stay closed.
@@ -164,7 +164,7 @@ After any failure the renderer sets `phase = idle`, so the button and dialog are
 After `delete_failed`, the renderer does **not** lock itself. All of these then hold in main until restart:
 
 - `resetting` is `true`, so every `withDb`-wrapped channel throws `database_unavailable` (section 6).
-- `readStore` and `store` are `undefined` in `main/index.ts`, but `registerIpc` captured the closed `readDb` / `db` objects; only the `resetting` guard protects them.
+- `readStore` and `store` are `undefined` in `main/app/index.ts`, but `registerIpc` captured the closed `readDb` / `db` objects; only the `resetting` guard protects them.
 - A second `database:delete` is not blocked. It would call `resetDatabase` again: `markResetting`, `runner.shutdown` (no active worker, returns at once), `closeHandles` (optional-chained, safe on `undefined`), then `deleteFiles` again. Nothing in code prevents or documents this retry; the UI text only advises restarting.
 
 ### 4.5 Running sync at delete time
@@ -286,7 +286,7 @@ Consequence of the above: `settings.lastSyncedAt` is left as it was. After a del
 
 ## 7. After relaunch
 
-Startup (`main/index.ts`): open DB (creates a new file and applies migrations), register IPC, then `runner.start()`. `start()` refuses unless consent is `granted`.
+Startup (`main/app/index.ts`): open DB (creates a new file and applies migrations), register IPC, then `runner.start()`. `start()` refuses unless consent is `granted`.
 
 | Consent before the delete | Startup sync after relaunch |
 |---|---|
@@ -336,9 +336,9 @@ The recovery reset relaunches into the same startup path.
 | Recovery handlers (`bootInfoFrom`, reset, quit) | `src/main/ipc/recovery.ts` |
 | `withDb` guard | `src/main/ipc/guard.ts` |
 | Channel registration, `registerRecoveryIpc`, `registerIpc`, guarded channels, `database.delete` log | `src/main/ipc/index.ts` |
-| `resetting`, handle ownership, real reset closure, relaunch, `before-quit`, startup `runner.start()` | `src/main/index.ts` |
-| Runner `shutdown`, `cancel`, `start` gates (`isResetting`, consent, sources) | `src/main/import-runner.ts` |
-| Boot decision and recovery codes | `src/main/boot.ts` |
+| `resetting`, handle ownership, real reset closure, relaunch, `before-quit`, startup `runner.start()` | `src/main/app/index.ts` |
+| Runner `shutdown`, `cancel`, `start` gates (`isResetting`, consent, sources) | `src/main/worker/runner.ts` |
+| Boot decision and recovery codes | `src/main/app/boot.ts` |
 | Contract types: `DatabaseDeleteResult`, `RecoveryActionResult`, `RecoveryCode`, channels `database:delete`, `recovery:reset`, `recovery:quit` | `src/shared/ipc-contract.ts` |
 | Bridges | `src/preload/index.ts`, `src/renderer/src/lib/ipc.ts` |
 | Settings UI | `src/renderer/src/features/settings/data-privacy/DeleteDatabase.tsx`, `DataPrivacy.tsx` |

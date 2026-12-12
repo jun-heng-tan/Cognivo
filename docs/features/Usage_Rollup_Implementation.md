@@ -59,7 +59,7 @@ Because the whole session is rewritten, an active session that has run for five 
 
 ## 5. Where it is used
 
-`src/main/dashboard/dashboard.ts` reads `usage_rollup` for:
+`src/main/domains/dashboard/dashboard.ts` reads `usage_rollup` for:
 
 - the first-activity date (`MIN(hour_start)`)
 - the cost-over-time series (`SUM(cost_micro_usd)` by hour)
@@ -83,6 +83,6 @@ The renderer never calculates money from it; it only formats micro-dollars.
 | `src/analysis-engine/recompute-stale.ts` | Chooses which sessions to rebuild after a sync. |
 | `src/analysis-engine/reprice.ts` | Rebuilds a session's rollup after repricing. |
 | `src/main/worker/import-worker.ts` | Calls `recomputeStale` after import and for the repair pass. |
-| `src/main/dashboard/dashboard.ts` | Reads the table for the dashboard. |
+| `src/main/domains/dashboard/dashboard.ts` | Reads the table for the dashboard. |
 | `src/shared/model-id.ts` | `normalizeModelId` used for `model_key`. |
 | `tests/backend/analysis-engine/usage-rollup.test.ts` | Rollup tests. |

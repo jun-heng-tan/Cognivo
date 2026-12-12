@@ -7,11 +7,11 @@ import {
   createImportRunner,
   createNodeWorkerFactory,
   type ImportRunnerDeps
-} from '../../../src/main/import-runner'
-import { createSettingsStore } from '../../../src/main/settings/settings-store'
-import { loadBundledPriceList } from '../../../src/main/pricing'
+} from '../../../src/main/worker/runner'
+import { createSettingsStore } from '../../../src/main/domains/settings/settings-store'
+import { loadBundledPriceList } from '../../../src/main/domains/pricing'
 import { effectivePricing } from '../../../src/shared/pricing'
-import { openStore } from '../../../src/main/store/db'
+import { openStore } from '../../../src/main/store/connection'
 import { buildImportWorker } from '../../helpers/build-worker'
 import { writeSyntheticHistory } from '../../helpers/synthetic-history'
 

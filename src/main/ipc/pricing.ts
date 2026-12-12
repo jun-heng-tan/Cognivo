@@ -6,9 +6,9 @@ import type {
   PricingSetRatesResult
 } from '@shared/ipc-contract'
 import { normalizeModelId } from '@shared/model-id'
-import type { ImportRunner } from '@main/import-runner'
-import type { PricingService } from '@main/pricing/service'
-import type { SettingsStore } from '@main/settings/settings-store'
+import type { ImportRunner } from '@main/worker/runner'
+import type { PricingService } from '@main/domains/pricing/service'
+import type { SettingsStore } from '@main/domains/settings/settings-store'
 import { hasMessages } from '@main/store/repositories/api-messages'
 
 export interface PricingDeps {

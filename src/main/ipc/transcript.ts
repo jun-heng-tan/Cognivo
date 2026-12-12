@@ -12,9 +12,9 @@ import type {
 } from '@shared/ipc-contract'
 import { matchesTurn } from '@shared/turn-filter'
 import type { ScopedLogger } from '@main/logging/logger'
-import type { SettingsStore } from '@main/settings/settings-store'
-import { findInTranscript, resolveSubagents } from '@main/transcript/build'
-import { evictSession, getTranscript } from '@main/transcript/cache'
+import type { SettingsStore } from '@main/domains/settings/settings-store'
+import { findInTranscript, resolveSubagents } from '@main/domains/transcript/build'
+import { evictSession, getTranscript } from '@main/domains/transcript/cache'
 import { granted, isSessionId } from './guard'
 
 const MAX_LIMIT = 500

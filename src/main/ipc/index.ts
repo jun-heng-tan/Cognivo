@@ -1,9 +1,9 @@
 import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
 import { IPC_CHANNELS, type BootInfo } from '@shared/ipc-contract'
 import { handleAppQuit, handleConsentGet, handleConsentGrant, handleConsentRevoke } from './consent'
-import type { SettingsStore } from '@main/settings/settings-store'
+import type { SettingsStore } from '@main/domains/settings/settings-store'
 import { handleImportStart, handleImportStatus } from './import'
-import type { ImportRunner } from '@main/import-runner'
+import type { ImportRunner } from '@main/worker/runner'
 import type Database from 'better-sqlite3'
 import { handleDashboardGet } from './dashboard'
 import { handleDiagnosticsInfo, handleDiagnosticsReveal } from './diagnostics'
@@ -12,7 +12,7 @@ import { handleLogWrite } from './log'
 import { getLogger } from '@main/logging/main-logger'
 import { code } from '@shared/log-types'
 import { bootInfoFrom, handleRecoveryQuit, handleRecoveryReset } from './recovery'
-import type { BootResult } from '@main/boot'
+import type { BootResult } from '@main/app/boot'
 import { deleteDatabaseFiles, resetDatabase, type ResetResult } from '@main/store/reset'
 import { withDb } from './guard'
 import { handleDatabaseDelete } from './database'
@@ -39,7 +39,7 @@ import {
   handlePricingResetModel,
   handlePricingSetRates
 } from './pricing'
-import { createPricingService } from '@main/pricing/service'
+import { createPricingService } from '@main/domains/pricing/service'
 import { handlePing, isTrustedSenderUrl } from './ping'
 import { handleLabelsAdd, handleLabelsDelete, handleLabelsList, handleLabelsRename } from './labels'
 import {
@@ -52,8 +52,8 @@ import {
   handleSessionsTurnFigures
 } from './sessions'
 import { handleTranscriptFind, handleTranscriptTurn, handleTranscriptTurns } from './transcript'
-import { clearTranscripts } from '@main/transcript/cache'
-import type { UnsavedGuard } from '@main/unsaved-guard'
+import { clearTranscripts } from '@main/domains/transcript/cache'
+import type { UnsavedGuard } from '@main/app/unsaved-guard'
 
 export function assertTrusted(event: IpcMainInvokeEvent, channel: string): void {
   const devOrigin = app.isPackaged ? undefined : process.env['ELECTRON_RENDERER_URL']

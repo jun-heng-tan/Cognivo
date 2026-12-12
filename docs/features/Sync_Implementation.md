@@ -4,7 +4,7 @@ Scope: what the code in this repo does today for **Sync only**: the import runne
 
 ## 1. Summary
 
-- A **sync** is one run of the import worker (a `worker_threads` Worker) over the resolved read folders of all saved sources. The runner (`src/main/import-runner.ts`) keeps the run state in memory; the renderer polls it.
+- A **sync** is one run of the import worker (a `worker_threads` Worker) over the resolved read folders of all saved sources. The runner (`src/main/worker/runner.ts`) keeps the run state in memory; the renderer polls it.
 - Only one run at a time. The run uses a snapshot of the sources taken at start.
 - A sync starts only from: app startup, "Sync now" (`import:start`), and first-run `sources:completeSetup`. Adding, removing or validating a source, and granting or re-granting consent, never start one.
 - A start is refused unless consent status is exactly `granted`.
@@ -28,7 +28,7 @@ Scope: what the code in this repo does today for **Sync only**: the import runne
 
 `summary.sessions`, `apiMessages`, `toolEvents`, `turns` are the number of distinct keys seen in this run, so rerunning the same data reports the same counts. `summary` is `null` for `error` and `idle`.
 
-### 2.2 Settings fields used (`src/main/settings/settings-store.ts`)
+### 2.2 Settings fields used (`src/main/domains/settings/settings-store.ts`)
 
 | Field | Use by Sync |
 |---|---|
@@ -41,7 +41,7 @@ Scope: what the code in this repo does today for **Sync only**: the import runne
 
 | Layer | Piece | Role |
 |---|---|---|
-| Main | `import-runner.ts` | Start gating, worker lifecycle, status relay, stamping, cancel, shutdown |
+| Main | `worker/runner.ts` | Start gating, worker lifecycle, status relay, stamping, cancel, shutdown |
 | Main | `worker/import-worker.ts`, `worker/messages.ts` | Worker entry and message types |
 | Main | `importer/import.ts` | File discovery, checkpoints, idempotent upserts, cancel polling, retention cutoff, cost-state |
 | Main | `ipc/import.ts` | `handleImportStatus`, `handleImportStart` |
@@ -363,7 +363,7 @@ Consequences:
 - A source removed and re-added at the same path during a run would be stamped (matching is by path). Not tested.
 - With `COGNIVO_HISTORY_DIR`, the worker reads only that folder, so no saved source's root matches and no source is stamped; the global time is set, and the flag clears if the list did not change.
 - The global value feeds the header status and the sidebar footer; per-source values appear only in the Sources table.
-- Tests: `import-runner.test.ts` "stamps each snapshot source on done and clears the flag when the list is unchanged", "leaves the flag set when the list changed during the run, and does not stamp on cancel".
+- Tests: `runner.test.ts` "stamps each snapshot source on done and clears the flag when the list is unchanged", "leaves the flag set when the list changed during the run, and does not stamp on cancel".
 
 Where the flag is raised is described in the producers' docs (source add/remove: [Sources_Implementation.md](Sources_Implementation.md); re-grant: [Consent_Implementation.md](Consent_Implementation.md); longer retention: [Retention_Implementation.md](Retention_Implementation.md)). The flag does not gate any sync.
 
@@ -447,22 +447,22 @@ Where the flag is raised is described in the producers' docs (source add/remove:
 
 | Topic | File |
 |---|---|
-| Runner | `src/main/import-runner.ts` |
+| Runner | `src/main/worker/runner.ts` |
 | Worker and messages | `src/main/worker/import-worker.ts`, `src/main/worker/messages.ts` |
-| Importer | `src/main/importer/import.ts`, `src/main/importer/skip-log.ts` |
-| Retention helpers | `src/main/retention/index.ts` |
+| Importer | `src/main/domains/importer/import.ts`, `src/main/domains/importer/skip-log.ts` |
+| Retention helpers | `src/main/domains/retention/index.ts` |
 | IPC handlers and registration | `src/main/ipc/import.ts`, `src/main/ipc/index.ts`, `src/main/ipc/guard.ts` |
 | Cancel on revoke | `src/main/ipc/consent.ts` |
 | Retention save shutdown | `src/main/ipc/retention.ts` |
 | Reset shutdown | `src/main/store/reset.ts` |
-| Startup, dev override, quit | `src/main/index.ts` |
-| Settings | `src/main/settings/settings-store.ts` |
+| Startup, dev override, quit | `src/main/app/index.ts` |
+| Settings | `src/main/domains/settings/settings-store.ts` |
 | Types and channels | `src/shared/ipc-contract.ts`, `src/preload/index.ts` |
 | Hook | `src/renderer/src/lib/useImportRun.ts` |
 | Overview, banners | `src/renderer/src/app/Shell.tsx` |
 | Sources page status | `src/renderer/src/features/settings/sources-sync/SourcesSync.tsx` |
 | Button | `src/renderer/src/components/ui/SyncButton.tsx` |
-| Tests | `tests/unit/import-runner.test.ts`, `tests/unit/import-worker.test.ts`, `tests/unit/importer.test.ts`, `tests/unit/database-delete.test.ts`, `src/renderer/src/lib/useImportRun.test.tsx`, `src/renderer/src/components/ui/SyncButton.test.tsx`, `src/renderer/src/features/settings/sources-sync/SourcesSync.test.tsx`, `tests/e2e/launch.spec.ts`, `tests/e2e/dashboard.spec.ts`, `tests/e2e/sources.spec.ts`, `tests/e2e/consent-flow.spec.ts` |
+| Tests | `tests/unit/runner.test.ts`, `tests/unit/import-worker.test.ts`, `tests/unit/importer.test.ts`, `tests/unit/database-delete.test.ts`, `src/renderer/src/lib/useImportRun.test.tsx`, `src/renderer/src/components/ui/SyncButton.test.tsx`, `src/renderer/src/features/settings/sources-sync/SourcesSync.test.tsx`, `tests/e2e/launch.spec.ts`, `tests/e2e/dashboard.spec.ts`, `tests/e2e/sources.spec.ts`, `tests/e2e/consent-flow.spec.ts` |
 | Intent | [Sync_Spec.md](Sync_Spec.md) |
 
 ## 17. IPC contract

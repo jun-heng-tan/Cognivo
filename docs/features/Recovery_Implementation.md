@@ -15,10 +15,10 @@ Scope: what the code in this repo does today. Every statement is backed by a fil
 
 | Layer | Piece | Role |
 |---|---|---|
-| Main | `src/main/store/db.ts` `openStore`, `StoreOpenError`, `openReadOnly` | Open the file, run the version check, set pragmas, migrate; open the read-only connection. |
+| Main | `src/main/store/connection.ts` `openStore`, `StoreOpenError`, `openReadOnly` | Open the file, run the version check, set pragmas, migrate; open the read-only connection. |
 | Main | `src/main/store/migrate.ts` `assertNotNewer`, `migrate`, `NewerSchemaError` | Detect a database from a newer app; apply migrations. |
-| Main | `src/main/boot.ts` `openDatabaseOrRecover` | Never throws. Maps every failure to a `BootResult`; closes any handle it opened before returning recovery; logs the real error. |
-| Main | `src/main/index.ts` | Calls `openDatabaseOrRecover`, branches on `boot.kind`. In recovery: `registerRecoveryIpc`, `createWindow`, `activate` handler, then returns (no runner, no `registerIpc`). |
+| Main | `src/main/app/boot.ts` `openDatabaseOrRecover` | Never throws. Maps every failure to a `BootResult`; closes any handle it opened before returning recovery; logs the real error. |
+| Main | `src/main/app/index.ts` | Calls `openDatabaseOrRecover`, branches on `boot.kind`. In recovery: `registerRecoveryIpc`, `createWindow`, `activate` handler, then returns (no runner, no `registerIpc`). |
 | Main | `src/main/ipc/index.ts` `registerRecoveryIpc`, `registerCommonIpc` | Registers the reduced channel set. |
 | Main | `src/main/ipc/recovery.ts` | Pure handlers `bootInfoFrom`, `handleRecoveryReset`, `handleRecoveryQuit`. |
 | Main | `src/main/store/reset.ts` | `resetDatabase`, `deleteDatabaseFiles` (shared with Settings delete). |
@@ -69,7 +69,7 @@ Details verified in code:
 
 ### 3.1 After boot
 
-In `main/index.ts`, `hardenSession()` and `createSettingsStore` run before the branch, so settings are readable in recovery state. On `kind === 'recovery'`: `registerRecoveryIpc({ settings, boot, dbPath })`, `createWindow()`, register the macOS `activate` handler, `return`. Nothing after that line runs: no `createImportRunner`, no `registerIpc`, no `runner.start()`.
+In `main/app/index.ts`, `hardenSession()` and `createSettingsStore` run before the branch, so settings are readable in recovery state. On `kind === 'recovery'`: `registerRecoveryIpc({ settings, boot, dbPath })`, `createWindow()`, register the macOS `activate` handler, `return`. Nothing after that line runs: no `createImportRunner`, no `registerIpc`, no `runner.start()`.
 
 ## 4. Renderer routing (`App.tsx`)
 
@@ -241,7 +241,7 @@ The preload still exposes the full `window.api` surface in both states; calling 
 | `-wal` / `-shm` already missing | `force: true`, no error. |
 | Second app instance | Existing `second-instance` handler focuses the open window; unrelated to recovery. |
 | macOS dock re-open with no window | `activate` re-creates the window in recovery state too. |
-| Closing the last window | `window-all-closed` calls `app.quit()` on every platform except macOS (`src/main/index.ts`). On macOS the app stays running. In recovery state `runner`, `store` and `readStore` are undefined, so the `before-quit` handler has nothing to shut down and goes straight to `app.quit()`. |
+| Closing the last window | `window-all-closed` calls `app.quit()` on every platform except macOS (`src/main/app/index.ts`). On macOS the app stays running. In recovery state `runner`, `store` and `readStore` are undefined, so the `before-quit` handler has nothing to shut down and goes straight to `app.quit()`. |
 
 Differences from the spec: none contradictory. The spec says the screen "shows the error code". The code shows a display label (`DB_OPEN_FAILED` etc.), not the `RecoveryCode` string, plus schema numbers for `newer_version`. The spec's manual check (packaged build relaunch) is not covered by automated tests; e2e uses a dev build.
 
@@ -273,11 +273,11 @@ Differences from the spec: none contradictory. The spec says the screen "shows t
 
 | Concern | File |
 |---|---|
-| Boot decision, `BootResult` | `src/main/boot.ts` |
-| Open, pragmas, `StoreOpenError`, read-only connection | `src/main/store/db.ts` |
+| Boot decision, `BootResult` | `src/main/app/boot.ts` |
+| Open, pragmas, `StoreOpenError`, read-only connection | `src/main/store/connection.ts` |
 | `NewerSchemaError`, `assertNotNewer`, `migrate` | `src/main/store/migrate.ts` |
 | Reset mechanics | `src/main/store/reset.ts` |
-| Boot branch in main | `src/main/index.ts` |
+| Boot branch in main | `src/main/app/index.ts` |
 | `registerRecoveryIpc`, `registerCommonIpc`, `assertTrusted` | `src/main/ipc/index.ts` |
 | `bootInfoFrom`, `handleRecoveryReset`, `handleRecoveryQuit` | `src/main/ipc/recovery.ts` |
 | Channels, `RecoveryCode`, `BootInfo`, `RecoveryActionResult` | `src/shared/ipc-contract.ts` |

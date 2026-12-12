@@ -14,7 +14,7 @@ Scope: what the code in this repo does today. Every statement is backed by a fil
 
 ### 2.1 Stored vs. derived
 
-Stored (`settings.consent`, `src/main/settings/settings-store.ts`):
+Stored (`settings.consent`, `src/main/domains/settings/settings-store.ts`):
 
 | Field | Type | Notes |
 |---|---|---|
@@ -74,7 +74,7 @@ What each state allows (code-verified):
 | Main | `SettingsStore` | Persist and derive consent state. `grantConsent`, `revokeConsent`, `getConsentState`. |
 | Main | `src/main/ipc/consent.ts` | Pure handlers: `handleConsentGet/Grant/Revoke`. |
 | Main | `src/main/ipc/index.ts` | Registers `consent:get`, `consent:grant`, `consent:revoke` (each `assertTrusted`, logs the status code only). |
-| Main | `import-runner.ts` | `consentOk()` gate on `start()`, and on every progress message while running. |
+| Main | `worker/runner.ts` | `consentOk()` gate on `start()`, and on every progress message while running. |
 | Main | `ipc/{dashboard,sources,retention}.ts` | Return `no_consent` when not granted (see 2.3 table). |
 | Preload | `src/preload/index.ts` | Exposes `consent.get/grant/revoke`. |
 | Renderer | `ConsentProvider` | Single owner of `ConsentState`. Exposes `state`, `granted`, `refresh`, `grant`, `finishGrant`, `revoke`, `requestGrant`. Renders the dismissible modal when `requestGrant()` was called. |
@@ -352,9 +352,9 @@ All three use `assertTrusted` and log only the status code. No consent channel r
 
 | Topic | File |
 |---|---|
-| State, storage, derivation | `src/main/settings/settings-store.ts` |
+| State, storage, derivation | `src/main/domains/settings/settings-store.ts` |
 | Handlers | `src/main/ipc/consent.ts`, registration in `src/main/ipc/index.ts` |
-| Startup sync | `src/main/index.ts` (`runner.start()`), `src/main/import-runner.ts` |
+| Startup sync | `src/main/app/index.ts` (`runner.start()`), `src/main/worker/runner.ts` |
 | Gated handlers | `src/main/ipc/{dashboard,sources,retention}.ts` |
 | Types and channels | `src/shared/ipc-contract.ts`, `src/preload/index.ts` |
 | Provider, modal, setup, notice, details | `src/renderer/src/features/consent/` |

@@ -3,9 +3,15 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type Database from 'better-sqlite3'
-import { openStore } from '../../../src/main/store/db'
-import { createSettingsStore, type SettingsStore } from '../../../src/main/settings/settings-store'
-import { createPricingService, type PricingService } from '../../../src/main/pricing/service'
+import { openStore } from '../../../src/main/store/connection'
+import {
+  createSettingsStore,
+  type SettingsStore
+} from '../../../src/main/domains/settings/settings-store'
+import {
+  createPricingService,
+  type PricingService
+} from '../../../src/main/domains/pricing/service'
 import {
   handlePricingGet,
   handlePricingRecalculate,

@@ -10,9 +10,12 @@ import {
 } from '../../../src/main/ipc/consent'
 import { handleDiagnosticsInfo, handleDiagnosticsReveal } from '../../../src/main/ipc/diagnostics'
 import { handleImportStatus } from '../../../src/main/ipc/import'
-import type { ImportRunner } from '../../../src/main/import-runner'
-import { openStore } from '../../../src/main/store/db'
-import { createSettingsStore, type SettingsStore } from '../../../src/main/settings/settings-store'
+import type { ImportRunner } from '../../../src/main/worker/runner'
+import { openStore } from '../../../src/main/store/connection'
+import {
+  createSettingsStore,
+  type SettingsStore
+} from '../../../src/main/domains/settings/settings-store'
 
 let dir: string
 let settings: SettingsStore

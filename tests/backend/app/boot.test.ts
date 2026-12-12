@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import Database from 'better-sqlite3'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { openDatabaseOrRecover } from '../../../src/main/boot'
+import { openDatabaseOrRecover } from '../../../src/main/app/boot'
 import { resetDatabase } from '../../../src/main/store/reset'
 import {
   bootInfoFrom,

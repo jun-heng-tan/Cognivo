@@ -5,6 +5,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@main': resolve(__dirname, 'src/main'),
+      '@engine': resolve(__dirname, 'src/analysis-engine'),
       '@shared': resolve(__dirname, 'src/shared')
     }
   },

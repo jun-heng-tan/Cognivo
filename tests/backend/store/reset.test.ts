@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { openStore } from '../../../src/main/store/db'
+import { openStore } from '../../../src/main/store/connection'
 import { deleteDatabaseFiles } from '../../../src/main/store/reset'
 
 let dir: string

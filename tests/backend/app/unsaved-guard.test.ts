@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createUnsavedGuard } from '../../../src/main/unsaved-guard'
+import { createUnsavedGuard } from '../../../src/main/app/unsaved-guard'
 
 function setup() {
   const deps = { request: vi.fn(), closeWindow: vi.fn(), quit: vi.fn() }

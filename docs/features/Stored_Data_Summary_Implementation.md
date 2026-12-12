@@ -14,7 +14,7 @@ Scope: what the code in this repo does today. Every statement is backed by a fil
 
 | Layer | Piece | Role |
 |---|---|---|
-| Main | `src/main/store/summary.ts` `getStoredDataSummary` | Compute all figures. Size from `statSync`, counts from two read-only queries. |
+| Main | `src/main/store/repositories/stored-data-summary.ts` `getStoredDataSummary` | Compute all figures. Size from `statSync`, counts from two read-only queries. |
 | Main | `src/main/ipc/retention.ts` `handleDataSummary` | Pure handler. Consent gate, then calls `getStoredDataSummary`. |
 | Main | `src/main/ipc/index.ts` | Registers `data:summary`: `assertTrusted`, then `withDb(isResetting, ...)`, passing `settings`, `readDb`, `dbPath`. |
 | Main | `src/main/ipc/guard.ts` `withDb` | Throws `database_unavailable` while a database reset is in progress. |
@@ -62,7 +62,7 @@ flowchart LR
 ```
 
 - The store opens in WAL mode (`db.ts`), so recent writes may sit in the `-wal` file. Including `-wal` and `-shm` means the figure matches what is on disk, not just the main file.
-- The path is the one main already owns (`dbPath` in `src/main/index.ts`). It is used only for `stat` and is not returned.
+- The path is the one main already owns (`dbPath` in `src/main/app/index.ts`). It is used only for `stat` and is not returned.
 - The size is of files on disk at the moment of the call. It is not a count of used pages and does not shrink on its own after deletions (the code does not run `VACUUM` here).
 
 ## 4. Consent gating
@@ -240,10 +240,10 @@ flowchart TD
 
 | Concern | File |
 |---|---|
-| Figures and size | `src/main/store/summary.ts` |
+| Figures and size | `src/main/store/repositories/stored-data-summary.ts` |
 | Consent gate, handler | `src/main/ipc/retention.ts` (`handleDataSummary`) |
 | Registration, reset guard | `src/main/ipc/index.ts`, `src/main/ipc/guard.ts` |
-| DB path and read connection | `src/main/index.ts` (`dbPath`, `readStore`) |
+| DB path and read connection | `src/main/app/index.ts` (`dbPath`, `readStore`) |
 | Channel name and types | `src/shared/ipc-contract.ts` (`dataSummary: 'data:summary'`, `DataSummary`, `DataSummaryResult`) |
 | Preload bridge | `src/preload/index.ts` |
 | Renderer client | `src/renderer/src/lib/ipc.ts` |

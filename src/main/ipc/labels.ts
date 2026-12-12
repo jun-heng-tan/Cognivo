@@ -13,8 +13,8 @@ import {
   parseLabelDelete,
   parseLabelRename,
   renameLabel
-} from '@main/sessions/label-names'
-import type { SettingsStore } from '@main/settings/settings-store'
+} from '@main/domains/sessions/label-names'
+import type { SettingsStore } from '@main/domains/settings/settings-store'
 import { granted, isBusy } from './guard'
 
 /** Every label name with its session count, from the read connection. */

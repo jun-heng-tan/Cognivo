@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import type Database from 'better-sqlite3'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { recomputeUsageRollup } from '../../../src/analysis-engine/usage-rollup'
-import { openStore } from '../../../src/main/store/db'
+import { openStore } from '../../../src/main/store/connection'
 
 const NOW = '2026-10-31T00:00:00.000Z'
 const S = 'sess-r'

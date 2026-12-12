@@ -5,15 +5,15 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
-import { importHistory } from '../../src/main/importer'
+import { importHistory } from '../../src/main/domains/importer'
 import {
   handleTranscriptFind,
   handleTranscriptTurn,
   handleTranscriptTurns
 } from '../../src/main/ipc/transcript'
-import { openStore } from '../../src/main/store/db'
-import { clearTranscripts } from '../../src/main/transcript/cache'
-import type { SettingsStore } from '../../src/main/settings/settings-store'
+import { openStore } from '../../src/main/store/connection'
+import { clearTranscripts } from '../../src/main/domains/transcript/cache'
+import type { SettingsStore } from '../../src/main/domains/settings/settings-store'
 import { writeSyntheticTranscript } from '../helpers/synthetic-history'
 
 const settings = {

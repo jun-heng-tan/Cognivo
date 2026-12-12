@@ -4,8 +4,8 @@ import { join } from 'node:path'
 import type Database from 'better-sqlite3'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { recomputeSessionMetrics } from '../../../src/analysis-engine/session-metrics'
-import { importHistory } from '../../../src/main/importer'
-import { openStore } from '../../../src/main/store/db'
+import { importHistory } from '../../../src/main/domains/importer'
+import { openStore } from '../../../src/main/store/connection'
 
 const FIX = join(__dirname, '..', '..', 'fixtures')
 const SESSION = 'sess-0001'

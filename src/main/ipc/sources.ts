@@ -5,10 +5,10 @@ import type {
   SourceRemoveResult,
   SourcesListResult
 } from '@shared/ipc-contract'
-import type { ImportRunner } from '@main/import-runner'
-import type { SettingsStore } from '@main/settings/settings-store'
-import { defaultSourcePath, sourceStatus, validateSource } from '@main/sources'
-import type { PathOptions } from '@main/sources'
+import type { ImportRunner } from '@main/worker/runner'
+import type { SettingsStore } from '@main/domains/settings/settings-store'
+import { defaultSourcePath, sourceStatus, validateSource } from '@main/domains/sources'
+import type { PathOptions } from '@main/domains/sources'
 
 export interface SourcesDeps {
   settings: SettingsStore

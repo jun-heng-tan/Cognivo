@@ -18,21 +18,21 @@ Scope: what the code in this repo does today. Every statement is backed by a fil
 | Shared | `src/shared/pricing.ts` | Types, `validatePriceList`, `sanitizeOverrides` (keys normalised), `effectivePricing`, `resolvePrice`, `priceMessage`, `canonicalPricingJson`. Pure, JSON-safe. |
 | Shared | `src/shared/model-id.ts` `normalizeModelId` | Trim, lower-case, strip a trailing `[xxx]` tag and a trailing `-YYYYMMDD`. Applied to requests, list ids, override keys, detected models and `usage_rollup.model_key`. |
 | Data | `resources/pricing.json` | Bundled price list (17 models, 5 families, web search $0.01, empty geo table). Imported at build time. |
-| Main | `src/main/pricing/index.ts` | `loadBundledPriceList` (validated once, cached for the process), `pricingHash` (`sha256:` of `canonicalPricingJson`: price-affecting fields only, so `asOf`, `source` and labels do not change it). |
-| Main | `src/main/pricing/service.ts` | `setRates` / `resetModel` normalise the model id before checking and saving. `costState(hasMessages)`. |
-| Main | `src/main/index.ts` `getPricing` | Bundled list + overrides from `settings.json` → `{ pricing, hash }`, or `null` (logged `pricing.load_failed`) when invalid. |
-| Main | `src/main/import-runner.ts` | Snapshots `getPricing()` at job start and passes it to the worker. `onPricedImport(hash)` after a `done` sync; `onRecalculated` after a completed reprice. |
-| Parser | `src/main/importer/parser/index.ts` `parseAssistant` | Skips `model: "<synthetic>"` records (session meta is still read). Reads `message.usage`: `input_tokens`, `output_tokens`, `cache_creation_input_tokens`, `cache_creation.ephemeral_5m/1h_input_tokens`, `cache_read_input_tokens`, `server_tool_use.web_search_requests`, `speed`, `inference_geo`, `service_tier`. Missing values are `null`. `model` = `message.model` ?? `requestedModel`. |
+| Main | `src/main/domains/pricing/index.ts` | `loadBundledPriceList` (validated once, cached for the process), `pricingHash` (`sha256:` of `canonicalPricingJson`: price-affecting fields only, so `asOf`, `source` and labels do not change it). |
+| Main | `src/main/domains/pricing/service.ts` | `setRates` / `resetModel` normalise the model id before checking and saving. `costState(hasMessages)`. |
+| Main | `src/main/app/index.ts` `getPricing` | Bundled list + overrides from `settings.json` → `{ pricing, hash }`, or `null` (logged `pricing.load_failed`) when invalid. |
+| Main | `src/main/worker/runner.ts` | Snapshots `getPricing()` at job start and passes it to the worker. `onPricedImport(hash)` after a `done` sync; `onRecalculated` after a completed reprice. |
+| Parser | `src/main/domains/importer/parser/index.ts` `parseAssistant` | Skips `model: "<synthetic>"` records (session meta is still read). Reads `message.usage`: `input_tokens`, `output_tokens`, `cache_creation_input_tokens`, `cache_creation.ephemeral_5m/1h_input_tokens`, `cache_read_input_tokens`, `server_tool_use.web_search_requests`, `speed`, `inference_geo`, `service_tier`. Missing values are `null`. `model` = `message.model` ?? `requestedModel`. |
 | Parser | `parseCostState` | Only duration, lines added/removed, start time. No cost field is read. |
-| Importer | `src/main/importer/import.ts` `upsertMessage` | Insert or merge by `message_id`. Token columns in `MAX_MERGED_COLUMNS` merge by MAX ignoring NULL; text columns by COALESCE (first non-null wins). `PRICE_INPUT_CHANGED` resets `cost_status` and `derived_cost_micro_usd` to NULL when a token column rises or `model`, `speed` or `inference_geo` is first filled. |
+| Importer | `src/main/domains/importer/import.ts` `upsertMessage` | Insert or merge by `message_id`. Token columns in `MAX_MERGED_COLUMNS` merge by MAX ignoring NULL; text columns by COALESCE (first non-null wins). `PRICE_INPUT_CHANGED` resets `cost_status` and `derived_cost_micro_usd` to NULL when a token column rises or `model`, `speed` or `inference_geo` is first filled. |
 | Engine | `src/analysis-engine/price-messages.ts` `priceSessionMessages` | Prices rows with `cost_status IS NULL` in the given sessions (or all), in one transaction. |
 | Engine | `src/analysis-engine/recompute-stale.ts` | Sessions to recompute = touched by this run ∪ sessions missing metrics or rollup ∪ (when pricing is present) sessions with uncosted rows. Prices, then rebuilds metrics, then rollup. |
 | Engine | `src/analysis-engine/reprice.ts` `repriceAll` | Per session, in one transaction: clear cost columns, price, rebuild that session's rollup. Cancel checked between sessions. |
 | Engine | `src/analysis-engine/usage-rollup.ts` | Rebuilds rollup rows per session; cost = `sumNullable` of priced/fallback costs; `unpriced_count`, `incomplete_count`. |
 | Worker | `src/main/worker/import-worker.ts` | `import` job: import, then `recomputeStale(pricing)`, then retention (on every path). `reprice` job: `repriceAll`, posts progress and `reprice_done`. |
-| Main | `src/main/dashboard/dashboard.ts` `getDashboardData` | All spend figures, `costReason`, unpriced and incomplete counts, from `usage_rollup`. Returns `costsStale: false`. |
+| Main | `src/main/domains/dashboard/dashboard.ts` `getDashboardData` | All spend figures, `costReason`, unpriced and incomplete counts, from `usage_rollup`. Returns `costsStale: false`. |
 | Main | `src/main/ipc/dashboard.ts` `handleDashboardGet` | Consent gate, range validation, then sets `costsStale` from `pricingService.costState(hasMessages(db))`. |
-| Main | `src/main/store/summary.ts` | `sessionsWithUnpricedUsage`: sessions with any `unpriced` row. |
+| Main | `src/main/store/repositories/stored-data-summary.ts` | `sessionsWithUnpricedUsage`: sessions with any `unpriced` row. |
 | Renderer | `features/dashboard/Dashboard.tsx` | Out-of-date banner with "Open Pricing" when `costsStale`. |
 | Renderer | `features/dashboard/sections/KpiRow.tsx`, `SpendPerDay.tsx`, `SpendByProject.tsx`, `SpendByModel.tsx`, `Money.tsx` | Display. `Money` shows "Not available" + reason for NULL, and a Derived certainty mark. `SpendByModel` holds the estimate wording, per-row reasons, the unpriced notice with the Pricing link, and the incomplete notice. |
 | Renderer | `features/settings/data-privacy/StoredData.tsx` | "Sessions with unpriced usage". |
@@ -145,16 +145,16 @@ Pricing happens only inside an `import` or `reprice` worker job, and both are re
 | Concern | File |
 |---|---|
 | Pure pricing | `src/shared/pricing.ts`, `src/shared/model-id.ts` |
-| Price list | `resources/pricing.json`, `src/main/pricing/index.ts`, `src/main/pricing/service.ts` |
-| Wiring | `src/main/index.ts` (`getPricing`, `onPricedImport`, `onRecalculated`), `src/main/import-runner.ts`, `src/main/ipc/index.ts` |
-| Parse and import | `src/main/importer/parser/index.ts`, `src/main/importer/import.ts` |
+| Price list | `resources/pricing.json`, `src/main/domains/pricing/index.ts`, `src/main/domains/pricing/service.ts` |
+| Wiring | `src/main/app/index.ts` (`getPricing`, `onPricedImport`, `onRecalculated`), `src/main/worker/runner.ts`, `src/main/ipc/index.ts` |
+| Parse and import | `src/main/domains/importer/parser/index.ts`, `src/main/domains/importer/import.ts` |
 | Engine | `src/analysis-engine/price-messages.ts`, `recompute-stale.ts`, `reprice.ts`, `usage-rollup.ts` |
 | Worker | `src/main/worker/import-worker.ts`, `messages.ts` |
 | Schema | `src/main/store/schema.ts`, `src/main/store/migrations/0000_init.sql` |
-| Read side | `src/main/dashboard/dashboard.ts`, `src/main/ipc/dashboard.ts`, `src/main/store/summary.ts`, `src/main/ipc/pricing.ts` (`detectedModels`, `hasMessages`) |
+| Read side | `src/main/domains/dashboard/dashboard.ts`, `src/main/ipc/dashboard.ts`, `src/main/store/repositories/stored-data-summary.ts`, `src/main/ipc/pricing.ts` (`detectedModels`, `hasMessages`) |
 | Contract | `src/shared/ipc-contract.ts` (`DashboardData`, `DashboardSpend`, `DashboardModelRow`, `NullReason`, `DetectedModel`) |
 | Renderer | `src/renderer/src/features/dashboard/Dashboard.tsx`, `sections/*`, `src/renderer/src/lib/format.ts`, `features/settings/data-privacy/StoredData.tsx` |
-| Tests | `tests/backend/pricing/`, `tests/backend/ipc/pricing.test.ts`, `tests/backend/analysis-engine/` (`reprice`, `usage-rollup`, `recompute-stale`), `tests/backend/importer/`, `tests/backend/dashboard/dashboard.test.ts`, `tests/backend/store/summary.test.ts`, `tests/backend/integration/import-worker.test.ts`, `tests/frontend/features/dashboard/`, `tests/e2e/data/pricing.spec.ts` |
+| Tests | `tests/backend/domains/pricing/`, `tests/backend/ipc/pricing.test.ts`, `tests/backend/analysis-engine/` (`reprice`, `usage-rollup`, `recompute-stale`), `tests/backend/domains/importer/`, `tests/backend/domains/dashboard/dashboard.test.ts`, `tests/backend/store/repositories/stored-data-summary.test.ts`, `tests/backend/integration/import-worker.test.ts`, `tests/frontend/features/dashboard/`, `tests/e2e/data/pricing.spec.ts` |
 
 ## 10. Rules for changing it
 

@@ -14,17 +14,17 @@ Related files:
 | File                                   | Role                                              |
 | -------------------------------------- | ------------------------------------------------- |
 | `src/main/store/schema.ts`             | Table definitions                                 |
-| `src/main/store/db.ts`                 | Opening connections (`openStore`, `openReadOnly`, `openDrizzle`) |
+| `src/main/store/connection.ts`                 | Opening connections (`openStore`, `openReadOnly`, `openDrizzle`) |
 | `src/main/store/migrate.ts`            | Migration runner and newer-version guard (`NewerSchemaError`) |
-| `src/main/store/summary.ts`            | Stored-data summary (counts, size, oldest/newest activity) |
+| `src/main/store/repositories/stored-data-summary.ts`            | Stored-data summary (counts, size, oldest/newest activity) |
 | `src/main/store/reset.ts`              | `deleteDatabaseFiles`, `resetDatabase` (delete database) |
-| `src/main/boot.ts`                     | Opens the store or returns a recovery code        |
-| `src/main/retention/index.ts`          | Deletes expired sessions and their file rows      |
+| `src/main/app/boot.ts`                     | Opens the store or returns a recovery code        |
+| `src/main/domains/retention/index.ts`          | Deletes expired sessions and their file rows      |
 | `src/main/store/migrations/*.sql`      | Generated SQL (plus `meta/` snapshot from drizzle-kit) |
 | `drizzle.config.ts`, `scripts/db-generate.mjs` | Migration generation                      |
-| `src/main/importer/import.ts`          | Writes the imported tables                        |
+| `src/main/domains/importer/import.ts`          | Writes the imported tables                        |
 | `src/analysis-engine/`                 | Writes the derived tables                         |
-| `src/main/dashboard/dashboard.ts`      | Reads for the UI                                  |
+| `src/main/domains/dashboard/dashboard.ts`      | Reads for the UI                                  |
 
 ## Tables
 
@@ -262,7 +262,7 @@ Cached so the Sessions list can sort and page without adding things up each time
 | `kept` (on each of those four) | 1 only for a name added in Labels settings, else 0 | A name no session uses and with `kept = 0` is removed by `pruneUnusedLabels` (every label update, after import, after retention) |
 | `session_tags`, `session_task_types` | Link rows (`session_id`, `tag_id` or `task_type_id`) | Composite PK. Both foreign keys cascade. Many-to-many |
 
-Writes: the import worker creates default labels (`syncLabels`). The main process writes user edits in one transaction (`sessions:update`, `sessions:bulk-update`, `labels:add`, `labels:rename`, `labels:delete`). Code: `src/main/sessions/labels.ts`, `label-names.ts`, `bulk-edit.ts`. Delete database removes every user row; only default projects return, from the next import.
+Writes: the import worker creates default labels (`syncLabels`). The main process writes user edits in one transaction (`sessions:update`, `sessions:bulk-update`, `labels:add`, `labels:rename`, `labels:delete`). Code: `src/main/domains/sessions/labels.ts`, `label-names.ts`, `bulk-edit.ts`. Delete database removes every user row; only default projects return, from the next import.
 
 ### Cost is derived and rebuildable
 
@@ -324,11 +324,11 @@ After the first official release this must change: stop regenerating, and add ne
 
 ### After release: adding a migration
 
-Once real users have databases, never edit an applied migration. Add a new one with the next number (for example `0001_add_x.sql`), written or generated so it upgrades an existing database in place. Keep each migration small, and ensure it works on a database that already has data. Update `schema.ts` to match, and the drift test in `tests/backend/store/db.test.ts` will tell you if the two disagree.
+Once real users have databases, never edit an applied migration. Add a new one with the next number (for example `0001_add_x.sql`), written or generated so it upgrades an existing database in place. Keep each migration small, and ensure it works on a database that already has data. Update `schema.ts` to match, and the drift test in `tests/backend/store/connection.test.ts` will tell you if the two disagree.
 
 ## How data gets in (the importer)
 
-`importHistory()` in `src/main/importer/import.ts` runs in the worker:
+`importHistory()` in `src/main/domains/importer/import.ts` runs in the worker:
 
 1. **Discover** history files under each configured source (a list of resolved folders passed to the worker, default `<CLAUDE_CONFIG_DIR or ~/.claude>/projects`), de-duplicated by absolute path. A missing source is skipped with a log code.
 2. **Skip or resume.** If retention is on, a file whose mtime is before the cutoff is skipped and gets no row (counted as `filesExcluded`). Otherwise compare size and mtime with its `source_files` row: unchanged files are skipped; grown files resume from `bytes_read`. Files Claude has since removed are never read again and never marked as errors.
@@ -336,7 +336,7 @@ Once real users have databases, never edit an applied migration. Add a new one w
 4. **Write in batches** (500 lines per transaction by default). Each batch commits together with its `bytes_read` checkpoint, so a crash or cancel loses at most one batch and never leaves a half-applied one.
 5. **Upsert, never blind insert.** `INSERT ... ON CONFLICT DO UPDATE` means a value already stored is kept and a later duplicate can fill a NULL. Token and count columns merge with MAX instead (see above). Re-importing the same data changes nothing.
 6. **Recompute derived tables** for the sessions touched in this run (`recomputeStale`): messages with `cost_status` NULL are priced first (`priceSessionMessages`), then `recomputeSessionMetrics` and `recomputeUsageRollup` run. Default labels follow (`syncLabels`). Cost is derived from tokens, not read from `cost-state`.
-7. **Retention** (`src/main/retention/`) after every run: sessions whose `COALESCE(ended_at, started_at)` is before the cutoff (`now - retention.days`) are deleted, with their `source_files` rows (by `session_id`), in chunks of 500 per transaction. Sessions with no timestamps are never deleted. A parsed session that is already older than the cutoff is deleted again in the same run. The cutoff is derived, never stored.
+7. **Retention** (`src/main/domains/retention/`) after every run: sessions whose `COALESCE(ended_at, started_at)` is before the cutoff (`now - retention.days`) are deleted, with their `source_files` rows (by `session_id`), in chunks of 500 per transaction. Sessions with no timestamps are never deleted. A parsed session that is already older than the cutoff is deleted again in the same run. The cutoff is derived, never stored.
 
 Prepared statements are created once per run and reused.
 
@@ -364,7 +364,7 @@ const insertMany = db.transaction((rows) => { for (const r of rows) insert.run(.
 **Drizzle query builder** for typed, simple queries:
 
 ```ts
-import { openDrizzle } from './store/db'
+import { openDrizzle } from './store/connection'
 import { sessions } from './store/schema'
 
 const d = openDrizzle(db)
@@ -380,7 +380,7 @@ Guidelines:
 
 ## Settings are not in the database
 
-Settings live in `<userData>/settings.json` (`src/main/settings/settings-store.ts`), written atomically (temp file + rename), so they survive Delete database and are readable when the database is broken:
+Settings live in `<userData>/settings.json` (`src/main/domains/settings/settings-store.ts`), written atomically (temp file + rename), so they survive Delete database and are readable when the database is broken:
 
 ```ts
 interface Settings {
@@ -421,13 +421,13 @@ Deleting the database from the app (Data and privacy, typed `DELETE`) runs `rese
 
 | Test                                | Covers                                                           |
 | ----------------------------------- | ---------------------------------------------------------------- |
-| `tests/backend/store/db.test.ts`    | WAL and foreign keys on, migrations idempotent, rollback on failure, schema/migration drift |
-| `tests/backend/importer/importer.test.ts` | Idempotent re-import, resume from checkpoint, NULL handling      |
-| `tests/backend/analysis-engine/`, `tests/backend/pricing/` | Derived tables, pricing, re-pricing |
-| `tests/backend/dashboard/dashboard.test.ts` | Aggregation queries and range handling                           |
+| `tests/backend/store/connection.test.ts`    | WAL and foreign keys on, migrations idempotent, rollback on failure, schema/migration drift |
+| `tests/backend/domains/importer/importer.test.ts` | Idempotent re-import, resume from checkpoint, NULL handling      |
+| `tests/backend/analysis-engine/`, `tests/backend/domains/pricing/` | Derived tables, pricing, re-pricing |
+| `tests/backend/domains/dashboard/dashboard.test.ts` | Aggregation queries and range handling                           |
 | `tests/backend/app/boot.test.ts`, `tests/backend/store/reset.test.ts` | Recovery codes, newer-version guard, delete sequence |
-| `tests/backend/retention/`, `tests/backend/store/summary.test.ts`, `tests/backend/settings/` | Retention, stored-data summary, settings shape |
-| `tests/backend/sessions/labels.test.ts`, `detail.test.ts`, `tests/backend/integration/labels-survive-sync.test.ts` | User labels: defaults, all-or-nothing update, pruning, a sync never changes them |
+| `tests/backend/domains/retention/`, `tests/backend/store/repositories/stored-data-summary.test.ts`, `tests/backend/domains/settings/` | Retention, stored-data summary, settings shape |
+| `tests/backend/domains/sessions/labels.test.ts`, `detail.test.ts`, `tests/backend/integration/labels-survive-sync.test.ts` | User labels: defaults, all-or-nothing update, pruning, a sync never changes them |
 
 Pattern: create a temp directory, `openStore(join(dir, 'x.db'))`, run the code, assert, delete the directory in `afterEach`. Use `tests/helpers/synthetic-history.ts` and `tests/fixtures/` for input. Never use a real user's history in tests.
 

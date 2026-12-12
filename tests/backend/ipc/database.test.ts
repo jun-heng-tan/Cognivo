@@ -13,9 +13,9 @@ import type Database from 'better-sqlite3'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { handleDatabaseDelete } from '../../../src/main/ipc/database'
 import { withDb } from '../../../src/main/ipc/guard'
-import { importHistory } from '../../../src/main/importer'
-import { createSettingsStore } from '../../../src/main/settings/settings-store'
-import { openStore } from '../../../src/main/store/db'
+import { importHistory } from '../../../src/main/domains/importer'
+import { createSettingsStore } from '../../../src/main/domains/settings/settings-store'
+import { openStore } from '../../../src/main/store/connection'
 import { deleteDatabaseFiles, resetDatabase, type ResetDeps } from '../../../src/main/store/reset'
 
 function fakes(state: { value: string } = { value: 'idle' }) {

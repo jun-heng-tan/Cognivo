@@ -1,5 +1,5 @@
 // Shared by the main process and the import worker. Types only.
-import type { ImportProgress, ImportSummary } from '@main/importer'
+import type { ImportProgress, ImportSummary } from '@main/domains/importer'
 import type { EffectivePricing } from '@shared/pricing'
 
 export interface ImportWorkerData {

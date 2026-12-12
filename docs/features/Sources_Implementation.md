@@ -19,7 +19,7 @@ The sync runner (start gating, worker pipeline, progress, cancel, stamping inter
 
 ## 2. Data model
 
-### 2.1 Stored (`settings.json`, `src/main/settings/settings-store.ts`)
+### 2.1 Stored (`settings.json`, `src/main/domains/settings/settings-store.ts`)
 
 | Field | Type | Notes |
 |---|---|---|
@@ -48,14 +48,14 @@ The sync runner (start gating, worker pipeline, progress, cancel, stamping inter
 
 | Layer | Piece | Role |
 |---|---|---|
-| Main | `src/main/sources/paths.ts` | `normalisePath`, `resolveSourceRoot`, `defaultSourcePath` |
-| Main | `src/main/sources/validate.ts` | `validateSource` (codes and levels) |
-| Main | `src/main/sources/status.ts` | `sourceStatus`: one-time recursive `.jsonl` count, names only |
+| Main | `src/main/domains/sources/paths.ts` | `normalisePath`, `resolveSourceRoot`, `defaultSourcePath` |
+| Main | `src/main/domains/sources/validate.ts` | `validateSource` (codes and levels) |
+| Main | `src/main/domains/sources/status.ts` | `sourceStatus`: one-time recursive `.jsonl` count, names only |
 | Main | `src/main/ipc/sources.ts` | Pure handlers for the `sources:*` channels, `parsePathInput` |
 | Main | `src/main/ipc/index.ts` | Registers channels, `assertTrusted` on each, builds `sourcesDeps` (home dir, `process.env`, `showFolderDialog`), wraps `sources:completeSetup` in `withDb(isResetting, ...)` |
-| Main | `src/main/settings/settings-store.ts` | Persistence and parsing of `sources` and the flag |
-| Main | `src/main/index.ts` | `getSources` for the runner: `resolveSourceRoot(s.path).root` per saved source (dev override `COGNIVO_HISTORY_DIR`, unpackaged only, replaces the list) |
-| Main | `src/main/import-runner.ts` | Consumer: snapshots sources at start, stamps `lastSyncedAt`, clears the flag (see 7) |
+| Main | `src/main/domains/settings/settings-store.ts` | Persistence and parsing of `sources` and the flag |
+| Main | `src/main/app/index.ts` | `getSources` for the runner: `resolveSourceRoot(s.path).root` per saved source (dev override `COGNIVO_HISTORY_DIR`, unpackaged only, replaces the list) |
+| Main | `src/main/worker/runner.ts` | Consumer: snapshots sources at start, stamps `lastSyncedAt`, clears the flag (see 7) |
 | Preload | `src/preload/index.ts` | `ipc.sources.*`; wraps `path` and `id` into `{ path }` / `{ id }` objects |
 | Renderer | `features/settings/sources-sync/SourcesSync.tsx` | Sources & sync page, `AddSource` dialog, remove dialog |
 | Renderer | `.../SourcePathField.tsx` | Path input with placeholder, Browse button (shared with first-run setup). Shows no validation message |
@@ -87,7 +87,7 @@ Checked in order; the first match wins.
 | 3 | the path directly contains a `.jsonl` file | the path | `jsonl_dir` |
 | 4 | none of the above | `<path>/projects` (even if missing) | `claude_dir` |
 
-Note that rule 1 applies before rule 2: a folder named `projects` that itself contains a `projects` subfolder resolves to the inner one. The runner receives these roots, recomputed at each run start (`src/main/index.ts`).
+Note that rule 1 applies before rule 2: a folder named `projects` that itself contains a `projects` subfolder resolves to the inner one. The runner receives these roots, recomputed at each run start (`src/main/app/index.ts`).
 
 ### 4.3 Default path
 
@@ -403,14 +403,14 @@ All channels call `assertTrusted(event, channel)` first.
 
 | Topic | File |
 |---|---|
-| Normalise, read root, default | `src/main/sources/paths.ts` |
-| Validation | `src/main/sources/validate.ts` |
-| One-time status and count | `src/main/sources/status.ts` |
+| Normalise, read root, default | `src/main/domains/sources/paths.ts` |
+| Validation | `src/main/domains/sources/validate.ts` |
+| One-time status and count | `src/main/domains/sources/status.ts` |
 | Source IPC handlers | `src/main/ipc/sources.ts` |
 | Registration, `withDb`, folder dialog | `src/main/ipc/index.ts` |
-| Settings fields and parsing | `src/main/settings/settings-store.ts` |
-| Resolved roots to the runner | `src/main/index.ts` |
-| Stamping and flag clear | `src/main/import-runner.ts` (`stampSources`) |
+| Settings fields and parsing | `src/main/domains/settings/settings-store.ts` |
+| Resolved roots to the runner | `src/main/app/index.ts` |
+| Stamping and flag clear | `src/main/worker/runner.ts` (`stampSources`) |
 | Flag from status | `src/main/ipc/import.ts` |
 | Re-grant flag | `src/main/ipc/consent.ts` |
 | Longer-retention flag | `src/main/ipc/retention.ts` |

@@ -19,7 +19,7 @@ Scope: what the code in this repo does today. Every statement is backed by a fil
 
 ### 2.1 Stored value
 
-`settings.retention` (`src/main/settings/settings-store.ts`):
+`settings.retention` (`src/main/domains/settings/settings-store.ts`):
 
 | Field | Type | Notes |
 |---|---|---|
@@ -45,7 +45,7 @@ Scope: what the code in this repo does today. Every statement is backed by a fil
 
 ### 2.3 Expiry rule
 
-`EXPIRED = COALESCE(ended_at, started_at) < ?` (`src/main/retention/index.ts`), compared as ISO strings with `cutoff.iso`.
+`EXPIRED = COALESCE(ended_at, started_at) < ?` (`src/main/domains/retention/index.ts`), compared as ISO strings with `cutoff.iso`.
 
 - A session with recent activity is kept in full, including its older messages (unit test: "an old start with recent end is kept in full").
 - `ended_at` NULL falls back to `started_at`. Both NULL: never counted, never deleted.
@@ -56,11 +56,11 @@ Scope: what the code in this repo does today. Every statement is backed by a fil
 | Layer | Piece | Role |
 |---|---|---|
 | Main | `SettingsStore` (`getRetention`, `setRetention`, `getSources`, `setSourcesChangedSinceSync`) | Persist and validate the value; hold the "Sync now" prompt flag. |
-| Main | `src/main/retention/index.ts` | Pure Node + better-sqlite3 (no Electron): `cutoffFor`, `previewRetention`, `deleteSessions`, `applyRetention`. |
+| Main | `src/main/domains/retention/index.ts` | Pure Node + better-sqlite3 (no Electron): `cutoffFor`, `previewRetention`, `deleteSessions`, `applyRetention`. |
 | Main | `src/main/ipc/retention.ts` | Handlers `handleRetentionGet/Preview/Save`, `parseDays`, `directionOf`, `MAX_RETENTION_DAYS = 36500`. |
 | Main | `src/main/ipc/index.ts` | Registers `retention:get/preview/save` (each `assertTrusted`); preview and save wrapped in `withDb(isResetting, ...)`; logs `retention.save` with `ok`, `sessionsDeleted` or the error code. |
-| Main | `src/main/index.ts` | Passes `getRetentionDays: () => settings.getRetention().days` to the import runner. |
-| Main | `import-runner.ts` | Reads `getRetentionDays` at every `start()` (a snapshot for that run; falls back to `null` if the getter throws). `shutdown()` is used by save. |
+| Main | `src/main/app/index.ts` | Passes `getRetentionDays: () => settings.getRetention().days` to the import runner. |
+| Main | `worker/runner.ts` | Reads `getRetentionDays` at every `start()` (a snapshot for that run; falls back to `null` if the getter throws). `shutdown()` is used by save. |
 | Worker | `worker/import-worker.ts` | `retain()` sweep after recompute, on both success and error paths. Logs counts only (`retention.applied`, `retention.error`). |
 | Importer | `importer/import.ts` | Skips old files and deletes touched-but-expired sessions during import. |
 | Preload | `src/preload/index.ts` | `retention.get()`, `preview(days)` => `{days}`, `save(days, confirm)` => `{days, confirm}`. |
@@ -185,7 +185,7 @@ Examples: 30 to 90, 30 to Forever, or Custom 400 from 365.
 3. Save: runner shutdown (see 6.3), persist, delete nothing, and `setSourcesChangedSinceSync(true)` **only when at least one source exists**.
 4. UI shows an info banner. If consent is granted it has a "Sync now" button (disabled while a sync is running) and the text "Retention saved. Sync now to bring back sessions inside the new period that are still in Claude's files." If consent is not granted: "Retention saved. Sessions inside the new period come back on the first sync after consent is granted." (no button).
 5. A sync (manual or startup) re-imports. Files older than the old cutoff were never given `source_files` rows when they were skipped, so they are imported if still on disk. Sessions whose files Claude already removed are not restored (e2e: `sess-gone`).
-6. The prompt flag is cleared by the runner when a sync completes for the same sources (`import-runner.ts`, `if (same) setSourcesChangedSinceSync(false)`); the Sources page text "Sync now to read your history. Last synced <age>." with a `Sync now` button disappears (e2e).
+6. The prompt flag is cleared by the runner when a sync completes for the same sources (`worker/runner.ts`, `if (same) setSourcesChangedSinceSync(false)`); the Sources page text "Sync now to read your history. Last synced <age>." with a `Sync now` button disappears (e2e).
 
 ### 5.6 Unchanged / same
 
@@ -240,7 +240,7 @@ flowchart TD
 
 ### 5.10 Interaction with Stored-data summary
 
-- Summary (`src/main/store/summary.ts`) reports figures including sessions with neither `ended_at` nor `started_at`, with the comment "retention never deletes them". The Data & privacy copy says "Retention never removes these".
+- Summary (`src/main/store/repositories/stored-data-summary.ts`) reports figures including sessions with neither `ended_at` nor `started_at`, with the comment "retention never deletes them". The Data & privacy copy says "Retention never removes these".
 - After a successful save, `onChanged()` increments a counter in `DataPrivacy` so the figures reload.
 - The summary is consent-gated; retention is not (see 5.7).
 
@@ -318,15 +318,15 @@ Kept: consent, sources, the retention setting, logs, recent sessions (in full), 
 
 | Area | File |
 |---|---|
-| Settings store | `src/main/settings/settings-store.ts` |
-| Core delete logic | `src/main/retention/index.ts` |
+| Settings store | `src/main/domains/settings/settings-store.ts` |
+| Core delete logic | `src/main/domains/retention/index.ts` |
 | IPC handlers | `src/main/ipc/retention.ts` |
 | IPC registration/logging | `src/main/ipc/index.ts` |
-| Runner wiring | `src/main/index.ts` (`getRetentionDays`), `src/main/import-runner.ts` |
+| Runner wiring | `src/main/app/index.ts` (`getRetentionDays`), `src/main/worker/runner.ts` |
 | Worker sweep | `src/main/worker/import-worker.ts`, `src/main/worker/messages.ts` |
-| Importer pre-filter and per-session delete | `src/main/importer/import.ts` |
+| Importer pre-filter and per-session delete | `src/main/domains/importer/import.ts` |
 | Schema (cascades) | `src/main/store/migrations/0000_init.sql` |
-| Stored-data summary | `src/main/store/summary.ts` |
+| Stored-data summary | `src/main/store/repositories/stored-data-summary.ts` |
 | Contract and preload | `src/shared/ipc-contract.ts`, `src/preload/index.ts` |
 | UI | `src/renderer/src/features/settings/data-privacy/Retention.tsx`, `DataPrivacy.tsx` |
 | Tests | see section 8 |

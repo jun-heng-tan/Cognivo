@@ -1,0 +1,389 @@
+# Architecture & Folder Structure Review — 2026-12-10
+
+Scope: technical architecture and folder organisation of `src/`, `tests/`, `docs/` and root tooling. Code-level bugs and style are out of scope. No project code was modified.
+
+## Summary
+
+The foundations are sound. There is one typed IPC contract (`src/shared/ipc-contract.ts`) used by main, preload and the renderer. The renderer reaches `window.api` only through `lib/ipc.ts`. `src/shared` has no Node or Electron imports. Heavy work runs on a worker thread that opens its own SQLite connection. Errors are logged as codes, and every IPC handler checks the sender with `assertTrusted`.
+
+The main weakness is in the main process. It has **no data-access or service layer**. SQL is spread across about 20 modules, including the IPC layer, and domain modules depend on each other sideways. This is the root cause of most findings below. Fixing it now, while `src/main` and `src/analysis-engine` total about 9k lines, costs much less than fixing it later.
+
+| # | Finding | Impact | Effort |
+|---|---------|--------|--------|
+| 1 | SQL spread across domains and the IPC layer; no repository layer | High | M–L |
+| 2 | IPC handlers mix transport, validation and domain logic | High | M |
+| 3 | `ipc-contract.ts` is one 1,063-line file covering every domain | High | S–M |
+| 4 | Sideways coupling between domains (`sessions → dashboard`, `importer → retention`) | Medium | S |
+| 5 | Architectural boundaries enforced by convention only | Medium | S |
+| 6 | Analysis engine coupled to the SQLite connection | Medium | M |
+| 7 | Composition root holds module-level mutable state | Medium | S–M |
+| 8 | Hand-written input validation spread across files | Medium | M |
+| 9 | Renderer data access: no caching or invalidation, and the hook layer is not used everywhere | Medium | M |
+| 10 | Inconsistent folder conventions in `src/main` | Low–Med | S |
+| 11 | Inconsistent feature layout and hidden cross-feature dependencies in the renderer | Low–Med | S |
+| 12 | `tests/` does not fully mirror `src/` | Low | S |
+| 13 | Path aliases defined but unused (**done**, see finding) | Low | S |
+| 14 | Docs and context drift | Low | S |
+| 15 | Worker job orchestration is coupled to the worker entry | Opportunity | M |
+
+---
+
+## High impact
+
+### 1. SQL is spread across domains; there is no repository layer
+**Issue.** About 20 files outside `store/` call `prepare`/`exec`/`transaction` directly:
+- all of `sessions/*`
+- `dashboard/dashboard.ts`, `retention/index.ts`, `transcript/locate.ts`
+- `importer/import.ts`, `importer/parser/classify.ts`
+- `ipc/pricing.ts` and `ipc/transcript.ts`, which are in the IPC layer itself
+- all of `analysis-engine/*`
+
+Each module takes a raw `better-sqlite3` `Database` and writes its own queries against tables that `store/schema.ts` owns.
+
+**Why it matters.**
+- Schema knowledge is copied across the codebase, so renaming a column or splitting a table means a search-and-fix across many folders.
+- There is nowhere to enforce rules about the read-only versus read-write connection, transaction boundaries, or which data kinds a module may write. The `sqlite-data-layer` skill expects these rules.
+- The parser (`importer/parser/classify.ts`) should only handle the file format, but it touches the DB. That weakens the "parser is the only format-aware code" boundary in `Architecture.md`.
+
+**Recommended solution.**
+- Add query modules (repositories) per table group under `store/repositories/`, for example `sessions.ts`, `api-messages.ts`, `labels.ts` and `rollups.ts` (see the target layout section). They should expose intent-named functions and receive the connection by injection.
+- Domain modules call these functions instead of writing SQL.
+- **Rule: all SQL lives in `store/`, including one-off queries.** Domain modules contain logic only, and `store/` contains the repositories. That gives one clear rule with no judgement calls about which queries count as "shared". The lint boundary from finding 5 can then forbid `prepare`/`exec`/`transaction` outside `store/`.
+- Move existing queries over first, without changing behaviour. Start with the IPC-layer SQL (`ipc/pricing.ts`, `ipc/transcript.ts`), then `sessions/`.
+- Keep the parser pure: it returns parsed records and `importer/import.ts` persists them.
+
+### 2. IPC handlers mix transport, validation and domain logic
+**Issue.** The IPC layer should only receive requests: check the sender, validate the input, hand off to a domain and return the result. Today it also contains business logic and SQL.
+- `ipc/index.ts` (375 lines) registers all 43 handlers in one `registerIpc` function and also holds the trust check and the dependency types. Each handler repeats the same wrapping by hand:
+  ```ts
+  ipcMain.handle(IPC_CHANNELS.sessionsList, (event, input: unknown) => {
+    assertTrusted(event, IPC_CHANNELS.sessionsList)
+    return withDb(isResetting, () => handleSessionsList(input, readDb, settings))()
+  })
+  ```
+- Business rules and SQL live in IPC files. For example, `ipc/pricing.ts` works out which models are unpriced by querying `api_messages` directly (`detectedModels`, `hasMessages`), and `ipc/transcript.ts` queries `sessions`.
+- IPC files import from each other (`ipc/dashboard.ts → ipc/pricing.ts#hasMessages`, `ipc/transcript.ts → ipc/sessions.ts#isSessionId`).
+- `createPricingService` is constructed inside `ipc/index.ts` instead of in the composition root.
+
+**Why it matters.**
+- **Merge hotspot.** Every new feature edits the same 375-line `registerIpc` function.
+- **Security by memory.** Each handler must remember to call `assertTrusted` and `withDb`. If one forgets, that channel accepts calls from an untrusted sender or runs during a database reset.
+- **Logic can't be reused.** If the worker or another screen needs "which models are unpriced?", that logic is buried in an IPC file, so it gets copied instead of reused.
+- **Harder to test.** Domain behaviour can't be tested without the IPC wrapper.
+
+**Recommended solution.** Use a thin-adapter pattern, consistent with finding 1 (all logic in `domains/`, all SQL in `store/`):
+- A shared `handle(channel, parser, fn)` helper in `ipc/index.ts` always runs `assertTrusted`, then the parser, then `withDb`, then `fn`. Handlers can't skip the security check.
+  ```ts
+  handle(IPC_CHANNELS.sessionsList, parseSessionListQuery, (q) => sessions.list(q))
+  ```
+- Each `ipc/<domain>.ts` exports `register<Domain>Handlers(handle, deps)` and contains only parse → call domain → return. `ipc/index.ts` becomes a short list of registrar calls, so a new feature means one new file plus one line.
+- Move logic and SQL out of `ipc/`. For example, the unpriced-models query goes to `store/repositories/api-messages.ts`, and the rule around it goes to `domains/pricing/`. `isSessionId` moves to `domains/sessions/`, and its existence check goes to `store/repositories/sessions.ts`.
+- No `ipc/* → ipc/*` imports (enforced by finding 5).
+- Construct services such as `createPricingService` once in `app/index.ts` (finding 7) and pass them in.
+
+### 3. `ipc-contract.ts` is one 1,063-line file covering every domain
+**Issue.** The file holds the channel map, about 114 types, the `Api` interface and domain constants (`LABEL_LIMITS`, `LABEL_KINDS`) for every domain.
+
+**Why it matters.**
+- Every feature change touches this file, which makes it a merge hotspot.
+- Domain constants and types for unrelated features end up next to each other.
+- It will keep growing with every domain added.
+
+**Recommended solution.**
+- Split it into `src/shared/contract/<domain>.ts`, each exporting its channels, request and response types and a domain slice of `Api`.
+- `src/shared/contract/index.ts` assembles `IPC_CHANNELS` and `Api` from the slices.
+- Move domain constants into `src/shared/<domain>.ts`.
+- Callers keep one import path, and the single source of truth stays.
+
+---
+
+## Medium impact
+
+### 4. Sideways coupling between domains
+**Issue.**
+- `sessions/{queries,detail,labels,bulk-edit}.ts` import `projectName`, `costReason` and time helpers from `dashboard/`.
+- `importer/import.ts` imports `retention` (`cutoffFor`, `deleteSessions`).
+- The worker imports `sessions/labels#syncLabels`.
+
+**Why it matters.**
+- `dashboard/` is documented as read-only presentation queries, but it has become a shared utility host.
+- The import pipeline depends on retention's deletion internals.
+- Dependency cycles and the order of changes become hard to reason about.
+
+**Recommended solution.**
+- Move shared pure helpers (`projectName`, `costReason`, `dashboard/time.ts`) to a neutral module, for example `main/common/` or `src/shared/` if the renderer also needs them.
+- Make the worker pipeline (finding 15) the place that sequences import → retention → labels, so that `importer` doesn't call `retention` itself.
+
+### 5. Boundaries are enforced by convention only
+**Issue.**
+- Today's clean boundaries are kept only by discipline: the renderer doesn't import main, shared has no Node imports, and only `lib/ipc.ts` touches `window.api`.
+- `eslint.config.js` has no `no-restricted-imports` or boundaries rule.
+- `src/shared` is compiled under both tsconfigs, so a Node import there would type-check in the node project.
+
+**Why it matters.** These rules are among the most valuable parts of the design, and nothing stops a regression.
+
+**Recommended solution.** Add `eslint-plugin-boundaries` or `no-restricted-imports` zones that block:
+- `renderer → main | analysis-engine | electron`
+- `shared → node:* | electron | better-sqlite3`
+- `analysis-engine → electron | node:fs | main/*`
+- `window.api` outside `lib/ipc.ts`, with `no-restricted-globals`
+- `ipc/* → ipc/*`, except `index.ts`
+
+**Status: done (2026-12-10).** Native ESLint rules, no new dependency. The rules are listed in the "Boundaries enforced by lint" section of `Architecture.md`. Notes:
+- **Config.** Each zone in `eslint.config.js` lists its full set of restricted paths and patterns, because a later block replaces an earlier block's `no-restricted-imports` options.
+- **Violations fixed.** `main.tsx` called `window.api` directly; it now uses `ipc.logWrite`. `ipc/dashboard.ts → ipc/pricing.ts` and `ipc/transcript.ts → ipc/sessions.ts` are gone: `isSessionId` moved to `ipc/guard.ts`, and `hasMessages` moved to `store/repositories/api-messages.ts` (it runs SQL, so it belongs in `store/`).
+- **Added beyond the finding.** `electron` is restricted to the three files that need it. A SQL-outside-`store/` rule is active, with the 23 existing files listed in `sqlOutsideStore`. It matches `prepare`, `transaction`, and `exec` with a string argument only, since bare `exec` also matches `RegExp#exec`. The list should shrink as finding 1 progresses.
+- **Window API.** `window.api` is blocked with `no-restricted-properties`, not `no-restricted-globals` (`window` itself is fine to use).
+- **Not covered.** There is no rule on `src/main/**` importing `@renderer`, and `import-worker.ts` still reaches the engine by relative path (no `@engine` alias).
+- **Follow-up.** The zone globs are written against today's folders. Re-point them when finding 10's `domains/` move lands. **Done (2026-12-12)** with the folder move below.
+
+### 6. The analysis engine is coupled to the SQLite connection
+**Issue.** Every analysis-engine module takes a `Database` and runs SQL itself. Its imports are clean (type-only `better-sqlite3`, no fs or Electron), but its logic and persistence are combined.
+
+**Why it matters.**
+- `Architecture.md` describes it as the "pure" calculation core.
+- Today it can't be unit-tested without a DB, reused in the renderer for what-if pricing, or run over in-memory data.
+
+**Recommended solution.**
+- Split each step into two parts: (a) pure functions over plain records, for example `computeSessionMetrics(turns) → metrics`, and (b) a thin `*-job.ts` that loads data through the repositories from finding 1 and writes the results back.
+- Over time, `src/analysis-engine/` should contain only (a), and the jobs should move to the worker pipeline.
+
+### 7. The composition root holds module-level mutable state
+**Issue.**
+- `main/index.ts` (346 lines) keeps `let store`, `readStore`, `runner` and `resetting` at module scope.
+- It reaches into `store/reset` and `transcript/cache` directly.
+- Loggers are global singletons (`getLogger`).
+
+**Why it matters.**
+- Database reset and recovery swap connections underneath handlers that captured the old ones. The `withDb` guard exists to work around this.
+- App lifecycle code can't be tested without starting Electron.
+
+**Recommended solution.**
+- Add an `AppContext`/`createApp(deps)` factory, for example in `main/app.ts`. It owns the connections, services and runner, and exposes `reset()` and `dispose()`.
+- `index.ts` only wires Electron events to this object.
+- Handlers fetch the current connection from the context, so they don't hold their own references.
+
+### 8. Validation is hand-written and spread across files
+**Issue.** Each handler runs its own `parseX(input: unknown)` function. The parsers live in a mix of `ipc/` and domain folders, and they are separate from the contract types they guard.
+
+**Why it matters.**
+- Types and their validation can drift apart.
+- Validation can't be reused, for example in the worker or the settings file.
+- The IPC trust boundary is only as strong as the weakest hand-written parser.
+
+**Recommended solution.**
+- Define request schemas next to the contract slices from finding 3, using a small schema library (zod or valibot) or a single in-house validator module.
+- Infer types from the schemas.
+- The shared `handle()` helper from finding 2 applies the schema automatically.
+
+### 9. Renderer data access has no caching or invalidation
+**Issue.**
+- Hooks use `useState`/`useEffect` with manual `refreshKey` props.
+- Some components call `ipc.*` directly (`Retention.tsx`, `BulkEditDialog.tsx`), so the hook layer is not used everywhere.
+- Global state is spread across three contexts.
+- Routing is `useState` in `Shell.tsx`.
+
+**Why it matters.**
+- After a sync, label edit or reset, each screen refreshes on its own. Stale views and duplicate fetches get worse with every feature.
+- Without URL routing there are no deep links (for example to a session), and back/forward or restoring the last view after relaunch isn't possible.
+
+**Recommended solution.**
+- Adopt TanStack Query (or a small equivalent) on top of `lib/ipc.ts`, with query keys per domain.
+- Have main push a `data-changed` event (domain + ids) after imports and edits, and invalidate matching queries when it arrives.
+- Route all IPC through hooks.
+- Consider a hash router once session deep links are needed.
+
+---
+
+## Low–medium impact (structure and consistency)
+
+### 10. Inconsistent folder conventions in `src/main`
+**Issue.**
+- Some domains are folders with an `index.ts` (importer, pricing, retention, sources). Some are folders without one (sessions, transcript, dashboard). Some are single top-level files (`boot.ts`, `import-runner.ts`, `quit.ts`, `unsaved-guard.ts`, `settings/settings-store.ts`).
+- The same names appear in several layers: `import.ts`, `ipc/import.ts`, `import-runner.ts`; `sessions/summary.ts` and `store/summary.ts`.
+- `import-runner.ts` lives apart from `worker/`.
+- Stale `.gitkeep` files remain in `src/shared`, `src/analysis-engine`, `main/importer`, `main/ipc` and `main/worker`.
+
+**Why it matters.** Without one convention, new code has no obvious place to go, and imports reach into module internals.
+
+**Recommended solution.**
+- One folder per domain, each with an `index.ts` public API. Other modules import only that index.
+- Group app lifecycle files under `main/app/` (`boot`, `quit`, `unsaved-guard`, `index`).
+- Move `import-runner.ts` into `main/worker/` as `runner.ts`.
+- Rename by role, for example `store/summary.ts` → `store/stored-data-summary.ts`.
+- Remove the `.gitkeep` files.
+
+### 11. Inconsistent feature layout in the renderer
+**Issue.**
+- Feature internals vary: `recovery/` has no barrel, and `sessions/detail/turns/` is three levels deep.
+- `features/consent` acts as app-wide infrastructure, and seven settings screens import `useConsent` from it.
+- Two features import `app/leave-guard`.
+- `components/ui` contains a few domain-aware pieces (`CertaintyMark` imports contract types; `name-menu` and `TokenInput` are label-specific).
+- `lib/` mixes data access (`ipc.ts`, `useLabels`, `useImportRun`) with formatting utilities.
+
+**Why it matters.**
+- Feature folders are no longer self-contained, and the "generic UI" layer starts to depend on the domain.
+- Moving or deleting a feature has hidden effects elsewhere.
+
+**Recommended solution.**
+- Promote consent and the leave guard to `app/providers/`.
+- Move `lib/ipc.ts` and the data hooks to `renderer/src/data/` (or `api/`).
+- Move domain-aware components to `components/domain/` or into the feature that owns them.
+- Document one feature template (`index.ts`, `Feature.tsx`, `use*.ts`, `components/`) and require a barrel.
+
+### 12. `tests/` does not fully mirror `src/`
+**Issue.** `tests/backend/app/` and `tests/backend/import-runner/` map to top-level files rather than folders. `tests/backend/integration/` and `tests/backend/shared/` have no `src` counterpart.
+
+**Why it matters.** It's harder to find the tests for a module.
+
+**Recommended solution.** The restructuring in finding 10 fixes most of this. Also move `tests/backend/shared` to `tests/shared/`, since shared code runs in both environments, and keep `integration/` as a documented top-level suite.
+
+### 13. Path aliases are defined but unused
+**Issue.** `@shared` and `@renderer` are configured in `electron.vite.config.ts`, `tsconfig.web.json` and `vitest.config.ts`. The code uses deep relative paths instead (e.g. `../../../../shared/ipc-contract`), and `tsconfig.node.json` has no `paths` at all.
+
+**Why it matters.** The deep relative paths break when folders move, which makes findings 3, 10 and 11 more expensive.
+
+**Recommended solution.** Add `@shared` (and optionally `@main`) to `tsconfig.node.json`, then switch cross-layer imports to aliases with a codemod before moving any folders.
+
+**Status: done (2026-12-10).** The finding was slightly off: the aliases were already used, but only in `tests/frontend/` (89 `@renderer` and 13 `@shared` imports). `src/` used none. What changed:
+- **Aliases.** `@shared` and `@main` are now defined in every place that builds or type-checks `src/`:
+  - `tsconfig.node.json` (`paths`)
+  - `electron.vite.config.ts` (main build; preload and renderer already had `@shared`)
+  - `vitest.config.ts` (backend project)
+  - `vitest.perf.config.ts`
+  - `tests/helpers/build-worker.ts`
+
+  The last two were not in the original finding, but they bundle or run `src/` code without the electron-vite config. Without the alias they fail once `src/` uses it.
+- **Imports.** A codemod rewrote 392 imports in 126 files under `src/`:
+  - Every relative import of `src/shared` became `@shared/...`.
+  - In the renderer, relative imports that climbed three or more levels became `@renderer/...`.
+  - In `src/main` and other non-renderer code, `../` imports that cross into a different top-level `main/` folder became `@main/...`.
+  - Same-folder imports (`./x`) and `../` imports within one domain folder stay relative, so they survive a domain being moved as a unit.
+  - `tests/backend` is unchanged (finding 12).
+- **Guard.** `eslint.config.js` now has `no-restricted-imports` rules that block relative `../shared` imports in `src/` (outside `src/shared`), and relative imports that climb three or more levels in the renderer. There is no lint rule for `@main` yet; it needs the folder layout from finding 10 to be expressible (finding 5).
+- **Not aliased.** `src/main/pricing/index.ts` imports `../../../resources/pricing.json`. `resources/` is outside `src/`, so no alias covers it.
+- **Checks.** Typecheck, build, unit tests (1,097 passed) and perf tests pass. The one unhandled error in `Recovery.test.tsx` and the 84 lint errors in `prototype/*.js` exist on a clean `HEAD` as well.
+
+### 14. Docs and context drift
+**Issue.**
+- `.chiron-context.md` (committed) describes an older layout, such as "three DB handles" and a smaller IPC list.
+- `Architecture.md` has an empty "6. Reading the dashboard" heading and a duplicated "8".
+- Reviews used to live in `docs/reviews/`, which the current working tree deletes; this review is in `docs/review/`.
+- Spec/Implementation pairs are incomplete: Projects has only a spec, Usage_Rollup has only an implementation, and Sessions has a Plan instead.
+
+**Why it matters.** Agents and contributors load these files as ground truth. Stale context causes architectural decisions based on wrong assumptions.
+
+**Recommended solution.**
+- Delete `.chiron-context.md`, or regenerate it from `Architecture.md`.
+- Settle on one review folder name.
+- Add an "Architecture Decision Records" folder (`docs/architecture/adr/`) for decisions such as the two-connection model and the worker ownership.
+- Add a docs check to the PR checklist when a module boundary changes.
+
+---
+
+## Opportunities (current design works)
+
+### 15. Make the worker pipeline an explicit job graph
+**Opportunity.** `worker/import-worker.ts` sequences import → reprice → recompute → retention → labels inline. Jobs are chosen with a `job: 'import' | 'reprice'` string.
+
+**Why it matters.**
+- Adding work later (backfills, new derived tables, exports) means editing the worker entry.
+- The worker also imports domain modules directly.
+
+**Recommended solution.**
+- Add `worker/pipeline.ts`, with each step defined as `{ name, run(ctx), progressWeight }` and job types composed from steps.
+- The worker entry only handles messages and the cancel flag.
+- This also removes the `importer → retention` coupling from finding 4.
+
+### 16. Plan for more than one writer process early
+**Opportunity.** Main and the worker each hold a read-write connection, coordinated by WAL and `busy_timeout`.
+
+**Why it matters.** As more writes are added (labels, settings, pricing edits during a sync), `SQLITE_BUSY` handling ends up spread across code paths.
+
+**Recommended solution.**
+- Write down a single-writer rule in an ADR: either all writes during a sync go through the worker, or main writes only to tables the worker never touches.
+- Have the repositories from finding 1 enforce it, for example by exposing only read functions on `readDb`.
+
+### 17. Add a `data-changed` event channel from main to the renderer
+**Opportunity.** The only event pushed from main to the renderer today is `leaveGuard.onLeaveRequested`.
+
+**Why it matters.** Import progress, sync completion and background retention already happen asynchronously, and the renderer has to poll or refresh by hand to see them.
+
+**Recommended solution.**
+- Add a typed event section to the contract (`events: { dataChanged, importProgress }`), exposed through preload as `on*` subscriptions.
+- This pairs with finding 9.
+
+---
+
+## Target layout for `src/main`
+
+This layout brings together findings 1, 2, 7, 10 and 15. The top level of `src/main` is organised by **layer**. Inside a layer, files are organised by **domain**.
+
+```
+src/main/
+  app/                  composition root and lifecycle
+    index.ts            wires Electron events to createApp()
+    boot.ts, quit.ts, unsaved-guard.ts
+  ipc/                  transport only: parse → call domain → return
+    index.ts, sessions.ts, pricing.ts, ...
+  domains/              business logic: no SQL, no Electron
+    sessions/
+    dashboard/
+    pricing/
+    retention/
+    sources/
+    settings/
+    transcript/
+    importer/           parser/ stays inside
+  store/                data access: the only place with SQL
+    connection.ts       was db.ts
+    migrate.ts
+    reset.ts
+    schema.ts
+    migrations/
+    repositories/       one file per table group
+      sessions.ts
+      api-messages.ts
+      labels.ts
+      rollups.ts
+      stored-data-summary.ts
+  worker/               worker entry, runner (was import-runner.ts), pipeline
+  logging/              cross-cutting
+src/analysis-engine/    stays separate; pure calculations (finding 6)
+src/shared/             IPC contract and pure helpers
+```
+
+**Rationale**
+- The architecture is visible from `ls src/main`: app → ipc → domains → store.
+- `store/` root holds database infrastructure (connection, schema, migrations, reset). `store/repositories/` holds the queries. Keep the name `store/`, since the docs and the `sqlite-data-layer` skill already use it.
+- A single `domains/` parent folder makes the lint rules from finding 5 simple glob patterns:
+  - `domains/**` must not import `ipc/**` or `electron`
+  - only `store/**` may call `prepare`/`exec`/`transaction`
+  - `ipc/**` may import `domains/**` but not `store/repositories/**`
+- The current name collisions go away (`importer/import.ts`, `ipc/import.ts`, `import-runner.ts`).
+- Don't nest further, for example with `services/` inside each domain. Each domain is only 1–10 files.
+
+**Status: folder move done (2026-12-12).** Steps 1 to 3 below are complete; step 4 continues with finding 1. Notes:
+- **Moved.** `app/` (index, boot, quit, unsaved-guard), `domains/` (dashboard, importer, pricing, retention, sessions, settings, sources, transcript), `worker/runner.ts` (was `import-runner.ts`), `store/connection.ts` (was `db.ts`), `store/repositories/stored-data-summary.ts` (was `store/summary.ts`). Stale `.gitkeep` files removed. File names inside domains are unchanged and domains have no `index.ts` yet.
+- **Imports.** A codemod rewrote 228 specifiers. Cross-folder imports in `src/main` use `@main/...`; the new `@engine` alias replaces the deep `../../analysis-engine/...` paths.
+- **Tests.** `tests/backend/` now mirrors the layout (`domains/`, `worker/runner.test.ts`, `store/connection.test.ts`, `store/repositories/`), and `tests/backend/shared` moved to `tests/shared`.
+- **Lint.** Zones re-pointed. New rules: `domains/**` cannot import `electron`, `@main/ipc`, `@main/app` or `@main/worker`; `ipc/*` cannot import `@main/store/repositories` except `ipc/dashboard.ts`, `ipc/pricing.ts` and `ipc/retention.ts` (`ipcUsesRepositories`, to shrink with finding 2).
+- **Checks.** Typecheck, build, unit tests (1,097), perf and e2e (39 passed) match the pre-move baseline. The known `Recovery.test.tsx` unhandled error, the 84 `prototype/*.js` lint errors and the `keyboard.spec.ts` e2e failure exist before the move too.
+- **Docs.** See `docs/architecture/Directory_Structure.md`.
+
+**Migration**
+1. Set up path aliases first (finding 13, done), so moving folders doesn't break relative imports.
+2. Move folders in a single commit with no behaviour changes, and update `tests/backend/` to mirror the new layout (finding 12).
+3. Add the lint boundary rules right after the move.
+4. Move SQL into `store/repositories/` gradually, domain by domain (finding 1).
+
+---
+
+## Suggested sequencing
+
+1. **Guardrails first (cheap):** finding 13 (aliases), then finding 5 (lint boundaries), then removing `.gitkeep` and stale docs.
+2. **Folder move:** apply the target layout for `src/main` (structure only, no behaviour change).
+3. **Contract split:** finding 3, then finding 8 (schemas next to the contract slices).
+4. **Main-process layering:** finding 1 (repositories), then finding 2 (thin IPC adapters), then finding 4 (decoupling), then finding 7 (AppContext).
+5. **Engine and worker:** findings 6 and 15, guided by an ADR for finding 16.
+6. **Renderer:** findings 17 and 9 (events plus query cache), then finding 11 (folder cleanup).

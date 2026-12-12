@@ -19,6 +19,7 @@ Skills and source code do not reference these files. The docs may reference each
 | File | What it is |
 |---|---|
 | [Architecture.md](architecture/Architecture.md) | How the app is built today, including how to add an IPC channel |
+| [Directory_Structure.md](architecture/Directory_Structure.md) | Where every folder is and what goes in it |
 | [Technical_Architecture.md](architecture/Technical_Architecture.md) | Original design intent |
 | [Database.md](architecture/Database.md) | How the local database works and how to change it |
 | [Claude_Code_History_Fields.md](architecture/Claude_Code_History_Fields.md) | Verified field survey of Claude Code history files |

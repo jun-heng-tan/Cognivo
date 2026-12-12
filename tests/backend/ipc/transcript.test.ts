@@ -9,10 +9,10 @@ import {
 } from '../../../src/main/ipc/transcript'
 import type { TranscriptDeps } from '../../../src/main/ipc/transcript'
 import { createLogger } from '../../../src/main/logging/logger'
-import { clearTranscripts, getTranscript } from '../../../src/main/transcript/cache'
+import { clearTranscripts, getTranscript } from '../../../src/main/domains/transcript/cache'
 import { NO_TURN_FILTERS } from '../../../src/shared/turn-filter'
-import { SESSION, createTranscriptEnv, settings } from '../transcript/fixture'
-import type { TranscriptEnv } from '../transcript/fixture'
+import { SESSION, createTranscriptEnv, settings } from '../domains/transcript/fixture'
+import type { TranscriptEnv } from '../domains/transcript/fixture'
 
 let env: TranscriptEnv
 let deps: TranscriptDeps

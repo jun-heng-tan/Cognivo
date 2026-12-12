@@ -10,8 +10,8 @@ import {
   handleLabelsRename
 } from '../../../src/main/ipc/labels'
 import type { ConsentState } from '../../../src/shared/ipc-contract'
-import type { SettingsStore } from '../../../src/main/settings/settings-store'
-import { openStore } from '../../../src/main/store/db'
+import type { SettingsStore } from '../../../src/main/domains/settings/settings-store'
+import { openStore } from '../../../src/main/store/connection'
 
 const withStatus = (status: ConsentState['status']): SettingsStore =>
   ({ getConsentState: () => ({ status }) }) as unknown as SettingsStore

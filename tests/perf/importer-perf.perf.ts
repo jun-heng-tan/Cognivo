@@ -3,8 +3,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
-import { importHistory } from '../../src/main/importer'
-import { openStore } from '../../src/main/store/db'
+import { importHistory } from '../../src/main/domains/importer'
+import { openStore } from '../../src/main/store/connection'
 
 it('imports ~50 MB and logs throughput', () => {
   const dir = mkdtempSync(join(tmpdir(), 'cognivo-perf-'))

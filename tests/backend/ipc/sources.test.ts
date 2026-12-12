@@ -11,7 +11,10 @@ import {
   handleSourcesRemove,
   type SourcesDeps
 } from '../../../src/main/ipc/sources'
-import { createSettingsStore, type SettingsStore } from '../../../src/main/settings/settings-store'
+import {
+  createSettingsStore,
+  type SettingsStore
+} from '../../../src/main/domains/settings/settings-store'
 
 let dir: string
 let settings: SettingsStore

@@ -41,13 +41,13 @@ Two more pieces make this work:
 flowchart LR
     FS[(Your history files<br/>~/.claude/projects)] -->|read only| WK
     subgraph Main[Main process - backend]
-        IDX[index.ts<br/>starts the app]
+        IDX[app/index.ts<br/>starts the app]
         IPC[ipc/<br/>message handlers]
-        RUN[import-runner.ts<br/>starts and stops imports]
-        DASH[dashboard/<br/>builds dashboard numbers]
-        SES[sessions/<br/>list, detail, calls, labels]
-        TR[transcript/<br/>reads one file on demand]
-        PRC[pricing/<br/>bundled and custom prices]
+        RUN[worker/runner.ts<br/>starts and stops imports]
+        DASH[domains/dashboard/<br/>builds dashboard numbers]
+        SES[domains/sessions/<br/>list, detail, calls, labels]
+        TR[domains/transcript/<br/>reads one file on demand]
+        PRC[domains/pricing/<br/>bundled and custom prices]
         DB[(SQLite database<br/>cognivo.db)]
         IDX --> IPC
         IPC --> RUN
@@ -92,22 +92,23 @@ flowchart LR
 ```
 src/
   shared/              Message contract, log types, model ids (used by every side)
-  main/
-    index.ts           App start: single-instance lock, security rules, window, shutdown
+  main/                Layers: app -> ipc -> domains -> store (see Directory_Structure.md)
+    app/               index.ts (app start: single-instance lock, security rules, window, shutdown),
+                       boot.ts (opens the database or reports a recovery code), quit.ts, unsaved-guard.ts
     ipc/               Message handlers, one file per group
-    import-runner.ts   Starts and cancels the import, enforces consent
-    importer/          Finds history files and imports them in batches
-      parser/          The only code that knows the Claude Code file format
-    worker/            The helper thread (import-worker.ts) and its message types
-    store/             Database: schema.ts, db.ts, migrate.ts, summary.ts, reset.ts, migrations/*.sql
-    dashboard/         Read-only queries behind the Overview
-    sessions/          Sessions list, detail, calls, turn figures, labels and bulk edit
-    transcript/        Builds a session's readable transcript from Claude's file (memory only, cached)
-    pricing/           Bundled price list (resources/pricing.json) plus custom prices from settings
-    settings/          settings.json: consent, sources, retention, custom prices, last sync time
-    sources/           Path rules (resolve, validate), status of each source, default source
-    retention/         Session-level retention: cutoff, preview, delete pass
-    boot.ts            Opens the database or reports a recovery code
+    domains/           Business logic, one folder per domain
+      importer/        Finds history files and imports them in batches
+        parser/        The only code that knows the Claude Code file format
+      dashboard/       Read-only queries behind the Overview
+      sessions/        Sessions list, detail, calls, turn figures, labels and bulk edit
+      transcript/      Builds a session's readable transcript from Claude's file (memory only, cached)
+      pricing/         Bundled price list (resources/pricing.json) plus custom prices from settings
+      settings/        settings.json: consent, sources, retention, custom prices, last sync time
+      sources/         Path rules (resolve, validate), status of each source, default source
+      retention/       Session-level retention: cutoff, preview, delete pass
+    store/             Database: schema.ts, connection.ts, migrate.ts, reset.ts, migrations/*.sql,
+                       repositories/ (api-messages.ts, stored-data-summary.ts)
+    worker/            The helper thread (import-worker.ts), its runner (runner.ts) and message types
     logging/           Logger that never records private content
   preload/index.ts     The window.api bridge
   renderer/src/
@@ -130,11 +131,11 @@ tests/
 
 ### 1. Startup
 
-1. `src/main/index.ts` starts logging, installs the crash handler and makes sure only one copy of the app runs at a time.
+1. `src/main/app/index.ts` starts logging, installs the crash handler and makes sure only one copy of the app runs at a time.
 2. When Electron is ready, the app:
    - applies security rules to the window,
    - opens the settings file,
-   - opens the database through `openDatabaseOrRecover()` (`src/main/boot.ts`), which never throws. It checks the schema version **before** any pragma, applies pending schema updates, and opens a **second, read-only** connection for the dashboard,
+   - opens the database through `openDatabaseOrRecover()` (`src/main/app/boot.ts`), which never throws. It checks the schema version **before** any pragma, applies pending schema updates, and opens a **second, read-only** connection for the dashboard,
    - on success, creates the import runner and registers every message handler,
    - on failure, enters **recovery**: only the boot and recovery messages (plus logging and settings that need no database) are registered, and no import starts.
 3. The import runner starts, but only if consent is granted (and at least one source exists).
@@ -184,11 +185,11 @@ Key points:
 
 ### 3. Sources and import
 
-`settings.json` holds a list of sources, each the `.claude` folder the user entered (default `CLAUDE_CONFIG_DIR`, else `~/.claude`; `COGNIVO_HISTORY_DIR` overrides it in dev and e2e). `src/main/sources/` has one pure `resolveSourceRoot` that finds the folder actually read (`<path>/projects`, or the path itself), plus validation (duplicate, nested, missing, unreadable, no history) and a per-source status. The importer receives `sources: string[]` (resolved folders, a snapshot taken at sync start), discovers files in each, and de-duplicates by file path. A session found under two sources is stored once (`sessions.session_id` is the key). A missing source is skipped with a log code and is not an error. A source file that Claude has since deleted is never read again; its stored data stays until retention removes it.
+`settings.json` holds a list of sources, each the `.claude` folder the user entered (default `CLAUDE_CONFIG_DIR`, else `~/.claude`; `COGNIVO_HISTORY_DIR` overrides it in dev and e2e). `src/main/domains/sources/` has one pure `resolveSourceRoot` that finds the folder actually read (`<path>/projects`, or the path itself), plus validation (duplicate, nested, missing, unreadable, no history) and a per-source status. The importer receives `sources: string[]` (resolved folders, a snapshot taken at sync start), discovers files in each, and de-duplicates by file path. A session found under two sources is stored once (`sessions.session_id` is the key). A missing source is skipped with a log code and is not an error. A source file that Claude has since deleted is never read again; its stored data stays until retention removes it.
 
 ### 4. Retention
 
-`retention.days` in `settings.json` (`null` = Forever). The cutoff is derived (`now - days`) and never stored. During import a file whose mtime is before the cutoff is skipped (counted in `filesExcluded`), and a parsed session whose last activity is before it is deleted again. After every sync, and when the setting is saved, `src/main/retention/` deletes whole sessions whose `COALESCE(ended_at, started_at)` is older than the cutoff, together with their `source_files` rows (found through `source_files.session_id`), in chunks. Lengthening the period needs no clean-up: the files have no rows, so the next sync imports those still on disk. Shortening needs a typed `DELETE` confirmation, which main re-checks. Saving while a sync runs cancels and awaits the sync first.
+`retention.days` in `settings.json` (`null` = Forever). The cutoff is derived (`now - days`) and never stored. During import a file whose mtime is before the cutoff is skipped (counted in `filesExcluded`), and a parsed session whose last activity is before it is deleted again. After every sync, and when the setting is saved, `src/main/domains/retention/` deletes whole sessions whose `COALESCE(ended_at, started_at)` is older than the cutoff, together with their `source_files` rows (found through `source_files.session_id`), in chunks. Lengthening the period needs no clean-up: the files have no rows, so the next sync imports those still on disk. Shortening needs a typed `DELETE` confirmation, which main re-checks. Saving while a sync runs cancels and awaits the sync first.
 
 ### 5. Delete database
 
@@ -210,7 +211,7 @@ Key points:
 
 ### 8. Reading the dashboard
 
-The window asks for one period: a preset (`{ range: 'today' | '7d' | '30d' | 'all' }`) or a custom span of whole local days (`{ range: 'custom', from: 'YYYY-MM-DD', to: 'YYYY-MM-DD' }`, inclusive). For a custom span the backend rejects anything that is not two real calendar days with `from <= to` and `from` not after today, and clamps a future `to` to today. A one-day span uses hourly buckets, up to 120 days daily, and longer spans weekly. The backend checks the period, runs the queries on the read-only connection (`src/main/dashboard/dashboard.ts`), and sends back one `DashboardData` object. The window never sees SQL or raw rows.
+The window asks for one period: a preset (`{ range: 'today' | '7d' | '30d' | 'all' }`) or a custom span of whole local days (`{ range: 'custom', from: 'YYYY-MM-DD', to: 'YYYY-MM-DD' }`, inclusive). For a custom span the backend rejects anything that is not two real calendar days with `from <= to` and `from` not after today, and clamps a future `to` to today. A one-day span uses hourly buckets, up to 120 days daily, and longer spans weekly. The backend checks the period, runs the queries on the read-only connection (`src/main/domains/dashboard/dashboard.ts`), and sends back one `DashboardData` object. The window never sees SQL or raw rows.
 
 ## How the parts talk
 
@@ -266,11 +267,15 @@ Do not send huge payloads or class instances over IPC; arguments are copied with
 - The renderer cannot import `electron`, `better-sqlite3`, Node built-ins, `main/`, `analysis-engine/` or `preload/`. Only `renderer/src/lib/ipc.ts` may touch `window.api`.
 - `src/shared/` cannot import Node, Electron, SQLite, `main/` or the renderer, and cannot use `process`, `Buffer`, `__dirname` or `require`.
 - `src/analysis-engine/` cannot import Electron, Node built-ins, `main/` or the renderer. It may import types from `better-sqlite3`, but not the module itself.
-- Only `main/index.ts`, `main/ipc/index.ts` and `main/logging/main-logger.ts` may import `electron`.
+- Only `main/app/index.ts`, `main/ipc/index.ts` and `main/logging/main-logger.ts` may import `electron`.
+- `main/domains/` is logic only: it cannot import `electron`, `main/ipc/`, `main/app/` or `main/worker/`.
+- `main/ipc/` cannot import `main/store/repositories/`; it calls a domain. Three files are still exempt (`ipcUsesRepositories` in `eslint.config.js`).
 - Files in `main/ipc/` cannot import each other. Shared handler helpers go in `ipc/guard.ts`. `ipc/index.ts` is the only file that composes them.
 - SQL (`prepare`, `transaction`, or `exec` with a string) belongs in `main/store/`. A fixed list of existing files in `eslint.config.js` (`sqlOutsideStore`) is still exempt. Remove a file from that list when its queries move to `store/repositories/`.
 
 If you move a layer's folders, update the globs in `eslint.config.js` in the same change.
+
+Path aliases: `@shared`, `@main` and `@engine` (`src/analysis-engine`) are defined in `tsconfig.node.json`, `electron.vite.config.ts`, `vitest.config.ts`, `vitest.perf.config.ts` and `tests/helpers/build-worker.ts`. Add a new alias to all of them.
 
 ## Data rules
 
@@ -279,7 +284,7 @@ Full detail is in [Database.md](Database.md). In short:
 - **Imported data is a copy of your history.** **Derived data** is calculated from it and can be rebuilt at any time.
 - **Blank means unknown, never zero.** If a value cannot be worked out, it is stored as NULL and shown as "Not available". Costs are calculated from token usage at API list prices, so they are labelled `estimated`. Token counts and activity counts read from the history are `measured`. The only other label is `inferred`.
 - **Money is stored in whole micro-dollars** (millionths of a dollar) to avoid rounding errors from decimal numbers.
-- **Anything about the Claude Code file format lives in `importer/parser/` only.** See [Claude_Code_History_Fields.md](Claude_Code_History_Fields.md).
+- **Anything about the Claude Code file format lives in `domains/importer/parser/` only.** See [Claude_Code_History_Fields.md](Claude_Code_History_Fields.md).
 
 ## Where to put new code
 
@@ -288,8 +293,8 @@ Full detail is in [Database.md](Database.md). In short:
 | A new message between window and backend | `shared/ipc-contract.ts`, `main/ipc/`, `preload/index.ts`, `renderer/src/lib/ipc.ts`. Decide whether it needs consent; database-touching handlers use `withDb` |
 | A new table or column | `main/store/schema.ts`, then run `npm run db:generate` (pre-release: this rewrites `0000_init.sql`; old local databases must be deleted) |
 | A new number calculated from imported data | `analysis-engine/`, called from `recompute-stale.ts` |
-| Support for a new history field | `importer/parser/` first, then `importer/import.ts` |
-| A read-only query for a screen | `main/sessions/` or `main/dashboard/` (pure, takes a db handle), exposed through `main/ipc/` |
+| Support for a new history field | `domains/importer/parser/` first, then `domains/importer/import.ts` |
+| A read-only query for a screen | `main/domains/sessions/` or `main/domains/dashboard/` (takes a db handle), exposed through `main/ipc/` |
 | A new screen | `renderer/src/features/<name>/` (`index.ts` exports the page). Add the route in `app/nav.ts` and render it in `app/Shell.tsx` |
 | A piece used by one screen only | Inside that feature folder (`features/sessions/detail/`, `features/sessions/bulk/`) |
 | A data hook for one screen | `features/<name>/use<Thing>.ts` |
@@ -297,8 +302,8 @@ Full detail is in [Database.md](Database.md). In short:
 | A reusable UI piece (no data, no IPC) | `renderer/src/components/ui/`; charts in `components/charts/`; page frame in `components/layout/` |
 | Colors, spacing, fonts | `renderer/src/styles/tokens.css` and `themes/`, never hard-coded in components |
 | Code shared by main and renderer | `src/shared/` (no Node or DOM imports) |
-| Tests | `tests/backend/<area>/`, `tests/frontend/<area>/`, `tests/e2e/`. Sample history goes in `tests/fixtures/` |
-| How cost is read | `main/importer/parser/index.ts` (`parseCostState`) and `main/dashboard/dashboard.ts` (`allocateCost`) |
+| Tests | `tests/backend/<area>/` (mirrors `src/main`, domains under `domains/`), `tests/frontend/<area>/`, `tests/e2e/`. Sample history goes in `tests/fixtures/` |
+| How cost is read | `main/domains/importer/parser/index.ts` (`parseCostState`) and `main/domains/dashboard/dashboard.ts` (`allocateCost`) |
 
 Rule of thumb: the renderer only calls `lib/ipc.ts`; only `main/ipc/` handlers touch `main/*` logic; only the worker writes imported and derived tables.
 
@@ -310,16 +315,16 @@ flowchart TB
     B --> C[lib/ipc.ts importStart]
     C --> D[preload window.api.import.start]
     D -->|import:start| E[main/ipc/import.ts]
-    E --> F[import-runner.ts<br/>consent, sources, prices snapshot]
+    E --> F[worker/runner.ts<br/>consent, sources, prices snapshot]
     F -->|spawns| G[worker/import-worker.ts]
-    G --> H[importer/ + parser/<br/>write imported tables]
+    G --> H[domains/importer/ + parser/<br/>write imported tables]
     H --> I[analysis-engine/recompute-stale.ts<br/>write derived tables]
     I --> J[retention, default labels]
     J -->|done| F
     B -.->|import:status every 1 s| E
     B -->|run finished, refreshKey changes| K[useDashboard.ts]
     K -->|dashboard:get| L[main/ipc/dashboard.ts]
-    L --> M[dashboard/dashboard.ts<br/>read-only SQL]
+    L --> M[domains/dashboard/dashboard.ts<br/>read-only SQL]
     M --> N[Overview sections render]
 ```
 
@@ -328,13 +333,13 @@ flowchart TB
 | 1 | The click calls the shared run hook, which calls the one IPC wrapper | `components/ui/SyncButton.tsx`, `lib/useImportRun.ts`, `lib/ipc.ts` |
 | 2 | Preload forwards it as an `import:start` message | `preload/index.ts` |
 | 3 | The handler checks the sender (`assertTrusted`) and asks the runner to start | `main/ipc/index.ts`, `main/ipc/import.ts` |
-| 4 | The runner checks consent, resolves source folders, snapshots prices and retention, and starts the worker | `main/import-runner.ts` |
-| 5 | The worker opens its own database connection, finds files, parses lines and saves in batches with checkpoints (`source_files.bytes_read`) | `worker/import-worker.ts`, `importer/import.ts`, `importer/parser/` |
+| 4 | The runner checks consent, resolves source folders, snapshots prices and retention, and starts the worker | `main/worker/runner.ts` |
+| 5 | The worker opens its own database connection, finds files, parses lines and saves in batches with checkpoints (`source_files.bytes_read`) | `worker/import-worker.ts`, `domains/importer/import.ts`, `domains/importer/parser/` |
 | 6 | It prices messages and rebuilds `session_metrics` and `usage_rollup` for the touched sessions | `analysis-engine/recompute-stale.ts` |
-| 7 | It deletes sessions past the retention cutoff and gives new sessions a default project label | `main/retention/`, `main/sessions/labels.ts` |
-| 8 | The worker posts `done`. The runner stores the last sync time, and `import:status` returns it | `import-runner.ts`, `settings/settings-store.ts` |
+| 7 | It deletes sessions past the retention cutoff and gives new sessions a default project label | `main/domains/retention/`, `main/domains/sessions/labels.ts` |
+| 8 | The worker posts `done`. The runner stores the last sync time, and `import:status` returns it | `worker/runner.ts`, `settings/settings-store.ts` |
 | 9 | While the run is active, the hook asks for status every second and shows progress. When it finishes, the screens reload | `lib/useImportRun.ts`, `app/Shell.tsx` (`refreshKey`) |
-| 10 | The dashboard hook sends `dashboard:get` with the period. Main validates it, checks consent, and runs read-only SQL over `usage_rollup` | `features/dashboard/useDashboard.ts`, `main/ipc/dashboard.ts`, `main/dashboard/dashboard.ts` |
+| 10 | The dashboard hook sends `dashboard:get` with the period. Main validates it, checks consent, and runs read-only SQL over `usage_rollup` | `features/dashboard/useDashboard.ts`, `main/ipc/dashboard.ts`, `main/domains/dashboard/dashboard.ts` |
 | 11 | One `DashboardData` object comes back and the sections draw it | `features/dashboard/sections/` |
 
 The Sessions page follows the same path from step 9 on: `useSessionList` calls `sessions:list`, `main/sessions/queries.ts` reads `sessions` plus `session_metrics`, and the detail page adds `transcript:*` calls that read Claude's own file on demand.
