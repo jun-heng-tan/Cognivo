@@ -4,16 +4,14 @@ import type Database from 'better-sqlite3'
 import { toolErrorCounts } from '@main/store/repositories/activity'
 import { hasMessages } from '@main/store/repositories/api-messages'
 import {
-  costByCwd,
   costPerHour,
-  firstRollupHour,
-  rollupCwds,
   rollupTotals,
   tokenTotals,
   usageByModel
 } from '@main/store/repositories/rollups'
 import { dashboardSelectionSchema } from '@shared/contract/dashboard.schema'
 import { parseInput } from '@shared/parse-input'
+import { usageByProject } from '@main/domains/projects/usage'
 import type { PricingService } from '@main/domains/pricing/service'
 import type { SettingsStore } from '@main/domains/settings/settings-store'
 import type {
@@ -23,25 +21,12 @@ import type {
   DashboardResult,
   DashboardProjectShare,
   DashboardSelection,
-  DashboardTokenSlice,
-  NullReason
+  DashboardTokenSlice
 } from '@shared/ipc-contract'
-import {
-  HOUR_MS,
-  addDays,
-  dayDiff,
-  defaultTimeZone,
-  formatYmd,
-  localMidnight,
-  localYmd,
-  parseYmd,
-  weekStart,
-  ymdKey,
-  type Ymd
-} from './time'
+import { bucketKeys, buildBuckets, costReason, iso, rangeInfo, resolveBounds } from './range'
+import { dayDiff, defaultTimeZone, formatYmd, localYmd, parseYmd } from './time'
 
 const TOP_PROJECTS = 8
-const MAX_DAILY_SPAN_DAYS = 120
 
 export interface DashboardOptions {
   now?: () => Date
@@ -69,108 +54,6 @@ export function parseDashboardRequest(
     from: formatYmd(from),
     to: formatYmd(dayDiff(today, to) > 0 ? today : to)
   }
-}
-
-/** Last path segment only; never the full path. */
-export function projectName(cwd: string | null): string {
-  if (cwd === null) return 'Unknown'
-  const seg = cwd.split(/[\\/]+/).filter((s) => s.length > 0)
-  return seg.length > 0 ? seg[seg.length - 1]! : 'Unknown'
-}
-
-const iso = (ms: number): string => new Date(ms).toISOString()
-
-/**
- * Why a summed cost is null: no rollup rows, an unpriced model, missing token counts, or rows not
- * priced at all (the price list did not load). Undefined when the cost has a value.
- */
-export function costReason(r: {
-  n: number
-  cost: number | null
-  unpriced: number
-  incomplete: number
-}): NullReason | undefined {
-  if (r.cost !== null) return undefined
-  if (r.n === 0) return 'no_usage'
-  if (r.unpriced > 0) return 'unpriced'
-  if (r.incomplete > 0) return 'incomplete'
-  return 'pricing_unavailable'
-}
-
-interface Bounds {
-  fromMs: number | null
-  toMs: number
-  granularity: 'hour' | 'day' | 'week'
-}
-
-function resolveBounds(
-  db: Database.Database,
-  selection: DashboardSelection,
-  nowMs: number,
-  tz: string
-): Bounds {
-  const today = localYmd(nowMs, tz)
-  if (selection.range === 'custom') {
-    const from = parseYmd(selection.from)
-    const to = parseYmd(selection.to)
-    if (from === null || to === null) throw new Error('Invalid custom range')
-    const span = dayDiff(from, to) + 1
-    return {
-      fromMs: localMidnight(from, tz),
-      // End of the last day, or now when the span ends today.
-      toMs: Math.min(nowMs, localMidnight(addDays(to, 1), tz) - 1),
-      granularity: span === 1 ? 'hour' : span <= MAX_DAILY_SPAN_DAYS ? 'day' : 'week'
-    }
-  }
-  const range = selection.range
-  if (range === 'today')
-    return { fromMs: localMidnight(today, tz), toMs: nowMs, granularity: 'hour' }
-  if (range === '7d' || range === '30d') {
-    const n = range === '7d' ? 7 : 30
-    return { fromMs: localMidnight(addDays(today, -(n - 1)), tz), toMs: nowMs, granularity: 'day' }
-  }
-  const row = { first: firstRollupHour(db) }
-  const first = row.first === null ? NaN : Date.parse(row.first)
-  if (Number.isNaN(first)) return { fromMs: null, toMs: nowMs, granularity: 'day' }
-  const span = dayDiff(localYmd(first, tz), today) + 1
-  return {
-    fromMs: first,
-    toMs: nowMs,
-    granularity: span <= MAX_DAILY_SPAN_DAYS ? 'day' : 'week'
-  }
-}
-
-function bucketKeys(
-  b: Bounds,
-  tz: string
-): { keyOf: (ms: number) => string; keyAt: (ms: number) => string } {
-  if (b.granularity === 'hour') return { keyOf: String, keyAt: String }
-  const unit = (ms: number): Ymd => {
-    const d = localYmd(ms, tz)
-    return b.granularity === 'week' ? weekStart(d) : d
-  }
-  const key = (ms: number): string => ymdKey(unit(ms))
-  return { keyOf: key, keyAt: key }
-}
-
-function buildBuckets(b: Bounds, tz: string): number[] {
-  if (b.fromMs === null) return []
-  if (b.granularity === 'hour') {
-    const out: number[] = []
-    const start = Math.ceil(b.fromMs / HOUR_MS) * HOUR_MS
-    for (let t = start; t <= b.toMs; t += HOUR_MS) out.push(t)
-    return out
-  }
-  const step = b.granularity === 'week' ? 7 : 1
-  const out: number[] = []
-  let cur = localYmd(b.fromMs, tz)
-  if (b.granularity === 'week') cur = weekStart(cur)
-  const last = localYmd(b.toMs, tz)
-  while (dayDiff(cur, last) >= 0) {
-    out.push(localMidnight(cur, tz))
-    cur = addDays(cur, step)
-  }
-  return out
 }
 
 export function getDashboardData(
@@ -212,16 +95,10 @@ export function getDashboardData(
     ...(spendReason ? { reason: spendReason } : {})
   }
 
-  // --- projects
-  const allProjects = new Set<string>()
-  for (const r of rollupCwds(db, p)) {
-    allProjects.add(projectName(r.cwd))
-  }
+  // --- projects: by Project label, the same figures as the Projects list
+  const usage = usageByProject(db, p)
   const projectTotals = new Map<string, number>()
-  for (const r of costByCwd(db, p)) {
-    const name = projectName(r.cwd)
-    projectTotals.set(name, (projectTotals.get(name) ?? 0) + r.cost)
-  }
+  for (const t of usage.values()) if (t.cost !== null) projectTotals.set(t.name, t.cost)
   const ranked = [...projectTotals.entries()].sort(
     (a, b) => b[1] - a[1] || a[0].localeCompare(b[0])
   )
@@ -279,11 +156,11 @@ export function getDashboardData(
   const te = toolErrorCounts(db, p)
 
   return {
-    range: { id: selection.range, fromIso, toIso, granularity: bounds.granularity, timeZone: tz },
+    range: rangeInfo(selection, bounds, tz),
     headline: {
       spend,
       sessions: { value: tot.sessions, label: 'measured' },
-      projects: { value: allProjects.size, label: 'measured' },
+      projects: { value: usage.size, label: 'measured' },
       toolErrorRate: {
         value: te.n > 0 ? (te.errs ?? 0) / te.n : null,
         label: 'measured',

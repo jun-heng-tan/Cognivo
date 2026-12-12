@@ -8,6 +8,7 @@ import { importChannels, type ImportApi } from './import'
 import { labelsChannels, type LabelsApi } from './labels'
 import { logChannels, type LogApi } from './log'
 import { pricingChannels, type PricingApi } from './pricing'
+import { projectsChannels, type ProjectsApi } from './projects'
 import { sessionsChannels, type SessionsApi } from './sessions'
 import { sourcesChannels, type SourcesApi } from './sources'
 import { transcriptChannels, type TranscriptApi } from './transcript'
@@ -23,7 +24,8 @@ export const IPC_CHANNELS = {
   ...pricingChannels,
   ...sessionsChannels,
   ...transcriptChannels,
-  ...labelsChannels
+  ...labelsChannels,
+  ...projectsChannels
 } as const
 
 export interface Api
@@ -38,7 +40,8 @@ export interface Api
     PricingApi,
     SessionsApi,
     TranscriptApi,
-    LabelsApi {}
+    LabelsApi,
+    ProjectsApi {}
 
 export { PING_MAX_LENGTH } from '../app'
 export { DASHBOARD_RANGES } from '../dashboard'
@@ -55,6 +58,7 @@ export type * from './import'
 export type * from './labels'
 export type * from './log'
 export type * from './pricing'
+export type * from './projects'
 export type * from './sessions'
 export type * from './sources'
 export type * from './transcript'

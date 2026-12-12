@@ -5,7 +5,7 @@ import { bulkEditSchema } from '@shared/contract/labels.schema'
 import type { BulkEdit, BulkNameChange, BulkUpdateDone, LabelKind } from '@shared/ipc-contract'
 import { LABEL_KINDS, LABEL_LIMITS } from '@shared/ipc-contract'
 import { parseInput } from '@shared/parse-input'
-import { projectName } from '@main/domains/dashboard/dashboard'
+import { projectName } from '@main/domains/projects/name'
 import { KIND_TABLES } from './label-names'
 import { nameIdRows } from '@main/store/repositories/labels'
 import {

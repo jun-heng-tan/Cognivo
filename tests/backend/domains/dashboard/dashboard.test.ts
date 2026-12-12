@@ -6,9 +6,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   getDashboard,
   getDashboardData,
-  parseDashboardRequest,
-  projectName
+  parseDashboardRequest
 } from '../../../../src/main/domains/dashboard/dashboard'
+import { projectName } from '../../../../src/main/domains/projects/name'
 import type {
   ConsentState,
   DashboardRangeId,
@@ -416,6 +416,72 @@ describe('projects', () => {
     expect(d.headline.projects.value).toBe(10)
     expect(projectName('C:\\Users\\x\\app')).toBe('app')
     expect(projectName(null)).toBe('Unknown')
+  })
+
+  const label = (id: string, name: string): void => {
+    db.prepare('INSERT OR IGNORE INTO projects (name) VALUES (?)').run(name)
+    db.prepare(
+      `INSERT INTO session_labels (session_id, project_id)
+       SELECT ?, project_id FROM projects WHERE name = ? COLLATE NOCASE`
+    ).run(id, name)
+  }
+  const spend = (d: ReturnType<typeof get>) => d.byProject.map((p) => [p.name, p.microUsd])
+
+  it('groups by Project label: two folders with one label are one row', () => {
+    session('a', { cwd: '/w/one' })
+    session('b', { cwd: '/w/two' })
+    label('a', 'App')
+    label('b', 'App')
+    hour('2026-10-31T10:00:00.000Z', 'a', { cost: 30 })
+    hour('2026-10-31T10:00:00.000Z', 'b', { cost: 12 })
+    const d = get('7d')
+    expect(spend(d)).toEqual([['App', 42]])
+    expect(d.headline.projects.value).toBe(1)
+  })
+
+  it('shows a renamed project under its new name', () => {
+    session('a', { cwd: '/w/one' })
+    label('a', 'one')
+    hour('2026-10-31T10:00:00.000Z', 'a', { cost: 30 })
+    db.prepare("UPDATE projects SET name = 'Renamed' WHERE name = 'one'").run()
+    expect(spend(get('7d'))).toEqual([['Renamed', 30]])
+  })
+
+  it('counts a session moved to another project there, splitting its folder', () => {
+    session('a', { cwd: '/w/one' })
+    session('b', { cwd: '/w/one' })
+    label('a', 'one')
+    label('b', 'Other work')
+    hour('2026-10-31T10:00:00.000Z', 'a', { cost: 30 })
+    hour('2026-10-31T10:00:00.000Z', 'b', { cost: 20 })
+    expect(spend(get('7d'))).toEqual([
+      ['one', 30],
+      ['Other work', 20]
+    ])
+  })
+
+  it('merges a labelled and an unlabelled spelling ignoring case, keeping the label', () => {
+    session('a', { cwd: '/w/proj-a' })
+    session('b', { cwd: '/x/Proj-A' })
+    label('b', 'Proj-A')
+    hour('2026-10-31T10:00:00.000Z', 'a', { cost: 5 })
+    hour('2026-10-31T10:00:00.000Z', 'b', { cost: 7 })
+    expect(spend(get('7d'))).toEqual([['Proj-A', 12]])
+  })
+
+  it('counts Unknown and unpriced-only projects in the headline; unpriced-only has no row', () => {
+    db.prepare(`INSERT INTO sessions (session_id, cwd, source_path) VALUES ('a', NULL, 'p')`).run()
+    session('b', { cwd: '/w/unpriced' })
+    session('c', { cwd: '/w/priced' })
+    hour('2026-10-31T10:00:00.000Z', 'a', { cost: 3 })
+    hour('2026-10-31T10:00:00.000Z', 'b', { cost: null, unpriced: 1 })
+    hour('2026-10-31T10:00:00.000Z', 'c', { cost: 9 })
+    const d = get('7d')
+    expect(d.headline.projects.value).toBe(3)
+    expect(spend(d)).toEqual([
+      ['priced', 9],
+      ['Unknown', 3]
+    ])
   })
 })
 

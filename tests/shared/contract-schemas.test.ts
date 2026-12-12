@@ -10,6 +10,7 @@ import {
   labelUpdateSchema
 } from '../../src/shared/contract/labels.schema'
 import { logWriteSchema } from '../../src/shared/contract/log.schema'
+import { projectListRequestSchema } from '../../src/shared/contract/projects.schema'
 import {
   ratingFilterSchema,
   sessionListQuerySchema
@@ -27,6 +28,7 @@ import type {
   LabelAdd,
   LabelUpdate,
   LogWriteRequest,
+  ProjectListRequest,
   SessionListQuery,
   TranscriptFindQuery,
   TranscriptTurnsQuery,
@@ -44,6 +46,7 @@ describe('schema and contract types agree', () => {
     expectTypeOf<CallQuery>().toEqualTypeOf<z.output<typeof callQuerySchema>>()
     expectTypeOf<SessionListQuery>().toEqualTypeOf<z.input<typeof sessionListQuerySchema>>()
     expectTypeOf<DashboardSelection>().toEqualTypeOf<z.input<typeof dashboardSelectionSchema>>()
+    expectTypeOf<ProjectListRequest>().toEqualTypeOf<z.input<typeof projectListRequestSchema>>()
     expectTypeOf<TurnFilters>().toEqualTypeOf<z.output<typeof turnFiltersSchema>>()
     expectTypeOf<TranscriptTurnsQuery>().toEqualTypeOf<
       z.output<typeof transcriptTurnsQuerySchema>
@@ -56,6 +59,7 @@ describe('schema and contract types agree', () => {
     expectTypeOf<Parameters<Api['sessions']['list']>[0]>().toEqualTypeOf<SessionListQuery>()
     expectTypeOf<Parameters<Api['sessions']['calls']>[0]>().toEqualTypeOf<CallQuery>()
     expectTypeOf<Parameters<Api['dashboard']['get']>[0]>().toEqualTypeOf<DashboardSelection>()
+    expectTypeOf<Parameters<Api['projects']['list']>[0]>().toEqualTypeOf<ProjectListRequest>()
     // The log request is filter-not-reject, so the schema accepts anything the Api type allows.
     expectTypeOf<LogWriteRequest>().toExtend<z.input<typeof logWriteSchema>>()
   })
@@ -131,6 +135,19 @@ describe('schemas', () => {
       false
     )
     expect(dashboardSelectionSchema.parse({ range: '7d', from: 'x' })).toEqual({ range: '7d' })
+  })
+
+  it('needs a valid selection in a projects list request and strips extra keys', () => {
+    expect(projectListRequestSchema.safeParse({}).success).toBe(false)
+    expect(projectListRequestSchema.safeParse({ selection: { range: '90d' } }).success).toBe(false)
+    expect(
+      projectListRequestSchema.safeParse({
+        selection: { range: 'custom', from: '2026-03-02', to: '2026-03-01' }
+      }).success
+    ).toBe(false)
+    expect(projectListRequestSchema.parse({ selection: { range: '7d' }, extra: 1 })).toEqual({
+      selection: { range: '7d' }
+    })
   })
 
   it('drops bad log fields but rejects too many fields', () => {

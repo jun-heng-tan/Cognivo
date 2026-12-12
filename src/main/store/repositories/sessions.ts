@@ -4,6 +4,10 @@ import type Database from 'better-sqlite3'
 export const sessionExists = (db: Database.Database, sessionId: string): boolean =>
   db.prepare('SELECT 1 FROM sessions WHERE session_id = ?').get(sessionId) !== undefined
 
+/** True when at least one session is stored. */
+export const anySessions = (db: Database.Database): boolean =>
+  db.prepare('SELECT 1 FROM sessions LIMIT 1').get() !== undefined
+
 /** The stored main history file of a session, or undefined when the session is not stored. */
 export const sessionSourcePath = (db: Database.Database, sessionId: string): string | undefined =>
   (

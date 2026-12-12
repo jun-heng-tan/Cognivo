@@ -8,7 +8,7 @@ Scope: what the code in this repo does today. Every statement is backed by a fil
 - One row per **UTC hour × session × model**. The primary key is `(hour_start, session_id, model_key)`.
 - Its only source is `api_messages` (filled by the importer from Claude Code's JSONL history). Nothing is imported into it directly.
 - It is rebuilt **per session**, not per hour: every row of an affected session is deleted and regenerated.
-- The dashboard reads it for first-activity date, cost over time, spend by model, spend by project and range totals.
+- The dashboard reads it for first-activity date, cost over time, spend by model, spend by project and range totals. The Projects list reads it for per-project figures, through the same query as Overview's spend by project.
 
 ## 2. Row shape
 
@@ -59,13 +59,22 @@ Because the whole session is rewritten, an active session that has run for five 
 
 ## 5. Where it is used
 
-`src/main/domains/dashboard/dashboard.ts` reads `usage_rollup` for:
+`src/main/domains/dashboard/dashboard.ts` (with `dashboard/range.ts`) reads `usage_rollup` for:
 
 - the first-activity date (`MIN(hour_start)`)
 - the cost-over-time series (`SUM(cost_micro_usd)` by hour)
 - spend by model (grouped by `model_key`)
-- spend by project (joins `sessions` on `cwd`)
+- spend by project (see below)
 - totals for a date range
+
+**Spend by project** groups by the session's **Project label** (`session_labels.project_id` → `projects.name`). A session with no labels row yet uses its folder name (`projectName(cwd)`, `'Unknown'` when the folder is unknown), as Sessions does, and names merge ignoring case with the label's spelling. The query is `projectUsage` in `src/main/store/repositories/projects.ts`, folded by `usageByProject` in `src/main/domains/projects/usage.ts`. The Projects list (`src/main/domains/projects/list.ts`) uses the same function, so its cost per project equals Overview's for the same range. Only projects with a priced cost get a row; the headline "Projects" count is the number of project names with usage in the range.
+
+Since the switch from folder to label (Projects Phase 1):
+
+1. A renamed project, or a session moved to another project in Sessions, shows under its label.
+2. Two folders with the same label are one row; a folder whose sessions carry different labels splits.
+3. The headline count includes `Unknown` and projects whose usage is all unpriced.
+4. Unlabelled sessions still use the folder name, so figures stay the same until a label changes.
 
 The renderer never calculates money from it; it only formats micro-dollars.
 
@@ -84,5 +93,8 @@ The renderer never calculates money from it; it only formats micro-dollars.
 | `src/analysis-engine/reprice.ts` | Rebuilds a session's rollup after repricing. |
 | `src/main/worker/import-worker.ts` | Calls `recomputeStale` after import and for the repair pass. |
 | `src/main/domains/dashboard/dashboard.ts` | Reads the table for the dashboard. |
+| `src/main/domains/dashboard/range.ts` | Range bounds, buckets, cost reasons and the previous period. |
+| `src/main/store/repositories/projects.ts` | Per-project rollup queries (by Project label). |
+| `src/main/domains/projects/usage.ts` | `usageByProject`, shared by the Overview and the Projects list. |
 | `src/shared/model-id.ts` | `normalizeModelId` used for `model_key`. |
 | `tests/backend/analysis-engine/usage-rollup.test.ts` | Rollup tests. |

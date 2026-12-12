@@ -3,7 +3,8 @@
 // NULL means "not available" with a reason, never 0.
 import type Database from 'better-sqlite3'
 import type { Figure, LabelOption, SessionDetail, SessionModelRow } from '@shared/ipc-contract'
-import { costReason, projectName } from '@main/domains/dashboard/dashboard'
+import { projectName } from '@main/domains/projects/name'
+import { costReason } from '@main/domains/dashboard/range'
 import { turnDurationTotals } from '@main/store/repositories/activity'
 import { subagentMessageCount } from '@main/store/repositories/api-messages'
 import {

@@ -24,6 +24,8 @@ import type {
   RetentionSetting,
   DiagnosticsInfo,
   DashboardSelection,
+  ProjectListRequest,
+  ProjectListResult,
   ImportRunStatus,
   ImportStartResult,
   PingResponse,
@@ -61,6 +63,10 @@ export const ipc = {
   importStart: (): Promise<ImportStartResult> => window.api.import.start(),
   dashboardGet: (selection: DashboardSelection): Promise<DashboardResult> =>
     window.api.dashboard.get(selection),
+  projects: {
+    list: (request: ProjectListRequest): Promise<ProjectListResult> =>
+      window.api.projects.list(request)
+  },
   bootGet: (): Promise<BootInfo> => window.api.boot.get(),
   diagnostics: {
     info: (): Promise<DiagnosticsInfo> => window.api.diagnostics.info(),

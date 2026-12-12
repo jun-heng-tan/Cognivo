@@ -19,6 +19,9 @@ const api: Api = {
   dashboard: {
     get: (request) => ipcRenderer.invoke(IPC_CHANNELS.dashboardGet, request)
   },
+  projects: {
+    list: (request) => ipcRenderer.invoke(IPC_CHANNELS.projectsList, request)
+  },
   boot: {
     get: () => ipcRenderer.invoke(IPC_CHANNELS.appBoot)
   },

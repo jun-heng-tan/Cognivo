@@ -23,6 +23,7 @@ import { registerImportHandlers } from './import'
 import { registerLogHandler } from './log'
 import { isTrustedSenderUrl, registerPingHandler } from './ping'
 import { registerPricingHandlers } from './pricing'
+import { registerProjectsHandlers } from './projects'
 import { registerRecoveryHandlers } from './recovery'
 import { registerRetentionHandlers } from './retention'
 import { registerSessionsHandlers } from './sessions'
@@ -158,6 +159,7 @@ export function registerIpc({
   registerLeaveGuardHandlers(handle, unsavedGuard)
   registerImportHandlers(handle, runner, settings)
   registerDashboardHandlers(handle, { settings, readDb, pricing: pricingService })
+  registerProjectsHandlers(handle, { settings, readDb })
   registerSessionsHandlers(handle, { settings, readDb, db, getSources }, log)
   registerTranscriptHandlers(handle, {
     db: readDb,

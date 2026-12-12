@@ -15,7 +15,7 @@ describe('IPC_CHANNELS', () => {
 
   // The slices are spread into one object, so a repeated key would silently drop a channel.
   it('keeps every channel from every slice', () => {
-    expect(entries).toHaveLength(47)
+    expect(entries).toHaveLength(48)
   })
 
   it('gives every channel its own name', () => {

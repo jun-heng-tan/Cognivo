@@ -21,7 +21,7 @@ Rules for every subagent prompt: run `graphify query "<question>"` before greppi
 
 | Phase | Status | Plan | Commit | Notes |
 |---|---|---|---|---|
-| 1. List backend + Overview on labels | implementing | [phase-1-plan.md](phase-1-plan.md) | | |
+| 1. List backend + Overview on labels | done | [phase-1-plan.md](phase-1-plan.md) | (see git log: "feat: Projects list backend") | typecheck, lint, 1183 tests green. Deviations noted in plan. |
 | 2. List UI | not started | phase-2-plan.md | | |
 | 3. Detail backend | not started | phase-3-plan.md | | |
 | 4. Detail UI | not started | phase-4-plan.md | | |

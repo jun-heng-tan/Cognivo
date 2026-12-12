@@ -7,7 +7,7 @@ import type { SessionCard, SessionListPage, SessionListQuery } from '@shared/ipc
 import { SESSION_PAGE_SIZE } from '@shared/ipc-contract'
 import { parseInput } from '@shared/parse-input'
 import { matchCalledSkills } from '@engine/skill-attribution'
-import { projectName } from '@main/domains/dashboard/dashboard'
+import { projectName } from '@main/domains/projects/name'
 import { calledSkillRows } from '@main/store/repositories/activity'
 import { pageSkills } from '@main/store/repositories/api-messages'
 import { allNames, tagNamesFor, taskTypeNamesFor } from '@main/store/repositories/labels'

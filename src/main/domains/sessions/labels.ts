@@ -5,7 +5,7 @@ import type Database from 'better-sqlite3'
 import { labelUpdateSchema } from '@shared/contract/labels.schema'
 import type { LabelUpdate } from '@shared/ipc-contract'
 import { parseInput } from '@shared/parse-input'
-import { projectName } from '@main/domains/dashboard/dashboard'
+import { projectName } from '@main/domains/projects/name'
 import {
   deleteUnusedNames,
   ID_OF as STORE_ID_OF,

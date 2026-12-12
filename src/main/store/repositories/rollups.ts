@@ -103,31 +103,6 @@ export const rollupTotals = (
     )
     .get(p) as RollupTotalsRow
 
-/** Distinct session cwds with usage in [lo, hi]. */
-export const rollupCwds = (
-  db: Database.Database,
-  p: { lo: string; hi: string }
-): { cwd: string }[] =>
-  db
-    .prepare(
-      `SELECT DISTINCT s.cwd AS cwd FROM usage_rollup u JOIN sessions s ON s.session_id = u.session_id
-       WHERE u.hour_start >= @lo AND u.hour_start <= @hi AND s.cwd IS NOT NULL`
-    )
-    .all(p) as { cwd: string }[]
-
-/** Priced cost per session cwd in [lo, hi]. */
-export const costByCwd = (
-  db: Database.Database,
-  p: { lo: string; hi: string }
-): { cwd: string | null; cost: number }[] =>
-  db
-    .prepare(
-      `SELECT s.cwd AS cwd, SUM(u.cost_micro_usd) AS cost FROM usage_rollup u
-       JOIN sessions s ON s.session_id = u.session_id
-       WHERE u.hour_start >= @lo AND u.hour_start <= @hi AND u.cost_micro_usd IS NOT NULL GROUP BY s.cwd`
-    )
-    .all(p) as { cwd: string | null; cost: number }[]
-
 /** Usage, requests and cost per model in [lo, hi]. */
 export const usageByModel = (
   db: Database.Database,
