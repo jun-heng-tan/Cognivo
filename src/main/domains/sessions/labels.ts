@@ -2,8 +2,9 @@
 // and pruning names no session uses. Pure: takes a better-sqlite3 write connection. Names match ignoring case
 // (the unique indexes are COLLATE NOCASE) and keep the spelling that was stored first.
 import type Database from 'better-sqlite3'
+import { labelUpdateSchema } from '@shared/contract/labels.schema'
 import type { LabelUpdate } from '@shared/ipc-contract'
-import { LABEL_LIMITS } from '@shared/ipc-contract'
+import { parseInput } from '@shared/parse-input'
 import { projectName } from '@main/domains/dashboard/dashboard'
 
 export type NameTable = 'projects' | 'tasks' | 'tags' | 'task_types'
@@ -13,9 +14,6 @@ export const ID_OF: Record<NameTable, string> = {
   tags: 'tag_id',
   task_types: 'task_type_id'
 }
-
-/** Collapses runs of whitespace and trims. */
-export const normalizeName = (s: string): string => s.trim().replace(/\s+/g, ' ')
 
 /** The id for `name`, creating the row when no name matches ignoring case. */
 export function idFor(db: Database.Database, table: NameTable, name: string): number {
@@ -90,62 +88,9 @@ export function syncLabels(db: Database.Database): { created: number; pruned: nu
   return { created, pruned: pruneUnusedLabels(db) }
 }
 
-/** The normalized name, or null when it is not a string, empty or too long. */
-export function name(v: unknown, max: number): string | null {
-  if (typeof v !== 'string') return null
-  const n = normalizeName(v)
-  return n.length > 0 && n.length <= max ? n : null
-}
-
-/** Normalized names without duplicates (ignoring case), or null when any is invalid. */
-export function nameList(v: unknown): string[] | null {
-  if (!Array.isArray(v) || v.length > LABEL_LIMITS.listItems) return null
-  const out: string[] = []
-  for (const item of v) {
-    const n = name(item, LABEL_LIMITS.name)
-    if (n === null) return null
-    if (!out.some((o) => o.toLowerCase() === n.toLowerCase())) out.push(n)
-  }
-  return out
-}
-
 /** Returns the validated update, or null for anything else. */
 export function parseLabelUpdate(input: unknown): LabelUpdate | null {
-  if (typeof input !== 'object' || input === null) return null
-  const { sessionId, title, project, task, taskTypes, tags, rating, note } = input as Record<
-    string,
-    unknown
-  >
-  if (typeof sessionId !== 'string' || sessionId.length === 0 || sessionId.length > 200) return null
-  if (title !== null && (typeof title !== 'string' || title.length > LABEL_LIMITS.title))
-    return null
-  const p = name(project, LABEL_LIMITS.name)
-  if (p === null) return null
-  // An empty task means none.
-  if (task !== null && typeof task !== 'string') return null
-  const t = task === null || normalizeName(task).length === 0 ? null : name(task, LABEL_LIMITS.name)
-  if (t === null && task !== null && normalizeName(task).length > 0) return null
-  const types = nameList(taskTypes)
-  const tagList = nameList(tags)
-  if (types === null || tagList === null) return null
-  if (
-    rating !== null &&
-    (typeof rating !== 'number' || !Number.isInteger(rating) || rating < 1 || rating > 5)
-  )
-    return null
-  if (note !== null && (typeof note !== 'string' || note.length > LABEL_LIMITS.note)) return null
-  const trimmedTitle = title === null ? '' : normalizeName(title)
-  const trimmedNote = note === null ? '' : note.trim()
-  return {
-    sessionId,
-    title: trimmedTitle.length > 0 ? trimmedTitle : null,
-    project: p,
-    task: t,
-    taskTypes: types,
-    tags: tagList,
-    rating: rating as number | null,
-    note: trimmedNote.length > 0 ? trimmedNote : null
-  }
+  return parseInput(labelUpdateSchema, input)
 }
 
 /**

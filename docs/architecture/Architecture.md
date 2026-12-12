@@ -239,8 +239,8 @@ The window asks for one period: a preset (`{ range: 'today' | '7d' | '30d' | 'al
 
 All three sides import this one file. If a message is changed on one side only, the code will not compile. To add a message:
 
-1. In the domain's file under `src/shared/contract/` (a new domain gets its own file), add the channel name to its `*Channels` object, the types, and a member on its `*Api` interface. A new domain file is also added to the spreads in `contract/index.ts`. Constants that other code needs at runtime (limits, option lists) go in `src/shared/<domain>.ts`, and `contract/index.ts` re-exports them.
-2. Write the handler logic in `src/main/ipc/<group>.ts`. Take `unknown`, validate, return typed data. Keep it free of `electron` imports so it is unit-testable.
+1. In the domain's file under `src/shared/contract/` (a new domain gets its own file), add the channel name to its `*Channels` object, the response types, and a member on its `*Api` interface. If the message carries input, add a zod schema for it to the matching `src/shared/contract/<domain>.schema.ts` and take the request type from it (`export type { X } from './<domain>.schema'` in the slice, so the preload only ever sees a type). A new domain file is also added to the spreads in `contract/index.ts`. Constants that other code needs at runtime (limits, option lists) go in `src/shared/<domain>.ts`, and `contract/index.ts` re-exports them.
+2. Write the handler logic in `src/main/ipc/<group>.ts`. Take `unknown`, validate it with the schema through `parseInput` or `parseOrThrow` (`src/shared/parse-input.ts`, re-exported by `ipc/guard.ts`), return typed data. Keep it free of `electron` imports so it is unit-testable.
 3. Register it in `src/main/ipc/index.ts` with `assertTrusted` as the first line.
 4. Implement it in `src/preload/index.ts`. TypeScript will error until you do, because `api: Api` must be complete.
 5. Add a wrapper in `src/renderer/src/lib/ipc.ts`.
@@ -255,7 +255,7 @@ Do not send huge payloads or class instances over IPC; arguments are copied with
 - The backend blocks all outside network requests. Only local files and the dev server are allowed.
 - The backend refuses all permission requests (camera, location, and so on).
 - The window cannot navigate to another page or open new windows.
-- Every message handler checks who sent the message and validates the input. Unknown input is checked before it is used.
+- Every message handler checks who sent the message and validates the input against its zod schema (`src/shared/contract/<domain>.schema.ts`). Unknown input is checked before it is used. A bad request throws a fixed message that never repeats the input, or returns the channel's own coded result (sources, retention and database). Rules that need a clock, the file system or the database stay in the domain, after the schema.
 - Logs contain only counts and short codes. They never contain prompts, replies, file contents, or file paths. One narrow exception: a failed file logs `import.file_failed` with an error code and a strictly redacted `err_message` (no paths, no line numbers, no quoted text). Per-run `import.lines_skipped` logs counts only.
 - Tool events store a hash of each file path (`tool_events.file_path_hash`). Session working directories and failed-file paths (`source_files.last_error`) are stored in full in the local database and shown only in the app.
 - The window never supplies a path that main reads. Folder choice (`sources:browse`) and "reveal logs" run in main.
@@ -266,6 +266,7 @@ Do not send huge payloads or class instances over IPC; arguments are copied with
 
 - The renderer cannot import `electron`, `better-sqlite3`, Node built-ins, `main/`, `analysis-engine/` or `preload/`. Only `renderer/src/lib/ipc.ts` may touch `window.api`.
 - `src/shared/` cannot import Node, Electron, SQLite, `main/` or the renderer, and cannot use `process`, `Buffer`, `__dirname` or `require`.
+- Only `*.schema.ts` files may import `zod`. The preload and the renderer may import types from them but never load them or `zod`, because the sandboxed preload cannot load packages. After a build, `out/preload/index.js` should require only `electron`.
 - `src/analysis-engine/` cannot import Electron, Node built-ins, `main/` or the renderer. It may import types from `better-sqlite3`, but not the module itself.
 - Only `main/app/index.ts`, `main/ipc/index.ts` and `main/logging/main-logger.ts` may import `electron`.
 - `main/domains/` is logic only: it cannot import `electron`, `main/ipc/`, `main/app/` or `main/worker/`.

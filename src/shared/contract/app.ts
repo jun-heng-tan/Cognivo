@@ -1,3 +1,5 @@
+import type { PingRequest } from './app.schema'
+
 export const appChannels = {
   ping: 'app:ping',
   appQuit: 'app:quit',
@@ -15,9 +17,7 @@ export const appChannels = {
   appLeaveConfirmed: 'app:leave-confirmed'
 } as const
 
-export interface PingRequest {
-  message: string
-}
+export type { PingRequest }
 
 export interface PingResponse {
   message: string

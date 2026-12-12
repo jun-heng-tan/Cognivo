@@ -2,6 +2,7 @@ import type { SESSION_SORTS } from '../sessions'
 import type { CallQuery, CallsResult } from './calls'
 import type { Figure } from './common'
 import type { BulkEdit, BulkUpdateResult, LabelOption, LabelUpdate, SessionLabels } from './labels'
+import type { RatingFilter, SessionListQuery } from './sessions.schema'
 import type { TurnFiguresResult } from './turn-figures'
 
 export const sessionsChannels = {
@@ -17,29 +18,7 @@ export const sessionsChannels = {
 /** Always descending; "not available" sorts last. */
 export type SessionSort = (typeof SESSION_SORTS)[number]
 
-/** A rating range (1 to 5, inclusive), only sessions not rated, or any. */
-export type RatingFilter = { min: number; max: number } | 'not_rated' | null
-
-/** Sessions list filters. Dates are whole local days ('YYYY-MM-DD', inclusive) of the session start. */
-export interface SessionListQuery {
-  page: number
-  sort: SessionSort
-  /** Matches title, project, task, tags and rating note, case-insensitive. Empty means no search. */
-  search: string
-  /** Project names (last folder segment, or "Unknown"); empty means all. */
-  projects: string[]
-  /** Normalized model ids; a session matches if any response used one. Empty means all. */
-  models: string[]
-  /** Task type names; a session matches if it has any of them. Empty means all. */
-  taskTypes: string[]
-  /** Task names; empty means all. */
-  tasks: string[]
-  /** Tag names; a session matches if it has any of them. Empty means all. */
-  tags: string[]
-  rating: RatingFilter
-  from: string | null
-  to: string | null
-}
+export type { RatingFilter, SessionListQuery }
 
 /** A session card: stored figures only, never conversation text. */
 export interface SessionCard {

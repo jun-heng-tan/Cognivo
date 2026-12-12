@@ -1,5 +1,6 @@
 import type { DASHBOARD_RANGES } from '../dashboard'
 import type { CertaintyLabel, NullReason } from './common'
+import type { DashboardSelection } from './dashboard.schema'
 
 export const dashboardChannels = {
   dashboardGet: 'dashboard:get'
@@ -7,9 +8,7 @@ export const dashboardChannels = {
 
 export type DashboardRangeId = (typeof DASHBOARD_RANGES)[number]
 
-/** A preset period, or a custom span of whole local days ('YYYY-MM-DD', inclusive). */
-export type DashboardSelection =
-  { range: DashboardRangeId } | { range: 'custom'; from: string; to: string }
+export type { DashboardSelection }
 
 export type DashboardRequest = DashboardSelection
 

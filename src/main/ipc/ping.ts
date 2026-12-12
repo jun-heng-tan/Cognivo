@@ -1,13 +1,10 @@
-import { PING_MAX_LENGTH, type PingResponse } from '@shared/ipc-contract'
+import { pingRequestSchema } from '@shared/contract/app.schema'
+import type { PingResponse } from '@shared/ipc-contract'
+import { parseOrThrow } from './guard'
 
 /** Pure handler logic: validates untrusted input and builds the reply. */
 export function handlePing(input: unknown, now: () => number = Date.now): PingResponse {
-  if (typeof input !== 'object' || input === null) {
-    throw new Error('Invalid ping request')
-  }
-  const message = (input as { message?: unknown }).message
-  if (typeof message !== 'string') throw new Error('Invalid ping message')
-  if (message.length > PING_MAX_LENGTH) throw new Error('Ping message too long')
+  const { message } = parseOrThrow(pingRequestSchema, input, 'Invalid ping request')
   return { message, receivedAt: now() }
 }
 

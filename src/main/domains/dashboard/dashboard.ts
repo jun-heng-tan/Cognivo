@@ -1,17 +1,17 @@
 // Read-only dashboard aggregation. Pure: takes a better-sqlite3 connection, a clock and a time zone.
 // All SQL uses bound parameters. Money is integer micro-dollars; NULL means "not available", never 0.
 import type Database from 'better-sqlite3'
+import { dashboardSelectionSchema } from '@shared/contract/dashboard.schema'
+import { parseInput } from '@shared/parse-input'
 import type {
   DashboardData,
   DashboardModelRow,
   DashboardPoint,
   DashboardProjectShare,
-  DashboardRangeId,
   DashboardSelection,
   DashboardTokenSlice,
   NullReason
 } from '@shared/ipc-contract'
-import { DASHBOARD_RANGES } from '@shared/ipc-contract'
 import {
   HOUR_MS,
   addDays,
@@ -42,19 +42,19 @@ export function parseDashboardRequest(
   input: unknown,
   opts: DashboardOptions = {}
 ): DashboardSelection | null {
-  if (typeof input !== 'object' || input === null) return null
-  const { range, from, to } = input as { range?: unknown; from?: unknown; to?: unknown }
-  if (typeof range === 'string' && (DASHBOARD_RANGES as readonly string[]).includes(range)) {
-    return { range: range as DashboardRangeId }
-  }
-  if (range !== 'custom') return null
-  const f = parseYmd(from)
-  const t = parseYmd(to)
-  if (f === null || t === null || dayDiff(f, t) < 0) return null
+  const selection = parseInput(dashboardSelectionSchema, input)
+  if (selection === null || selection.range !== 'custom') return selection
+  const from = parseYmd(selection.from)
+  const to = parseYmd(selection.to)
+  if (from === null || to === null) return null
   const nowMs = (opts.now?.() ?? new Date()).getTime()
   const today = localYmd(nowMs, opts.timeZone ?? defaultTimeZone())
-  if (dayDiff(f, today) < 0) return null
-  return { range: 'custom', from: formatYmd(f), to: formatYmd(dayDiff(today, t) > 0 ? today : t) }
+  if (dayDiff(from, today) < 0) return null
+  return {
+    range: 'custom',
+    from: formatYmd(from),
+    to: formatYmd(dayDiff(today, to) > 0 ? today : to)
+  }
 }
 
 /** Last path segment only; never the full path. */

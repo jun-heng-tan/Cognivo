@@ -4,6 +4,7 @@
  */
 import {
   effectivePricing,
+  hasMaxDecimals,
   TOKEN_RATE_KEYS,
   type EffectivePricing,
   type PriceList,
@@ -41,8 +42,7 @@ const rateOf = (r: TokenRates): TokenRates => ({
 function checkNumber(v: unknown): PricingFieldError['code'] | null {
   if (typeof v !== 'number' || !Number.isFinite(v)) return 'invalid_number'
   if (v < 0) return 'negative'
-  const scaled = v * 1e4
-  if (Math.abs(scaled - Math.round(scaled)) >= 1e-7) return 'too_many_decimals'
+  if (!hasMaxDecimals(v, 4)) return 'too_many_decimals'
   return null
 }
 

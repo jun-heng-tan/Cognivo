@@ -1,11 +1,13 @@
 // Bulk edit (spec §6.3): one change to several sessions, all or none. Tags and task types are added or removed,
 // never replaced; task and project are set. Ratings, notes and titles are never touched.
 import type Database from 'better-sqlite3'
+import { bulkEditSchema } from '@shared/contract/labels.schema'
 import type { BulkEdit, BulkNameChange, BulkUpdateDone, LabelKind } from '@shared/ipc-contract'
-import { LABEL_KINDS, LABEL_LIMITS, SESSION_PAGE_SIZE } from '@shared/ipc-contract'
+import { LABEL_KINDS, LABEL_LIMITS } from '@shared/ipc-contract'
+import { parseInput } from '@shared/parse-input'
 import { projectName } from '@main/domains/dashboard/dashboard'
 import { KIND_TABLES } from './label-names'
-import { ID_OF, idFor, name, nameList, pruneUnusedLabels } from './labels'
+import { ID_OF, idFor, pruneUnusedLabels } from './labels'
 
 /** Thrown inside the transaction to roll it back with a typed outcome. */
 class Refused extends Error {
@@ -16,34 +18,9 @@ class Refused extends Error {
   }
 }
 
-function listChange(v: unknown): BulkNameChange | null {
-  if (typeof v !== 'object' || v === null) return null
-  const { add, remove } = v as Record<string, unknown>
-  const a = nameList(add)
-  const r = nameList(remove)
-  if (a === null || r === null) return null
-  const added = new Set(a.map((n) => n.toLowerCase()))
-  return r.some((n) => added.has(n.toLowerCase())) ? null : { add: a, remove: r }
-}
-
 /** Returns the validated edit, or null for anything else, including one that changes nothing. */
 export function parseBulkEdit(input: unknown): BulkEdit | null {
-  if (typeof input !== 'object' || input === null) return null
-  const { sessionIds, tags, taskTypes, task, project } = input as Record<string, unknown>
-  if (!Array.isArray(sessionIds) || sessionIds.length < 1 || sessionIds.length > SESSION_PAGE_SIZE)
-    return null
-  if (!sessionIds.every((s) => typeof s === 'string' && s.length > 0 && s.length <= 200))
-    return null
-  if (new Set(sessionIds).size !== sessionIds.length) return null
-  const g = listChange(tags)
-  const k = listChange(taskTypes)
-  const t = task === null ? null : name(task, LABEL_LIMITS.name)
-  const p = project === null ? null : name(project, LABEL_LIMITS.name)
-  if (g === null || k === null) return null
-  if ((task !== null && t === null) || (project !== null && p === null)) return null
-  const names = g.add.length + g.remove.length + k.add.length + k.remove.length
-  if (names === 0 && t === null && p === null) return null
-  return { sessionIds: sessionIds as string[], tags: g, taskTypes: k, task: t, project: p }
+  return parseInput(bulkEditSchema, input)
 }
 
 type Names = Record<LabelKind, Map<number, string>>

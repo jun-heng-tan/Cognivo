@@ -109,7 +109,7 @@ export function validatePriceList(
   return { ok: true, list: raw as unknown as PriceList }
 }
 
-const hasMaxDecimals = (v: number, places: number): boolean => {
+export const hasMaxDecimals = (v: number, places: number): boolean => {
   const scaled = v * 10 ** places
   return Math.abs(scaled - Math.round(scaled)) < 1e-7
 }

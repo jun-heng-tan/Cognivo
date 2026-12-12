@@ -2,83 +2,26 @@
 // Pure: takes a better-sqlite3 connection and a time zone. All SQL uses bound parameters; no message text is read.
 // NULL means "not available" and always sorts last, never as 0.
 import type Database from 'better-sqlite3'
+import { sessionListQuerySchema } from '@shared/contract/sessions.schema'
 import type {
   SessionCard,
   SessionListPage,
   SessionListQuery,
-  RatingFilter,
   SessionSort
 } from '@shared/ipc-contract'
-import { SESSION_PAGE_SIZE, SESSION_SORTS } from '@shared/ipc-contract'
+import { SESSION_PAGE_SIZE } from '@shared/ipc-contract'
+import { parseInput } from '@shared/parse-input'
 import { matchCalledSkills } from '@engine/skill-attribution'
 import { projectName } from '@main/domains/dashboard/dashboard'
-import {
-  addDays,
-  dayDiff,
-  defaultTimeZone,
-  localMidnight,
-  parseYmd
-} from '@main/domains/dashboard/time'
-
-const MAX_SEARCH = 200
-const MAX_VALUES = 50
-const MAX_VALUE_LENGTH = 200
+import { addDays, defaultTimeZone, localMidnight, parseYmd } from '@main/domains/dashboard/time'
 
 export interface SessionListOptions {
   timeZone?: string
 }
 
-function stringList(v: unknown): string[] | null {
-  if (!Array.isArray(v) || v.length > MAX_VALUES) return null
-  if (!v.every((s) => typeof s === 'string' && s.length > 0 && s.length <= MAX_VALUE_LENGTH))
-    return null
-  return [...new Set(v as string[])]
-}
-
-const isScore = (v: unknown): v is number =>
-  typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 5
-
-/** The rating filter, or undefined when it is invalid. */
-function ratingFilter(v: unknown): RatingFilter | undefined {
-  if (v === null || v === 'not_rated') return v
-  if (typeof v !== 'object') return undefined
-  const { min, max } = v as Record<string, unknown>
-  return isScore(min) && isScore(max) && min <= max ? { min, max } : undefined
-}
-
 /** Returns the validated query, or null for anything else. */
 export function parseSessionListQuery(input: unknown): SessionListQuery | null {
-  if (typeof input !== 'object' || input === null) return null
-  const { page, sort, search, projects, models, taskTypes, tasks, tags, rating, from, to } =
-    input as Record<string, unknown>
-  if (typeof page !== 'number' || !Number.isSafeInteger(page) || page < 1) return null
-  if (typeof sort !== 'string' || !(SESSION_SORTS as readonly string[]).includes(sort)) return null
-  if (typeof search !== 'string' || search.length > MAX_SEARCH) return null
-  const p = stringList(projects)
-  const m = stringList(models)
-  const k = stringList(taskTypes)
-  const j = stringList(tasks)
-  const g = stringList(tags)
-  if (p === null || m === null || k === null || j === null || g === null) return null
-  const r = ratingFilter(rating)
-  if (r === undefined) return null
-  const f = from === null ? null : parseYmd(from)
-  const t = to === null ? null : parseYmd(to)
-  if ((from !== null && f === null) || (to !== null && t === null)) return null
-  if (f !== null && t !== null && dayDiff(f, t) < 0) return null
-  return {
-    page,
-    sort: sort as SessionSort,
-    search,
-    projects: p,
-    models: m,
-    taskTypes: k,
-    tasks: j,
-    tags: g,
-    rating: r,
-    from: from as string | null,
-    to: to as string | null
-  }
+  return parseInput(sessionListQuerySchema, input)
 }
 
 const TOTAL_TOKENS =

@@ -1,6 +1,14 @@
 import type { CallOutcome, CallRow } from './calls'
 import type { Figure } from './common'
+import type {
+  TranscriptFindQuery,
+  TranscriptTurnQuery,
+  TranscriptTurnsQuery,
+  TurnFilters
+} from './transcript.schema'
 import type { TurnFigureRow } from './turn-figures'
+
+export type { TranscriptFindQuery, TranscriptTurnQuery, TranscriptTurnsQuery, TurnFilters }
 
 export const transcriptChannels = {
   transcriptTurns: 'transcript:turns',
@@ -23,43 +31,6 @@ export type EntryKind =
 
 /** Why Claude Code's file could not be read. The renderer then falls back to the stored figures. */
 export type TranscriptMissingReason = 'file_missing' | 'outside_sources' | 'unreadable'
-
-/** The turn list's filters; they combine with AND, and `tools` matches any of its names (spec §7.2). */
-export interface TurnFilters {
-  /** Turns that start with a typed prompt (not a slash command). */
-  prompts: boolean
-  /** Turns with a slash command entry (a command that starts the turn, or a built-in one inside it). */
-  slash: boolean
-  /** Turns with any tool call; ignored while `tools` names some. */
-  toolCalls: boolean
-  /** Turns that called any of these tools. */
-  tools: string[]
-  errors: boolean
-  subagents: boolean
-  compaction: boolean
-}
-
-export interface TranscriptTurnsQuery {
-  sessionId: string
-  offset: number
-  /** 1 to 500. */
-  limit: number
-  /** Applied to the whole session before paging. */
-  filters?: TurnFilters
-}
-
-export interface TranscriptTurnQuery {
-  sessionId: string
-  /** null is the "Session start" group. */
-  turnId: string | null
-}
-
-export interface TranscriptFindQuery {
-  sessionId: string
-  query: string
-  /** Only turns that pass these filters are searched, so Find steps through what the list shows. */
-  filters?: TurnFilters
-}
 
 /** One turn found in the file, joined with its stored figures. Text is read from the file and never stored. */
 export interface TurnSummary {

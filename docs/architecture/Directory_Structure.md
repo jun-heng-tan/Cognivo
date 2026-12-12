@@ -84,8 +84,9 @@ src/main/
 
 ```
 src/preload/index.ts   Exposes the fixed window.api list; nothing else
-src/shared/            contract/ (channels and types, one file per domain; ipc-contract.ts re-exports it),
-                       app, dashboard, labels, sessions (domain constants), log-types, model-id,
+src/shared/            contract/ (channels and types, one file per domain, plus <domain>.schema.ts zod
+                       request schemas for main; ipc-contract.ts re-exports it), app, data, dashboard,
+                       labels, sessions (domain constants), parse-input, ymd, log-types, model-id,
                        pricing, turn-filter. No Node, Electron or DOM imports; runs in main and renderer.
 src/analysis-engine/   price-messages, reprice, session-metrics, usage-rollup, recompute-stale,
                        turn-assignment, skill-attribution. No Electron, no fs, no clock.

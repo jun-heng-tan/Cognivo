@@ -1,4 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
+import { setUnsavedSchema } from '@shared/contract/app.schema'
 import { IPC_CHANNELS, type BootInfo } from '@shared/ipc-contract'
 import { handleAppQuit, handleConsentGet, handleConsentGrant, handleConsentRevoke } from './consent'
 import type { SettingsStore } from '@main/domains/settings/settings-store'
@@ -14,7 +15,7 @@ import { code } from '@shared/log-types'
 import { bootInfoFrom, handleRecoveryQuit, handleRecoveryReset } from './recovery'
 import type { BootResult } from '@main/app/boot'
 import { deleteDatabaseFiles, resetDatabase, type ResetResult } from '@main/store/reset'
-import { withDb } from './guard'
+import { parseInput, withDb } from './guard'
 import { handleDatabaseDelete } from './database'
 import { homedir } from 'node:os'
 import {
@@ -274,7 +275,7 @@ export function registerIpc({
   )
   ipcMain.handle(IPC_CHANNELS.appSetUnsaved, (event, input: unknown) => {
     assertTrusted(event, IPC_CHANNELS.appSetUnsaved)
-    unsavedGuard.setUnsaved(input === true)
+    unsavedGuard.setUnsaved(parseInput(setUnsavedSchema, input) === true)
   })
   ipcMain.handle(IPC_CHANNELS.appLeaveConfirmed, (event) => {
     assertTrusted(event, IPC_CHANNELS.appLeaveConfirmed)

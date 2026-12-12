@@ -1,4 +1,8 @@
 import type Database from 'better-sqlite3'
+import {
+  pricingResetModelRequestSchema,
+  pricingSetRatesRequestSchema
+} from '@shared/contract/pricing.schema'
 import type {
   DetectedModel,
   PricingGetResult,
@@ -10,6 +14,7 @@ import type { ImportRunner } from '@main/worker/runner'
 import type { PricingService } from '@main/domains/pricing/service'
 import type { SettingsStore } from '@main/domains/settings/settings-store'
 import { hasMessages } from '@main/store/repositories/api-messages'
+import { parseInput } from './guard'
 
 export interface PricingDeps {
   settings: SettingsStore
@@ -84,7 +89,10 @@ export function handlePricingGet(deps: PricingDeps): PricingGetResult {
 }
 
 export function handlePricingSetRates(input: unknown, deps: PricingDeps): PricingSetRatesResult {
-  const o = typeof input === 'object' && input !== null ? (input as Record<string, unknown>) : {}
+  const o = parseInput(pricingSetRatesRequestSchema, input) ?? {
+    modelId: undefined,
+    rates: undefined
+  }
   // Detected ids are only readable with consent; without it only bundled models can be edited.
   const detectedIds = hasConsent(deps.settings) ? detectedModels(deps).map((d) => d.modelId) : []
   // A model that already has a custom price stays editable after it leaves the detected list.
@@ -93,10 +101,9 @@ export function handlePricingSetRates(input: unknown, deps: PricingDeps): Pricin
 }
 
 export function handlePricingResetModel(input: unknown, deps: PricingDeps): { ok: boolean } {
-  const id =
-    typeof input === 'object' && input !== null ? (input as { modelId?: unknown }).modelId : null
-  if (typeof id !== 'string' || id === '') return { ok: false }
-  deps.service.resetModel(id)
+  const request = parseInput(pricingResetModelRequestSchema, input)
+  if (request === null) return { ok: false }
+  deps.service.resetModel(request.modelId)
   return { ok: true }
 }
 

@@ -1,101 +1,39 @@
 // The transcript channels (spec §3.1, §7.2): message text read from Claude Code's own file on demand, held in
 // memory in main and never stored or logged. Pure Node handlers (no Electron imports); main wires them up.
 import type Database from 'better-sqlite3'
+import {
+  transcriptFindQuerySchema,
+  transcriptTurnQuerySchema,
+  transcriptTurnsQuerySchema
+} from '@shared/contract/transcript.schema'
 import type {
   TranscriptFindQuery,
   TranscriptFindResult,
   TranscriptTurnQuery,
   TranscriptTurnResult,
   TranscriptTurnsQuery,
-  TranscriptTurnsResult,
-  TurnFilters
+  TranscriptTurnsResult
 } from '@shared/ipc-contract'
 import { matchesTurn } from '@shared/turn-filter'
 import type { ScopedLogger } from '@main/logging/logger'
 import type { SettingsStore } from '@main/domains/settings/settings-store'
 import { findInTranscript, resolveSubagents } from '@main/domains/transcript/build'
 import { evictSession, getTranscript } from '@main/domains/transcript/cache'
-import { granted, isSessionId } from './guard'
+import { granted, parseOrThrow } from './guard'
 
-const MAX_LIMIT = 500
-const MAX_TURN_ID = 200
-const MAX_QUERY = 200
-const MAX_TOOLS = 100
-const MAX_TOOL_NAME = 200
-const FILTER_FLAGS = ['prompts', 'slash', 'toolCalls', 'errors', 'subagents', 'compaction'] as const
-
-const asObject = (input: unknown): Record<string, unknown> => {
-  if (typeof input !== 'object' || input === null || Array.isArray(input)) {
-    throw new Error('Invalid transcript query')
-  }
-  return input as Record<string, unknown>
-}
-
-/** Validates untrusted turn filters: only the known keys, booleans, and a bounded list of tool names. */
-function parseFilters(input: unknown): TurnFilters {
-  const f = asObject(input)
-  const known = new Set<string>([...FILTER_FLAGS, 'tools'])
-  if (
-    Object.keys(f).some((k) => !known.has(k)) ||
-    FILTER_FLAGS.some((k) => typeof f[k] !== 'boolean') ||
-    !Array.isArray(f.tools) ||
-    f.tools.length > MAX_TOOLS ||
-    f.tools.some((t) => typeof t !== 'string' || t.length > MAX_TOOL_NAME)
-  )
-    throw new Error('Invalid transcript query')
-  return {
-    prompts: f.prompts as boolean,
-    slash: f.slash as boolean,
-    toolCalls: f.toolCalls as boolean,
-    tools: f.tools as string[],
-    errors: f.errors as boolean,
-    subagents: f.subagents as boolean,
-    compaction: f.compaction as boolean
-  }
-}
+const INVALID = 'Invalid transcript query'
 
 /** Validates an untrusted turns query; throws on anything off (the message never repeats the input). */
 export function parseTurnsQuery(input: unknown): TranscriptTurnsQuery {
-  const q = asObject(input)
-  if (
-    !isSessionId(q.sessionId) ||
-    typeof q.offset !== 'number' ||
-    !Number.isInteger(q.offset) ||
-    q.offset < 0 ||
-    typeof q.limit !== 'number' ||
-    !Number.isInteger(q.limit) ||
-    q.limit < 1 ||
-    q.limit > MAX_LIMIT
-  )
-    throw new Error('Invalid transcript query')
-  return {
-    sessionId: q.sessionId,
-    offset: q.offset,
-    limit: q.limit,
-    ...(q.filters === undefined ? {} : { filters: parseFilters(q.filters) })
-  }
+  return parseOrThrow(transcriptTurnsQuerySchema, input, INVALID)
 }
 
 export function parseTurnQuery(input: unknown): TranscriptTurnQuery {
-  const q = asObject(input)
-  if (
-    !isSessionId(q.sessionId) ||
-    !(q.turnId === null || (typeof q.turnId === 'string' && q.turnId.length <= MAX_TURN_ID))
-  )
-    throw new Error('Invalid transcript query')
-  return { sessionId: q.sessionId, turnId: q.turnId }
+  return parseOrThrow(transcriptTurnQuerySchema, input, INVALID)
 }
 
 export function parseFindQuery(input: unknown): TranscriptFindQuery {
-  const q = asObject(input)
-  const text = typeof q.query === 'string' ? q.query.trim() : ''
-  if (!isSessionId(q.sessionId) || text.length < 1 || text.length > MAX_QUERY)
-    throw new Error('Invalid transcript query')
-  return {
-    sessionId: q.sessionId,
-    query: text,
-    ...(q.filters === undefined ? {} : { filters: parseFilters(q.filters) })
-  }
+  return parseOrThrow(transcriptFindQuerySchema, input, INVALID)
 }
 
 export interface TranscriptDeps {

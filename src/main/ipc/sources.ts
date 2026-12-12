@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { sourcePathRequestSchema, sourceRemoveRequestSchema } from '@shared/contract/sources.schema'
 import type {
   SourceAddResult,
   SourceCompleteSetupResult,
@@ -9,6 +10,7 @@ import type { ImportRunner } from '@main/worker/runner'
 import type { SettingsStore } from '@main/domains/settings/settings-store'
 import { defaultSourcePath, sourceStatus, validateSource } from '@main/domains/sources'
 import type { PathOptions } from '@main/domains/sources'
+import { parseInput } from './guard'
 
 export interface SourcesDeps {
   settings: SettingsStore
@@ -24,9 +26,7 @@ const existingPaths = (d: SourcesDeps): string[] => d.settings.getSources().map(
 
 /** Reads `{ path: string }`; null for any other shape. */
 export function parsePathInput(input: unknown): string | null {
-  if (typeof input !== 'object' || input === null) return null
-  const p = (input as { path?: unknown }).path
-  return typeof p === 'string' && p.length <= 4096 ? p : null
+  return parseInput(sourcePathRequestSchema, input)?.path ?? null
 }
 
 export function handleSourcesDefault(d: SourcesDeps): { path: string } {
@@ -77,9 +77,9 @@ export function handleSourcesAdd(input: unknown, d: SourcesDeps): SourceAddResul
 
 /** Removes the setting only; imported data is never deleted. Never starts a sync. */
 export function handleSourcesRemove(input: unknown, d: SourcesDeps): SourceRemoveResult {
-  const id =
-    typeof input === 'object' && input !== null ? (input as { id?: unknown }).id : undefined
-  if (typeof id !== 'string') return { ok: false, code: 'invalid_input' }
+  const request = parseInput(sourceRemoveRequestSchema, input)
+  if (request === null) return { ok: false, code: 'invalid_input' }
+  const { id } = request
   const current = d.settings.getSources()
   if (!current.some((s) => s.id === id)) return { ok: false, code: 'not_found' }
   d.settings.setSources(current.filter((s) => s.id !== id))

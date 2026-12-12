@@ -1,4 +1,6 @@
 import type Database from 'better-sqlite3'
+import { retentionRequestSchema } from '@shared/contract/data.schema'
+import { MAX_RETENTION_DAYS } from '@shared/data'
 import type {
   DataSummaryResult,
   RetentionDirection,
@@ -10,9 +12,9 @@ import type { ImportRunner } from '@main/worker/runner'
 import { applyRetention, cutoffFor, previewRetention } from '@main/domains/retention'
 import type { SettingsStore } from '@main/domains/settings/settings-store'
 import { getStoredDataSummary } from '@main/store/repositories/stored-data-summary'
+import { parseInput } from './guard'
 
-/** Upper bound for a custom period (100 years). */
-export const MAX_RETENTION_DAYS = 36500
+export { MAX_RETENTION_DAYS }
 
 export interface RetentionDeps {
   settings: SettingsStore
@@ -42,11 +44,7 @@ export function handleRetentionGet(settings: SettingsStore): RetentionSetting {
 
 /** Reads `{ days }`; undefined when it is not null or a positive integer within bounds. */
 export function parseDays(input: unknown): number | null | undefined {
-  if (typeof input !== 'object' || input === null || !('days' in input)) return undefined
-  const d = (input as { days: unknown }).days
-  if (d === null) return null
-  if (typeof d === 'number' && Number.isInteger(d) && d >= 1 && d <= MAX_RETENTION_DAYS) return d
-  return undefined
+  return parseInput(retentionRequestSchema, input)?.days
 }
 
 /** null (Forever) is the longest period. */
@@ -83,9 +81,9 @@ export async function handleRetentionSave(
   input: unknown,
   d: RetentionDeps
 ): Promise<RetentionSaveResult> {
-  const days = parseDays(input)
-  if (days === undefined) return { ok: false, code: 'invalid_days' }
-  const confirm = (input as { confirm?: unknown }).confirm
+  const request = parseInput(retentionRequestSchema, input)
+  if (request === null) return { ok: false, code: 'invalid_days' }
+  const { days, confirm } = request
   const now = d.now ?? Date.now
   const direction = directionOf(d.settings.getRetention().days, days)
   if (direction === 'same') return { ok: true, sessionsDeleted: 0, direction }

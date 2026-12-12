@@ -30,6 +30,20 @@ const nodePaths = [...builtinModules, ...builtinModules.map((m) => `node:${m}`)]
   message: 'Node built-ins are not available in this layer.'
 }))
 
+// The sandboxed preload and the renderer bundle must never load zod: schemas are for main.
+const zodTypesOnly = {
+  name: 'zod',
+  allowTypeImports: true,
+  message:
+    'zod and the *.schema files are for main only; the preload and renderer may import their types.'
+}
+const noSchemaFiles = {
+  regex: '\\.schema$',
+  allowTypeImports: true,
+  message:
+    'Schemas (*.schema.ts) are for main only; the preload and renderer may import their types.'
+}
+
 const noMainOrEngine = {
   regex: '^(@main|@analysis-engine)(/|$)|^(\\.\\./)+(main|analysis-engine|preload)(/|$)',
   message: 'The renderer talks to main only through window.api (lib/ipc.ts).'
@@ -114,8 +128,8 @@ export default tseslint.config(
     files: ['src/renderer/src/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-imports': zone({
-        paths: [electronPath, sqlitePath, ...nodePaths],
-        patterns: [sharedAlias, deepRelative, noMainOrEngine]
+        paths: [electronPath, sqlitePath, zodTypesOnly, ...nodePaths],
+        patterns: [sharedAlias, deepRelative, noMainOrEngine, noSchemaFiles]
       }),
       'no-restricted-properties': [
         'error',
@@ -128,6 +142,15 @@ export default tseslint.config(
     }
   },
   {
+    files: ['src/preload/**/*.ts'],
+    rules: {
+      'no-restricted-imports': zone({
+        paths: [zodTypesOnly],
+        patterns: [sharedAlias, noSchemaFiles]
+      })
+    }
+  },
+  {
     files: ['src/renderer/src/lib/ipc.ts'],
     rules: { 'no-restricted-properties': 'off' }
   },
@@ -135,7 +158,7 @@ export default tseslint.config(
     files: ['src/shared/**/*.ts'],
     rules: {
       'no-restricted-imports': zone({
-        paths: [electronPath, sqlitePath, ...nodePaths],
+        paths: [electronPath, sqlitePath, zodTypesOnly, ...nodePaths],
         patterns: [noRendererOrMain]
       }),
       'no-restricted-globals': [
@@ -145,6 +168,16 @@ export default tseslint.config(
           message: 'src/shared runs in both main and renderer; keep it free of Node globals.'
         }))
       ]
+    }
+  },
+  {
+    // Only the schema files may load zod, so contract/index.ts and the slices stay safe for the preload.
+    files: ['src/shared/**/*.schema.ts'],
+    rules: {
+      'no-restricted-imports': zone({
+        paths: [electronPath, sqlitePath, ...nodePaths],
+        patterns: [noRendererOrMain]
+      })
     }
   },
   {

@@ -181,6 +181,7 @@ Also test:
 ## IPC contract
 
 - Call each main-process handler directly with invalid input: wrong types, out-of-range dates, unknown identifiers. Assert that it rejects. Renderer input is untrusted.
+- Request schemas live in `src/shared/contract/<domain>.schema.ts`. Keep the handler-level tests on garbage input (exact coded results, `toBeNull` from the `parseX` wrappers, fixed error messages); `tests/shared/contract-schemas.test.ts` holds schema-level cases and the type-level checks that each schema agrees with its contract type.
 - Check that the preload API's method names and argument types match the shared contract module. A mismatch should fail the build, not a runtime call.
 
 ## What not to test

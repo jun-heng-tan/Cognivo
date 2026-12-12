@@ -185,6 +185,15 @@ Each module takes a raw `better-sqlite3` `Database` and writes its own queries a
 - Infer types from the schemas.
 - The shared `handle()` helper from finding 2 applies the schema automatically.
 
+**Status: done (2026-12-12), except the `handle()` wrapper.** No validation rule changed. Notes:
+- **Library and layout.** zod 4 (a runtime dependency). Request schemas are in `src/shared/contract/<domain>.schema.ts` (`app`, `calls`, `common`, `dashboard`, `data`, `labels`, `log`, `pricing`, `sessions`, `sources`, `transcript`). The contract slices re-export the request types from them with `export type`, so the sandboxed preload and the renderer never load zod. Lint enforces this, and `out/preload/index.js` requires only `electron`.
+- **Where the old parsers went.** The exported `parseX` functions remain as one-line wrappers over the schemas, so every existing parser and handler test passes unchanged. Handlers use `parseInput` (null on failure) or `parseOrThrow` (a fixed message) from `src/shared/parse-input.ts`, re-exported by `ipc/guard.ts`. Each channel keeps its own failure behaviour: most throw a fixed message, and sources, retention and database return their coded results. No `invalid_input` codes were added.
+- **Rules that stay out of the schemas.** Today-relative dashboard rules (a `from` in the future, clamping `to`), source path checks against the file system, the model-dependent per-field pricing errors, and the `'DELETE'` confirm check.
+- **Shared helpers moved to `src/shared/`.** `normalizeName` (labels), `parseYmd` and `Ymd` (`ymd.ts`), `MAX_RETENTION_DAYS` (`data.ts`). The duplicated 4-decimal check in `pricing/service.ts` now uses `hasMaxDecimals` from `shared/pricing.ts`.
+- **Types.** Inferred from the schemas for requests that have one. `LogWriteRequest` stays hand-written: the Api accepts any field value and main filters, so its input and output types differ. `tests/shared/contract-schemas.test.ts` checks that each schema agrees with its contract type and the `Api` argument type.
+- **Not done.** The `handle(channel, schema, fn)` registration wrapper belongs to finding 2; `parseInput` and `parseOrThrow` are its building blocks. Settings, worker-message and importer-parser validation are out of scope. The renderer has its own `normalizeName` in `components/ui/name-menu.tsx`, a candidate to share. `settings-store#validRetentionDays` has no upper bound, unlike the IPC retention check.
+- **Checks.** Typecheck, lint, unit (1,113 passed: the earlier 1,102 plus 11 new, with no existing test edited), perf (2) and e2e (40 passed) match the baseline. The known `Recovery.test.tsx` unhandled error is unchanged.
+
 ### 9. Renderer data access has no caching or invalidation
 **Issue.**
 - Hooks use `useState`/`useEffect` with manual `refreshKey` props.

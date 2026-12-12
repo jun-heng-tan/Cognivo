@@ -1,4 +1,5 @@
 import type Database from 'better-sqlite3'
+import { callQuerySchema } from '@shared/contract/calls.schema'
 import type {
   BulkUpdateResult,
   CallQuery,
@@ -17,7 +18,7 @@ import { turnFigures } from '@main/domains/sessions/turns'
 import { parseLabelUpdate, updateSessionLabels } from '@main/domains/sessions/labels'
 import type { SettingsStore } from '@main/domains/settings/settings-store'
 import { readSubagentDescriptions } from '@main/domains/sessions/subagent-descriptions'
-import { granted, isBusy, isSessionId } from './guard'
+import { granted, isBusy, isSessionId, parseOrThrow } from './guard'
 
 /**
  * Refuses unless consent is granted (typed result, not a throw). Validates the untrusted query
@@ -48,32 +49,7 @@ export function handleSessionsGet(
 
 /** Validates an untrusted Calls query; throws on anything off. */
 export function parseCallQuery(input: unknown): CallQuery {
-  const q = input as Record<string, unknown> | null
-  const sort = q?.sort as Record<string, unknown> | null | undefined
-  if (
-    typeof q !== 'object' ||
-    q === null ||
-    !isSessionId(q.sessionId) ||
-    typeof q.errors !== 'boolean' ||
-    typeof q.subagents !== 'boolean' ||
-    typeof q.rejected !== 'boolean' ||
-    !Array.isArray(q.tools) ||
-    q.tools.length > 200 ||
-    !q.tools.every((t) => typeof t === 'string' && t.length <= 200) ||
-    typeof sort !== 'object' ||
-    sort === null ||
-    (sort.by !== 'time' && sort.by !== 'cost') ||
-    (sort.dir !== 'asc' && sort.dir !== 'desc')
-  )
-    throw new Error('Invalid calls query')
-  return {
-    sessionId: q.sessionId,
-    errors: q.errors,
-    subagents: q.subagents,
-    rejected: q.rejected,
-    tools: q.tools as string[],
-    sort: { by: sort.by, dir: sort.dir }
-  }
+  return parseOrThrow(callQuerySchema, input, 'Invalid calls query')
 }
 
 /** One session's tool calls, filtered and sorted, from stored data. Throws on an invalid query. */

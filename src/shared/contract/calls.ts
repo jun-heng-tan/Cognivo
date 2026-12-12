@@ -1,4 +1,7 @@
+import type { CallQuery, CallSort } from './calls.schema'
 import type { Figure } from './common'
+
+export type { CallQuery, CallSort }
 
 export type CallOutcome = 'succeeded' | 'errored' | 'rejected' | 'unknown'
 
@@ -29,21 +32,6 @@ export interface CallRow {
     toolCalls: number
     errored: Figure<number>
   } | null
-}
-
-export interface CallSort {
-  by: 'time' | 'cost'
-  dir: 'asc' | 'desc'
-}
-
-/** Filters combine with AND; `tools` matches any of its names. */
-export interface CallQuery {
-  sessionId: string
-  errors: boolean
-  subagents: boolean
-  rejected: boolean
-  tools: string[]
-  sort: CallSort
 }
 
 export interface CallPage {

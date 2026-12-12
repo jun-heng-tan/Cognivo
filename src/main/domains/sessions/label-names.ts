@@ -1,6 +1,11 @@
 // Settings → Labels: list, add, rename and delete label names (spec §5.1). Pure: takes a better-sqlite3 connection.
 // Names match ignoring case. Each change is one transaction; names are never merged.
 import type Database from 'better-sqlite3'
+import {
+  labelAddSchema,
+  labelDeleteSchema,
+  labelRenameSchema
+} from '@shared/contract/labels.schema'
 import type {
   LabelAdd,
   LabelAddResult,
@@ -11,9 +16,9 @@ import type {
   LabelRenameResult,
   LabelSummary
 } from '@shared/ipc-contract'
-import { LABEL_KINDS, LABEL_LIMITS } from '@shared/ipc-contract'
+import { parseInput } from '@shared/parse-input'
 import { nameOptions } from './detail'
-import { ID_OF, name, type NameTable } from './labels'
+import { ID_OF, type NameTable } from './labels'
 
 /** The table of each kind and the table that links its names to sessions. */
 export const KIND_TABLES: Record<LabelKind, { table: NameTable; link: string }> = {
@@ -49,41 +54,14 @@ function find(db: Database.Database, kind: LabelKind, label: string): Hit | unde
     .get(label) as Hit | undefined
 }
 
-const record = (input: unknown): Record<string, unknown> | null =>
-  typeof input === 'object' && input !== null ? (input as Record<string, unknown>) : null
-
-const kindOf = (v: unknown): LabelKind | null =>
-  (LABEL_KINDS as readonly unknown[]).includes(v) ? (v as LabelKind) : null
-
 /** Returns the validated request, or null for anything else. */
-export function parseLabelAdd(input: unknown): LabelAdd | null {
-  const r = record(input)
-  const kind = kindOf(r?.kind)
-  const n = name(r?.name, LABEL_LIMITS.name)
-  return kind && n ? { kind, name: n } : null
-}
+export const parseLabelAdd = (input: unknown): LabelAdd | null => parseInput(labelAddSchema, input)
 
-export function parseLabelRename(input: unknown): LabelRename | null {
-  const r = record(input)
-  const kind = kindOf(r?.kind)
-  const from = existing(r?.from)
-  const to = name(r?.to, LABEL_LIMITS.name)
-  return kind && from && to ? { kind, from, to } : null
-}
+export const parseLabelRename = (input: unknown): LabelRename | null =>
+  parseInput(labelRenameSchema, input)
 
-export function parseLabelDelete(input: unknown): LabelDelete | null {
-  const r = record(input)
-  const kind = kindOf(r?.kind)
-  const n = existing(r?.name)
-  const sessions = r?.sessions
-  if (!kind || !n || typeof sessions !== 'number') return null
-  return Number.isSafeInteger(sessions) && sessions >= 0 ? { kind, name: n, sessions } : null
-}
-
-/** A stored name, exactly as listed: a folder-named project can be long or hold runs of spaces. */
-function existing(v: unknown): string | null {
-  return typeof v === 'string' && v.length > 0 && v.length <= 1000 ? v : null
-}
+export const parseLabelDelete = (input: unknown): LabelDelete | null =>
+  parseInput(labelDeleteSchema, input)
 
 /** Creates a name no session uses yet. It is kept until the user deletes it (plan D15). */
 export function addLabel(db: Database.Database, a: LabelAdd): Outcome<LabelAddResult> {

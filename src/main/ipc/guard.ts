@@ -1,3 +1,4 @@
+import { sessionIdSchema } from '@shared/contract/common.schema'
 import type { SettingsStore } from '@main/domains/settings/settings-store'
 
 /** Wraps a database-touching handler: while a reset is in progress it rejects before any handle is used. */
@@ -11,9 +12,10 @@ export function withDb<A extends unknown[], R>(
   }
 }
 
+export { parseInput, parseOrThrow } from '@shared/parse-input'
+
 /** A non-empty session id of sane length. */
-export const isSessionId = (v: unknown): v is string =>
-  typeof v === 'string' && v.length > 0 && v.length <= 200
+export const isSessionId = (v: unknown): v is string => sessionIdSchema.safeParse(v).success
 
 /** True while consent is granted. */
 export const granted = (settings: SettingsStore): boolean =>
