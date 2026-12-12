@@ -1,8 +1,8 @@
 # Projects: implemented flow reference
 
-Scope: what the code in this repo does today. Every statement is backed by a file listed in [Source map](#6-source-map). The spec ([Projects_Spec.md](Projects_Spec.md)) states intent and the plan ([Projects_Plan.md](Projects_Plan.md)) the build order; where the code differs, the code is described.
+Scope: what the code in this repo does today. Every statement is backed by a file listed in [Source map](#6-source-map). [Projects_Spec.md](Projects_Spec.md) states intent; where the code differs, the code is described. Behaviour not found in code is listed under [Not implemented / non-behaviours](#9-not-implemented--non-behaviours). Ids such as PD7 or OD31, here and in code comments and test names, are defined in the [Decision index](#11-decision-index).
 
-Status: **Phase 5** (list backend, list UI, detail backend, detail UI, CSV export).
+Status: **Built**, 2026-12-12 (list, detail, CSV export).
 
 ## 1. Summary
 
@@ -33,7 +33,7 @@ Channel `projects:list` (`src/shared/contract/projects.ts`, schema in `projects.
 - **Request:** `{ kind: 'list', selection, search }` (search at most 200 characters, the search box's limit) or `{ kind: 'detail', selection, project }` (`projectExportRequestSchema`, a union on `kind`). Same range rules as the list.
 - **Result:** `{ ok: true, status: 'saved', path }`, `{ ok: true, status: 'cancelled' }`, `{ ok: false, error: 'no_consent' }` or `{ ok: false, error: 'not_found' }` (detail only).
 - **Order:** consent, then validation (invalid input throws `Invalid projects request`), then the figures are read and the CSV is built (`not_found` returns without a dialog), then the save dialog, then the write. Every database read happens before the first `await`, so the `{ db: true }` reset guard covers it. A failed write rejects with the fixed message `Export failed` (no path or OS text crosses IPC).
-- **Dialog:** `showSaveDialog` in `src/main/ipc/index.ts` (default folder Downloads, CSV filter) is injected through `ProjectsIpcDeps.exportDeps` with `writeFile` (`fs/promises`, UTF-8), like the Sources folder dialog. It reads `dialog.showSaveDialog` at call time, so the e2e spec replaces it through `app.evaluate`.
+- **Dialog:** `showSaveDialog` in `src/main/ipc/index.ts` (default folder Downloads, CSV filter) is injected through `ProjectsIpcDeps.exportDeps` with `writeFile` (`fs/promises`, UTF-8), like the Sources folder dialog. It reads `dialog.showSaveDialog` at call time, so the e2e spec replaces it through `app.evaluate` (there is no test-only code path). The export writes no log entry.
 
 ## 3. List metrics
 
@@ -183,13 +183,16 @@ Project-level figures that are not per session (error rate, cost per active hour
 - The detail returns no conversation text: titles and project, task, task type, tag, skill, model and agent type names only. Paths, branches, rating notes, file hashes, agent and tool ids never leave main; session ids appear only in `sessions` and `topSessions` (to open a session).
 - Breakdown rows open Sessions filtered by start date (PD9), so the Sessions counts can differ slightly from the detail for sessions crossing the range boundary. Likewise, cost per active hour and per 100 lines use whole-session cost of sessions started in the range, so they can differ from the range cost (spec §7.3).
 - Session sets are passed to SQL as one JSON parameter (`json_each(@ids)`, `repositories/ids.ts`), so there is no bound-variable limit.
+- Opening a session from the detail closes the project, so the session's Back goes to the Sessions list. Sessions owns its Back; returning to the project would need new navigation state.
+- Change arrows are ink colour, not red or green: green, amber and red are kept for health and status (`conventions.md` §9 notes the exception), and the arrow and text carry the meaning.
+- The Overview's headline Projects count includes Unknown and unpriced-only projects, so it equals the list's rows with usage ([Usage_Rollup_Implementation.md](Usage_Rollup_Implementation.md) §5).
 - Performance (`tests/perf/project-detail.perf.ts`, 2 000 sessions, 80 000 responses, 30 000 calls): about 260 ms for All history and 100 ms for 30 days.
 
 ## 6. Source map
 
 | File | Role |
 |---|---|
-| `src/shared/contract/projects.ts`, `projects.schema.ts` | Channel, request schema and result types. |
+| `src/shared/contract/projects.ts`, `projects.schema.ts`, `index.ts` | Channels, request schemas and result types; `index.ts` spreads `projectsChannels` into `IPC_CHANNELS` and `Api`. |
 | `src/main/store/repositories/projects.ts` | `projectUsage`, `projectHours`, `projectRatings`, `projectLastActivity` (first and last), `projectCatalog`, `projectSessionKeys`, `projectSessionFacts`, `projectRollupRows` (all SQL). |
 | `src/main/store/repositories/ids.ts` | `SESSION_IDS_IN`, `idsParam` (session id sets as one JSON parameter). |
 | `src/main/store/repositories/api-messages.ts` (`responsesOfSessions`), `activity.ts` (`toolEventsOfSessions`, `subagentRunsOfSessions`, `toolErrorCounts` with session ids), `labels.ts` (`taskTypeNamesFor`, `tagNamesFor`) | Batched detail reads. |
@@ -200,6 +203,7 @@ Project-level figures that are not per session (error rate, cost per active hour
 | `src/main/domains/projects/list.ts` | `parseProjectListRequest`, `listProjects`, `getProjectList`. |
 | `src/main/domains/projects/detail.ts` | `parseProjectDetailRequest`, `projectDetail`, `getProjectDetail`, and the pure figures (`cacheHitRate`, `unitCost`, `breakdown`, `topSessions`). |
 | `src/main/domains/dashboard/range.ts` | `resolveBounds`, `rangeInfo`, `previousPeriod`, `costReason`, buckets. |
+| `src/main/domains/dashboard/dashboard.ts`, `time.ts` | `parseDashboardRequest` (range rules) and the Overview's `byProject` (through `usageByProject`); `localYmd`, `ymdKey`, `defaultTimeZone`. |
 | `src/main/domains/projects/csv.ts` | CSV columns, formats, quoting, injection guard, `listCsv`, `detailCsv` (pure). |
 | `src/main/domains/projects/export.ts` | `parseProjectExportRequest`, `exportFileName`, `exportProjects` (consent, figures, dialog, write). |
 | `src/main/ipc/projects.ts` | `registerProjectsHandlers` (list, detail, export). |
@@ -216,6 +220,9 @@ Project-level figures that are not per session (error rate, cost per active hour
 | `src/renderer/src/features/projects/detail/sessionsFilter.ts`; `app/ranges.ts` (`rangeDays`), `lib/dates.ts` (`ymdInZone`); `app/Shell.tsx` (`openSessionsFiltered`, `openSessionFromProject`) | Navigation to Sessions (PD9). |
 | `src/renderer/src/components/charts/StackedBarChart.tsx`, `modelSeries.ts`; `components/ui/KpiCard.tsx` (`KpiGrid columns`), `Figure.tsx` (`format="rating"`) | Stacked cost chart, model colours, five-up strip, rating format. |
 | `src/renderer/src/components/ui/DataTable.tsx`, `Tooltip.tsx`, `Money.tsx`; `lib/format.ts` (`formatChange`, `formatRating`) | Row click and `canOpen`; tooltips; cost cell; formats. |
+| `src/renderer/src/components/ui/CertaintyMark.tsx` | Uses the shared `Tooltip` (extracted from it). |
+| `src/renderer/src/features/dashboard/useDashboard.ts`, `sections/SpendByProject.tsx`, `sections/SpendByModel.tsx`, `sections/plural.ts` | Overview side: reports its range (`onRangeLoaded`, `selectionKey`), Spend by project by label, model colours from `components/charts/modelSeries.ts`. |
+| `.claude/skills/frontend-design/references/components.md`, `conventions.md` §9 | DataTable row click, Tooltip, Money and StackedBarChart entries; the change-arrow colour exception. |
 
 ## 7. Tests
 
@@ -225,7 +232,7 @@ Project-level figures that are not per session (error rate, cost per active hour
 | `tests/backend/domains/projects/detail.test.ts` (+ `detail-fixture.ts`) | Consent and validation, `not_found` after rename and delete, case-insensitive match, folder and unused projects, headline equal to the list row for every range, tokens by kind, cache hit rate (null cases), average cost, error rate, per-hour and per-100-lines (started in range, `no_measure`), hourly / daily / weekly buckets in LA and Kolkata across DST, model split and effective $/M, task rows add up, multi-label rows exceed, None rows, range boundary, top 5, sessions list, skills (plugin merge, inherited skill from an out-of-range call, `no_responses`, top 5), subagents, privacy (`SECRET_`). |
 | `tests/backend/store/repositories/activity.test.ts` | Batched readers (40 000 ids), `toolErrorCounts` with session ids. |
 | `tests/perf/project-detail.perf.ts` | Detail timing on 2 000 sessions (perf config). |
-| `tests/backend/domains/projects/list.test.ts` | Previous period per preset and custom, hidden-change reasons, partial and missing cost, dashes, kinds, case merge, active days across DST and in Kolkata, tokens, rating, equality with the Overview, sort, empty state, consent gate and validation. |
+| `tests/backend/domains/projects/list.test.ts` | Previous period per preset and custom, hidden-change reasons, partial and missing cost, dashes, kinds, case merge, active days across DST and in Kolkata, tokens, rating, equality with the Overview (cost per project, sessions and tokens add up to its totals), sort, empty state, consent gate and validation. |
 | `tests/backend/domains/dashboard/range.test.ts` | `previousPeriod` bounds. |
 | `tests/backend/domains/dashboard/dashboard.test.ts` | Overview spend by project by label. |
 | `tests/backend/ipc/register.test.ts`, `tests/shared/contract*.test.ts` | Registration, trust, reset guard, channel count, schema and type agreement. |
@@ -241,4 +248,121 @@ Project-level figures that are not per session (error rate, cost per active hour
 | `tests/backend/domains/projects/export.test.ts` | Saved (file equals the CSV, default name), cancelled, `not_found` without dialog, consent first, invalid input, write failure, custom range clamp, file names per range and time zone, safe names. |
 | `tests/frontend/features/projects/ProjectExport.test.tsx` | List and detail Export requests, saved and cancelled toasts, inline error, consent, busy state, hidden when nothing to export, `not_found` reloads to the not-found state. |
 | `tests/e2e/projects/projects-export.spec.ts` | Real history with a stubbed save dialog: list export respects the search, detail export has one row per session, cancel writes nothing, no `SECRET_`, no console errors. |
+| `tests/frontend/helpers/test-api.ts` | The `projects` API stub and row and detail factories. |
+| `tests/backend/analysis-engine/usage-rollup.test.ts` | `hourOf` (the rollup hour rule the skills section reuses). |
+| `tests/frontend/features/dashboard/Dashboard.test.tsx` | The sidebar lists Projects. |
 | `tests/e2e/projects/projects-list.spec.ts` | Rows from real history, cost equals Overview's Spend by project, empty range and Widen, search, open and Back, keyboard Enter, no console errors, no `SECRET_`. |
+
+## 8. Interactions with other features
+
+- **Overview.** One shared range and `PeriodControl`: changing it on either page changes both. Spend by project and the list both use `usageByProject`, so a project's cost is the same on both. The Overview's headline Projects count equals the list's rows with usage.
+- **Sessions.** A breakdown row sets every Sessions filter (project, value, range days; start-date rule) and opens the list. A session row opens that session. `projectName` lives in `domains/projects/name.ts` and Sessions imports it. Titles follow the Sessions rule (the user's, else Claude Code's `ai-title`).
+- **Settings → Labels.** A rename or delete makes the old name `not_found`; the open detail shows "This project no longer exists" on its next fetch (sync, range change, Try again, or returning to the page). A kept label with no sessions is an Unused row.
+- **Sync.** The list and the detail refetch when `refreshKey` changes.
+- **Consent.** Every channel answers `no_consent` before parsing its input; the page requests nothing before consent.
+- **Retention and Delete database.** Figures come only from stored sessions. All three channels are registered with `{ db: true }`, so they reject during a reset.
+- **Pricing.** Recalculate changes stored costs; the page shows them on its next fetch. There is no stale-prices banner here (the Overview has one).
+
+## 9. Not implemented / non-behaviours
+
+- Skill rows do not open anything, and Sessions has no skill filter.
+- **None** rows, and every row of a project whose name is over 200 characters, do not open Sessions.
+- No way back from a session to the project it was opened from.
+- The list export ignores the on-screen sort (cost highest first).
+- The detail CSV has no project-level rates (error rate, cache hit rate, cost per active hour, cost per 100 lines).
+- The detail sessions table shows 10 rows, then all of them; there is no paging.
+- No stale-prices (`costsStale`) banner.
+- Skill attribution is computed on each `projects:detail` and export request, never cached or stored.
+- A project is matched by name only: a rename gives `not_found` rather than following the new name.
+- The export writes no log entry.
+- Spec section 10 items (budgets, sparklines, forecast, managing projects on this page, folder merges, cost per commit) are not built.
+
+## 10. Rules for changing the feature
+
+1. Keep `usageByProject` the only per-project rollup fold, shared with the Overview. `list.test.ts` "equals the Overview" guards it.
+2. All SQL stays in `src/main/store/repositories/` (`projects.ts`, `ids.ts`, the batched readers); `domains/projects/` is logic only.
+3. Main computes every figure. The renderer only sorts, searches and formats.
+4. One search rule, `matchesProjectSearch` in `src/shared/projects.ts`, serves the list and the export.
+5. CSV columns are a contract: changing one updates section 3b, the header tests in `csv.test.ts`, and spec section 8 when a rule changes.
+6. No conversation text: keep the `SECRET_` checks in `detail.test.ts`, `csv.test.ts` and the e2e specs passing.
+7. Unknown is null, never 0, through to the CSV (empty cell).
+8. Every database read in `projects:export` stays before its first `await`, so the reset guard covers it.
+9. Change the spec and this document in the same change, and run `graphify update .` after code changes.
+
+## 11. Decision index
+
+Code comments, test names and this document cite these ids from the build plan, which is no longer kept. Each line states the rule as built.
+
+| Id | Rule |
+|---|---|
+| PD1 | A project is the session's Project label. Overview's Spend by project groups by label too, through the same query, so the two match. |
+| PD2 | Projects uses the Overview's range and `PeriodControl`; changing it on either page changes both. |
+| PD3 | Cost-over-time buckets follow `resolveBounds`: hourly for Today and a one-day custom range, daily up to 120 days, weekly beyond. |
+| PD4 | Previous period: the same length ending where the range starts (`len = to − from + 1 ms`); none for All history. The change is hidden with a reason code (`all_time`, `partial`, `no_previous`). |
+| PD5 | A cost is `{ microUsd, reason?, unpricedCount, incompleteCount }` using `costReason`: null with a reason, or a value marked partial. Never a silent 0. |
+| PD6 | Kinds: `unused` (kept label, no sessions), `unknown` (named Unknown with a session whose folder is unknown), else `normal`. No usage in the range shows dashes. |
+| PD7 | The open project is identified by name, ignoring case; a rename or delete gives `not_found`. |
+| PD8 | Skills are shown only: no click and no skill filter in Sessions. |
+| PD9 | Breakdown rows open Sessions filtered to project, value and range days through Shell; None rows do not open. Session rows open the session. |
+| PD10 | Breakdowns, top sessions and the sessions list use each session's in-range rollup cost and tokens; task type and tag rows count a session in each value. |
+| PD11 | Error rate: errored ÷ tool calls with a known outcome in the range, the Overview rule (`toolErrorCounts`) limited to the project. |
+| PD12 | Cost per active hour and per 100 lines: sessions started in the range with a whole-session cost and the measure; empty when the measure is missing or 0. |
+| PD13 | Skills come from `attributeSkills` run on read per session, counted over in-range responses; nothing is cached. |
+| PD14 | CSV export runs in main: build rows, injected save dialog, write; `saved`, `cancelled`, `no_consent`, `not_found`; injection guard; same search rule as the renderer. |
+| PD15 | Main computes every figure; the renderer sorts, searches and formats. |
+| PD16 | Page state (sort, search, open project, detail tab) lives in `useProjectsState` owned by Shell, in memory. |
+
+### Build decisions (OD)
+
+Decisions taken while building, where the spec and plan were silent or a detail had to be chosen. Phase is the build phase (1 list backend, 2 list UI, 3 detail backend, 4 detail UI, 5 CSV export, 6 docs).
+
+| Id | Phase | Decision | Why |
+|---|---|---|---|
+| OD2 | 1 | Previous period length is `hi − lo + 1` ms (hi inclusive), so a custom range's previous period keeps its first hour. | PD4's `hi − lo` drops one hour. |
+| OD3 | 1 | Last activity is shown even when the project has no usage in the range (other fields are dashes). | Spec §4: "whatever the range". |
+| OD4 | 1 | Last activity = `MAX(COALESCE(sessions.ended_at, hour_start))` over sessions with usage. | Exact time, matches Sessions. |
+| OD5 | 1 | Sessions with no labels row group under their folder name, merged with labels ignoring case (label spelling wins), as Sessions does. | PD1 is silent; keeps Overview stable. |
+| OD6 | 1 | Tokens are null (dash) when any of the four token kinds is unknown for the project. | Same rule as Sessions; avoids understated totals. |
+| OD7 | 1 | A null current cost hides the change with reason `partial`. Reason order: `all_time` → `partial` → `no_previous`. Change is a fraction (0.23 = +23%). | Spec §7.2 doesn't cover a null current cost. |
+| OD8 | 1 | Overview headline "Projects" now counts Unknown and unpriced-only projects. | Equals the list's rows with usage. Mention in PR. |
+| OD9 | 1 | Channels are added per phase (`projects:detail` in 3, `projects:export` in 5). | Registration test requires a handler for every contract channel. |
+| OD10 | 1 | Rating "n of m": m = sessions with usage in the range. | Matches the Sessions column. |
+| OD11 | 1 | A custom range's previous period across a DST change is equal length in ms, not whole local days. | Spec §2 defines it by length. |
+| OD12 | 1 | `projectHours` (one row per project × hour) accepted without a perf case for now. | Revisit if the list exceeds ~200 ms. |
+| OD13 | 1 | Helpers move to `dashboard/range.ts`; `projectName` moves to `domains/projects/name.ts`. | Avoids projects ↔ dashboard import cycle. |
+| OD14 | 2 | No Export button until Phase 5 (rather than a disabled one). | Avoid a dead control. |
+| OD15 | 2 | New shared focusable `Tooltip` (extracted from `CertaintyMark`) for change reason, rating "n of m" and partial reason; badges use native `title`. | Keyboard-accessible tooltips; one look. |
+| OD16 | 2 | ▲/▼ change arrows in ink colour, not red/green; `conventions.md` §9 gets an exception for these arrows. | Green/amber/red are reserved for health/status; arrow + text means colour isn't the only signal. |
+| OD17 | 2 | `Money` moves to `components/ui`; `selectionKey` to `app/ranges.ts`; search rule `matchesProjectSearch` in `src/shared/projects.ts` (reused by CSV export in main). | Features must not import each other's internals; one search rule for UI and export. |
+| OD18 | 2 | DataTable: a column's first click sorts ascending (existing rule); missing values sort last in both directions. | Consistent with other tables; dashes never float to top. |
+| OD19 | 2 | DataTable rows open on click (not from nested controls or text selection); Enter opens only when the row itself has focus. | Behaviour change from "Enter anywhere in row"; no caller relied on it. |
+| OD20 | 2 | Sidebar "Projects" closes an open project; both Overview and Projects report their loaded range to Shell for the shared PeriodControl. | Same as Sessions; PD2. |
+| OD21 | 2 | The Unknown badge reads "Unknown folder". | The row name is already "Unknown". |
+| OD22 | 3 | Detail sections cover sessions with usage in the range, using their in-range figures; the sessions list returns every such session. | Same set as the list row and headline (PD10). |
+| OD23 | 3 | Skills: attribute over the whole session, then count responses whose rollup hour is in range, and calls whose response is kept. Attributed-but-never-called skills are included, sorting after called ones. | A subagent's parent call may fall outside the range; skill cost matches the rollup's hour rule. |
+| OD24 | 3 | Error rate uses the Overview rule (`toolErrorCounts`), so rejected calls stored with `is_error = 1` count as errors (unlike the Sessions Calls view). Documented. | PD11. |
+| OD25 | 3 | None rows only appear when at least one session lacks that value. | No all-zero rows. |
+| OD26 | 3 | First activity ignores the range, like last activity: `MIN(COALESCE(started_at, rollup hour))`. | Consistent with OD3/OD4. |
+| OD27 | 3 | Cost per 100 lines only counts sessions where both lines added and removed are known. | Never understates the measure. |
+| OD28 | 3 | Opening an Unused project returns `ok` with `headline: null` and empty sections, not `not_found`. | It exists in Labels. |
+| OD29 | 3 | Batched reads pass session ids as one JSON parameter via `json_each`; a perf case (80k responses) is kept as a regression guard. | No SQL variable limit; plan §4 risk. |
+| OD30 | 3 | Subagents show counts only; cost series shape is `models[]` + per-bucket arrays aligned to it. | Spec §5.2.7; compact for a stacked chart. |
+| OD31 | 4 | Clicking a breakdown row resets all Sessions filters and search (keeps sort), then applies project + value + range days. | `update` merges; stale filters would narrow the list unexpectedly. |
+| OD32 | 4 | The detail tab is kept when opening another project (as Sessions does). | Consistency. |
+| OD33 | 4 | Breakdown rows whose project name exceeds 200 characters (Sessions' filter limit) are not clickable, with a note. | Sessions would reject the filter. |
+| OD34 | 4 | Detail sessions table shows 10 rows with "Show all n", no paging. | Prototype. |
+| OD35 | 4 | `StackedBarChart` is a new component (BarChart look, LineChart keyboard + table toggle); `modelSeries` moves to `components/charts/`. | Keeps BarChart simple; features can't import each other. |
+| OD36 | 4 | KPI strip has **5** cards: Cost, Tokens, Sessions, Avg rating, Cache hit rate (orchestrator override of the subagent's 4). Other headline figures go in an Efficiency panel on the Overview tab; first/last activity in the header line. | Matches prototype; cache hit is the key cost-explaining metric (spec §7.1). |
+| OD37 | 4 | No usage in the range: banner with "Widen to All history", no KPI strip or tabs. | Nothing to show but dashes. |
+| OD38 | 4 | Opening a session from the detail closes the project, so the session's Back returns to the Sessions list, not the project. Accepted for v1. | Sessions owns its Back; a return-to-project would need new navigation state. |
+| OD39 | 4 | The chart's "Other models" series is summed in the renderer, as Overview's Spend by model already does. | Existing precedent; presentation-only grouping. |
+| OD40 | 5 | CSV files are UTF-8 with BOM and CRLF line endings; multi-value cells (task types, tags) are joined with `"; "`. | Excel opens them correctly. |
+| OD41 | 5 | List CSV: 15 columns; detail CSV: 17 columns (one row per session, incl. the four token kinds via new `tokensByKind` on `ProjectSessionRow`). `range_start`/`range_end` on every row. `cost_status` always set (complete, partial_unpriced, partial_incomplete, unpriced, incomplete, pricing_unavailable, no_usage). Dates ISO in UTC. Columns fixed in `Projects_Implementation.md` §3b. | Spec §8; maps cleanly into other tools. |
+| OD42 | 5 | Injection guard on text cells only (`= + - @`, tab, CR), so negative numbers stay numbers. | Spec §8 + CSV injection risk. |
+| OD43 | 5 | The list export uses main's default sort (cost desc), not the on-screen sort; it does respect range and search. | Spec §8 requires range and search only. |
+| OD44 | 5 | Toasts for "Exported" and "Export cancelled"; errors show as an inline Banner (Toast convention). A write failure throws a fixed "Export failed" rather than a typed result. `not_found` on detail re-fetches to show the not-found state. | Toast component rules; keep the contract small. |
+| OD45 | 5 | Save dialog defaults to Downloads; injected like `showFolderDialog`; e2e stubs it via `app.evaluate` (no production test hook). The export writes no log (the optional `{kind, status}` log was skipped: no logger is injected in this path). | No test-only code paths in production; no user data in logs. |
+| OD46 | 5 | The detail export reuses `projectDetail` as is (incl. skills, ≤ ~258 ms worst case). | No duplicate logic; cost acceptable. |
+| OD47 | 6 | Acceptance criterion 2 is met by cost per project and sessions/tokens summing to the Overview totals (Overview has no per-project tokens or sessions); a token-sum assertion is added to `list.test.ts` and the criterion reworded. | Overview cannot show per-project tokens to compare. |
+| OD48 | 6 | The detail CSV stays one row per session; project-level rates (error rate, cache hit rate, cost per active hour, per 100 lines) are not in it. Spec §8 is reworded to say so. | Per-session rows can't carry project-level rates without repeating them. |
+| OD49 | 6 | PD/OD ids cited in code comments and test names are kept; `Projects_Implementation.md` gets a Decision index defining every PD and OD id, since the plan and ledger are deleted after the final review. Spec drops the ids. README links spec + implementation only. | Comments stay traceable after the plan is deleted. |

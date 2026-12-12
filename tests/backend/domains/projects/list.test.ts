@@ -329,7 +329,7 @@ describe('equals the Overview', () => {
     'all',
     custom('2026-10-01', '2026-10-31')
   ]
-  it('list cost equals Overview byProject, and sessions add up to the headline', () => {
+  it('list cost equals Overview byProject; sessions and tokens add up to its totals', () => {
     session('l', '/w/one')
     label('l', 'Labelled')
     hour('2026-10-28T10:00:00.000Z', 'l', { cost: 40 })
@@ -359,6 +359,11 @@ describe('equals the Overview', () => {
       expect(priced.sort()).toEqual(d.byProject.map((x) => x.name).sort())
       expect(page.rows.reduce((a, x) => a + (x.sessions ?? 0), 0)).toBe(d.headline.sessions.value)
       expect(page.rows.filter((x) => x.sessions !== null)).toHaveLength(d.headline.projects.value)
+      // The Overview has no per-project tokens; the list's tokens add up to its token mix.
+      const mix = d.tokenMix.reduce((a, s) => a + (s.tokens ?? 0), 0)
+      expect(d.tokenMix.every((s) => s.tokens !== null)).toBe(true)
+      expect(mix).toBeGreaterThan(0)
+      expect(page.rows.reduce((a, x) => a + (x.tokens ?? 0), 0)).toBe(mix)
       expect(page.range).toEqual(d.range)
     }
   })

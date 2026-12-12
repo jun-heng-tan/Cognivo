@@ -113,18 +113,18 @@ Line 41 → `| Projects | [Projects_Spec.md](features/Projects_Spec.md) | [Proje
 
 ## 4. Steps
 
-- [ ] 1. Re-run the tests cited as evidence to confirm their names and status: `npx vitest run tests/backend/domains/projects tests/backend/domains/dashboard tests/frontend/features/projects tests/frontend/app/Shell.test.tsx tests/frontend/components/ui/DataTable.test.tsx` (projects e2e passed in Phase 5; no rerun unless the orchestrator asks). Fix any test name in §11 that does not match exactly.
-- [ ] 2. Apply the orchestrator's answers to OQ1–OQ4 to the edits above.
-- [ ] 3. Edit `Projects_Spec.md`: intro, status, §2, §3.2, §4, §5.2 (items 1, 3–6, 8, last paragraph), §7.2, §8, §9.
-- [ ] 4. Replace spec §11 with the Status/Evidence table and Findings.
-- [ ] 5. Edit `Projects_Implementation.md`: scope and status lines, §2 export log note (check the code first), §5 Notes, §6 Source map and §7 Tests additions.
-- [ ] 6. Append implementation §8 Interactions, §9 Not implemented, §10 Rules, §11 Decision index (or strip ids, per OQ3).
-- [ ] 7. Edit `Architecture.md` (8 places in §3).
-- [ ] 8. Edit `Directory_Structure.md` (7 places).
-- [ ] 9. Edit `docs/README.md` Projects row; edit `Usage_Rollup_Implementation.md` line 72.
-- [ ] 10. Check: `grep -rn "Projects_Plan\|projects-build" docs .claude src tests` lists only the files the orchestrator will delete (plus `src/shared/projects.ts` if OQ2 leaves it); every relative link in the edited docs resolves (`ls` each target).
-- [ ] 11. Re-read the spec once as a reader: concise, no build vocabulary unless OQ3 keeps the ids.
-- [ ] 12. `graphify update .` (docs only; keeps the doc nodes current). Do not commit.
+- [x] 1. Re-run the tests cited as evidence to confirm their names and status: `npx vitest run tests/backend/domains/projects tests/backend/domains/dashboard tests/frontend/features/projects tests/frontend/app/Shell.test.tsx tests/frontend/components/ui/DataTable.test.tsx` (projects e2e passed in Phase 5; no rerun unless the orchestrator asks). Fix any test name in §11 that does not match exactly.
+- [x] 2. Apply the orchestrator's answers to OQ1–OQ4 to the edits above.
+- [x] 3. Edit `Projects_Spec.md`: intro, status, §2, §3.2, §4, §5.2 (items 1, 3–6, 8, last paragraph), §7.2, §8, §9.
+- [x] 4. Replace spec §11 with the Status/Evidence table and Findings.
+- [x] 5. Edit `Projects_Implementation.md`: scope and status lines, §2 export log note (check the code first), §5 Notes, §6 Source map and §7 Tests additions.
+- [x] 6. Append implementation §8 Interactions, §9 Not implemented, §10 Rules, §11 Decision index (or strip ids, per OQ3).
+- [x] 7. Edit `Architecture.md` (8 places in §3).
+- [x] 8. Edit `Directory_Structure.md` (7 places).
+- [x] 9. Edit `docs/README.md` Projects row; edit `Usage_Rollup_Implementation.md` line 72.
+- [x] 10. Check: `grep -rn "Projects_Plan\|projects-build" docs .claude src tests` lists only the files the orchestrator will delete (plus `src/shared/projects.ts` if OQ2 leaves it); every relative link in the edited docs resolves (`ls` each target).
+- [x] 11. Re-read the spec once as a reader: concise, no build vocabulary unless OQ3 keeps the ids.
+- [x] 12. `graphify update .` (docs only; keeps the doc nodes current). Do not commit.
 - [ ] 13. **Orchestrator, after the final review:** delete `docs/features/Projects_Plan.md` and `docs/features/projects-build/` (PROGRESS.md is reported to the user first), then rerun the step 10 grep.
 
 ## 5. Open questions (with recommendations)

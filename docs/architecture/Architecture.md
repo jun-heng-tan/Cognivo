@@ -12,7 +12,7 @@ Cognivo is a desktop app that runs on your own computer. It:
 1. Reads your Claude Code session history from `~/.claude/projects/**/*.jsonl`.
 2. Copies **metrics only** into a local database: token counts, models, tool results, and timings. It never copies prompt or reply text.
 3. Works out what the usage cost, using bundled or custom prices.
-4. Shows the results in an Overview dashboard and a Sessions list with per-session detail. Users can label sessions (project, task, tags, rating).
+4. Shows the results in an Overview dashboard, a Projects page (cost and activity per project, with CSV export) and a Sessions list with per-session detail. Users can label sessions (project, task, tags, rating).
 5. Shows a session's conversation by reading Claude's own file on demand. That text stays in memory in the main process and is never stored or logged.
 
 Nothing leaves your machine. Nothing is read until you say yes in the consent pop-up, and the backend (not just the window) refuses to read, sync or show stored data without it.
@@ -46,6 +46,7 @@ flowchart LR
         RUN[worker/runner.ts<br/>starts and stops imports]
         DASH[domains/dashboard/<br/>builds dashboard numbers]
         SES[domains/sessions/<br/>list, detail, calls, labels]
+        PROJ[domains/projects/<br/>per-project figures, CSV export]
         TR[domains/transcript/<br/>reads one file on demand]
         PRC[domains/pricing/<br/>bundled and custom prices]
         DB[(SQLite database<br/>cognivo.db)]
@@ -53,10 +54,13 @@ flowchart LR
         IPC --> RUN
         IPC --> DASH
         IPC --> SES
+        IPC --> PROJ
         IPC --> TR
         IPC --> PRC
         DASH -->|read only| DB
         SES -->|read; labels write| DB
+        PROJ -->|read only| DB
+        PROJ -->|writes the CSV the user chose| CSV[(CSV file)]
         TR -->|read only| FS
     end
     subgraph Worker[Worker thread - helper]
@@ -99,7 +103,8 @@ src/
     domains/           Business logic, one folder per domain
       importer/        Finds history files and imports them in batches
         parser/        The only code that knows the Claude Code file format
-      dashboard/       Read-only queries behind the Overview
+      dashboard/       Read-only queries behind the Overview; range.ts is shared with sessions and projects
+      projects/        Projects list, detail and CSV export (read-only figures)
       sessions/        Sessions list, detail, calls, turn figures, labels and bulk edit
       transcript/      Builds a session's readable transcript from Claude's file (memory only, cached)
       pricing/         Bundled price list (resources/pricing.json) plus custom prices from settings
@@ -108,7 +113,7 @@ src/
       retention/       Session-level retention: cutoff, preview, delete pass
     store/             Database: schema.ts, connection.ts, migrate.ts, reset.ts, migrations/*.sql,
                        transaction.ts, repositories/ (activity, api-messages,
-                       import-writer, labels, rollups, session-labels, session-list,
+                       ids, import-writer, labels, projects, rollups, session-labels, session-list,
                        sessions, source-files, stored-data-summary)
     worker/            The helper thread (import-worker.ts), its runner (runner.ts) and message types
     logging/           Logger that never records private content
@@ -117,7 +122,7 @@ src/
     main.tsx, App.tsx  Start the UI. App asks main for the boot state first: recovery screen or the app.
     app/               Overall layout and navigation
     app/               Shell.tsx (renders the current page), nav.ts (sidebar and routes), period control
-    features/          One folder per screen: dashboard/ (Overview), sessions/ (list, detail/, bulk/), consent/, recovery/,
+    features/          One folder per screen: dashboard/ (Overview), projects/ (list, detail/), sessions/ (list, detail/, bulk/), consent/, recovery/,
                        settings/ (labels, data-privacy, sources-sync, pricing, diagnostics)
     components/        Reusable pieces: ui/, charts/, layout/
     lib/               ipc.ts (the only file that calls window.api), shared hooks (useImportRun, useLabels), formatting
@@ -182,7 +187,7 @@ Key points:
 - **It can be cancelled.** The runner sets a shared flag, and the worker checks it between batches. Progress is saved as it goes, so the next run picks up where the last one stopped.
 - **Withdrawing consent cancels a running import** and hides stored data. It deletes nothing.
 - **A sync starts only** at app start, on "Sync now", and once after first-time source setup. Granting again, or adding, removing or editing a source, only shows a "Sync now" prompt (`sourcesChangedSinceSync`).
-- **Consent states** are `not_granted`, `granted`, `revoked` and `outdated` (granted under an older policy version, derived). The main process gates `dashboard:get`, `data:summary`, `sources:list`, `sources:completeSetup`, `sessions:*`, `transcript:*` and sync on `granted`; they answer `no_consent` otherwise. Settings, consent, retention, diagnostics, database delete and boot messages work in every state.
+- **Consent states** are `not_granted`, `granted`, `revoked` and `outdated` (granted under an older policy version, derived). The main process gates `dashboard:get`, `data:summary`, `sources:list`, `sources:completeSetup`, `sessions:*`, `projects:*`, `transcript:*` and sync on `granted`; they answer `no_consent` otherwise. Settings, consent, retention, diagnostics, database delete and boot messages work in every state.
 - **Quitting is orderly.** On quit, the worker is cancelled, the app waits up to 3 seconds, then both database connections close.
 
 ### 3. Sources and import
@@ -213,7 +218,7 @@ Key points:
 
 ### 8. Reading the dashboard
 
-The window asks for one period: a preset (`{ range: 'today' | '7d' | '30d' | 'all' }`) or a custom span of whole local days (`{ range: 'custom', from: 'YYYY-MM-DD', to: 'YYYY-MM-DD' }`, inclusive). For a custom span the backend rejects anything that is not two real calendar days with `from <= to` and `from` not after today, and clamps a future `to` to today. A one-day span uses hourly buckets, up to 120 days daily, and longer spans weekly. The backend checks the period, runs the queries on the read-only connection (`src/main/domains/dashboard/dashboard.ts`), and sends back one `DashboardData` object. The window never sees SQL or raw rows.
+The window asks for one period: a preset (`{ range: 'today' | '7d' | '30d' | 'all' }`) or a custom span of whole local days (`{ range: 'custom', from: 'YYYY-MM-DD', to: 'YYYY-MM-DD' }`, inclusive). For a custom span the backend rejects anything that is not two real calendar days with `from <= to` and `from` not after today, and clamps a future `to` to today. A one-day span uses hourly buckets, up to 120 days daily, and longer spans weekly. The backend checks the period, runs the queries on the read-only connection (`src/main/domains/dashboard/dashboard.ts`), and sends back one `DashboardData` object. The window never sees SQL or raw rows. The Projects page sends the same selection to `projects:list` and `projects:detail`; the range, bucket, previous-period and cost-reason helpers live in `src/main/domains/dashboard/range.ts` and are shared.
 
 ## How the parts talk
 
@@ -227,6 +232,7 @@ The window asks for one period: a preset (`{ range: 'today' | '7d' | '30d' | 'al
   | Consent | `consent:get`, `consent:grant`, `consent:revoke` |
   | Import | `import:status`, `import:start` |
   | Dashboard and data | `dashboard:get`, `data:summary` |
+  | Projects | `projects:list`, `projects:detail`, `projects:export` |
   | Sessions | `sessions:list`, `sessions:get`, `sessions:update`, `sessions:bulk-update`, `sessions:calls`, `sessions:turn-figures`, `sessions:subagent-descriptions` |
   | Transcript | `transcript:turns`, `transcript:turn`, `transcript:find` |
   | Labels | `labels:list`, `labels:add`, `labels:rename`, `labels:delete` |
@@ -260,7 +266,8 @@ Do not send huge payloads or class instances over IPC; arguments are copied with
 - Every message handler checks who sent the message and validates the input against its zod schema (`src/shared/contract/<domain>.schema.ts`). Unknown input is checked before it is used. A bad request throws a fixed message that never repeats the input, or returns the channel's own coded result (sources, retention and database). Rules that need a clock, the file system or the database stay in the domain, after the schema.
 - Logs contain only counts and short codes. They never contain prompts, replies, file contents, or file paths. One narrow exception: a failed file logs `import.file_failed` with an error code and a strictly redacted `err_message` (no paths, no line numbers, no quoted text). Per-run `import.lines_skipped` logs counts only.
 - Tool events store a hash of each file path (`tool_events.file_path_hash`). Session working directories and failed-file paths (`source_files.last_error`) are stored in full in the local database and shown only in the app.
-- The window never supplies a path that main reads. Folder choice (`sources:browse`) and "reveal logs" run in main.
+- The window never supplies a path that main reads or writes. Folder choice (`sources:browse`), the CSV save location (`projects:export`) and "reveal logs" run in main.
+- `projects:export` is the only place the app writes a file outside its data folder: main writes the CSV to the path the user picked in a save dialog (`showSaveDialog` in `ipc/index.ts`, default folder Downloads). The dialog and the write are injected into the domain (`ProjectExportDeps`), like the Sources folder dialog. The export writes no log entry.
 
 ## Boundaries enforced by lint
 
@@ -298,7 +305,7 @@ Full detail is in [Database.md](Database.md). In short:
 | A new table or column | `main/store/schema.ts`, then run `npm run db:generate` (pre-release: this rewrites `0000_init.sql`; old local databases must be deleted) |
 | A new number calculated from imported data | `analysis-engine/`, called from `recompute-stale.ts` |
 | Support for a new history field | `domains/importer/parser/` first, then `domains/importer/import.ts` |
-| A read-only query for a screen | `main/domains/sessions/` or `main/domains/dashboard/` (takes a db handle), exposed through `main/ipc/` |
+| A read-only query for a screen | `main/domains/sessions/`, `main/domains/dashboard/` or `main/domains/projects/` (takes a db handle), exposed through `main/ipc/` |
 | A new screen | `renderer/src/features/<name>/` (`index.ts` exports the page). Add the route in `app/nav.ts` and render it in `app/Shell.tsx` |
 | A piece used by one screen only | Inside that feature folder (`features/sessions/detail/`, `features/sessions/bulk/`) |
 | A data hook for one screen | `features/<name>/use<Thing>.ts` |
@@ -346,7 +353,7 @@ flowchart TB
 | 10 | The dashboard hook sends `dashboard:get` with the period. Main validates it, checks consent, and runs read-only SQL over `usage_rollup` | `features/dashboard/useDashboard.ts`, `main/ipc/dashboard.ts`, `main/domains/dashboard/dashboard.ts` (`getDashboard`) |
 | 11 | One `DashboardData` object comes back and the sections draw it | `features/dashboard/sections/` |
 
-The Sessions page follows the same path from step 9 on: `useSessionList` calls `sessions:list`, `main/sessions/queries.ts` reads `sessions` plus `session_metrics`, and the detail page adds `transcript:*` calls that read Claude's own file on demand.
+The Sessions page follows the same path from step 9 on: `useSessionList` calls `sessions:list`, `main/sessions/queries.ts` reads `sessions` plus `session_metrics`, and the detail page adds `transcript:*` calls that read Claude's own file on demand. The Projects page does too: `useProjectList` and `useProjectDetail` call `projects:list` and `projects:detail` (`main/ipc/projects.ts`, then `main/domains/projects/`), which read `usage_rollup`, `sessions` and the label tables on the read-only connection.
 
 ## Commands
 

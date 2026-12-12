@@ -2,7 +2,7 @@
 
 Where every folder is, what it is for, and where a new file goes. For how the parts work together, read [Architecture.md](Architecture.md). For the database, read [Database.md](Database.md).
 
-Last updated after the `src/main` layout move (finding 10 of `docs/review/Architecture_Review_2026-12-10.md`).
+Last updated after the `src/main` layout move (finding 10 of `docs/review/Architecture_Review_2026-12-10.md`) and the Projects feature (2026-12-12).
 
 ## The repository at a glance
 
@@ -45,10 +45,11 @@ src/main/
     guard.ts           The `Handle` type, `withDb`, `parseInput` / `parseOrThrow`
     <group>.ts         One registrar per channel group (`registerSessionsHandlers`, `registerPricingHandlers`, ...): parse, call a domain, return
   domains/             Business logic. No electron, no ipc/app/worker imports.
-    dashboard/         Read-only queries behind the Overview
+    dashboard/         Read-only queries behind the Overview; range.ts (ranges, buckets, previous period) is shared
     importer/          Finds history files and imports them in batches
       parser/          The only code that knows the Claude Code file format
     pricing/           Bundled price list plus custom prices from settings
+    projects/          Projects list, detail and CSV export (read-only figures)
     retention/         Session-level retention: cutoff, preview, delete pass
     sessions/          List, detail, calls, turn figures, labels, bulk edit
     settings/          settings.json: consent, sources, retention, custom prices, last sync time
@@ -61,7 +62,7 @@ src/main/
     reset.ts           Delete and recreate the database
     migrations/        Generated SQL (do not edit by hand; run npm run db:generate)
     transaction.ts     inTransaction and transactional: the only way domains open transactions
-    repositories/      Query modules, one file per table group (sessions, session-list, labels, rollups, activity, import-writer, ...)
+    repositories/      Query modules, one file per table group (sessions, session-list, labels, rollups, projects, activity, ids, import-writer, ...)
   worker/              The import worker thread
     import-worker.ts   Worker entry: sequences import, reprice, recompute, retention, labels
     runner.ts          Main-side owner of the worker: start gating, status, cancel, shutdown
@@ -87,7 +88,7 @@ src/main/
 src/preload/index.ts   Exposes the fixed window.api list; nothing else
 src/shared/            contract/ (channels and types, one file per domain, plus <domain>.schema.ts zod
                        request schemas for main; ipc-contract.ts re-exports it), app, data, dashboard,
-                       labels, sessions (domain constants), parse-input, ymd, log-types, model-id,
+                       labels, projects (search rule), sessions (domain constants), parse-input, ymd, log-types, model-id,
                        pricing, turn-filter. No Node, Electron or DOM imports; runs in main and renderer.
 src/analysis-engine/   price-messages, reprice, session-metrics, usage-rollup, recompute-stale,
                        turn-assignment, skill-attribution. No Electron, no fs, no clock.
@@ -96,9 +97,10 @@ src/renderer/
   src/
     main.tsx, App.tsx  Start the UI; App asks main for the boot state first
     app/               Shell (renders the current page), nav, period control, leave guard
-    features/          One folder per screen: dashboard/, sessions/ (detail/, bulk/), consent/, recovery/,
+    features/          One folder per screen: dashboard/, projects/ (detail/), sessions/ (detail/, bulk/), consent/, recovery/,
                        settings/ (labels, data-privacy, sources-sync, pricing, diagnostics)
-    components/        Reusable pieces: ui/, charts/, layout/
+    components/        Reusable pieces: ui/ (incl. DataTable, Tooltip, Money), charts/ (incl. StackedBarChart,
+                       modelSeries), layout/
     lib/               ipc.ts (the only file that calls window.api), shared hooks, formatting
     styles/            tokens.css, themes/ (light and dark)
 ```
@@ -175,5 +177,5 @@ docs/
 
 - SQL still lives in 5 analysis-engine files (`price-messages`, `recompute-stale`, `reprice`, `session-metrics`, `usage-rollup`); they move behind `store/repositories/` with finding 6.
 - Domains have no `index.ts` public API yet (finding 10's convention); cross-domain imports reach into files.
-- `domains/sessions` imports helpers from `domains/dashboard` (finding 4).
+- `domains/sessions` and `domains/projects` import helpers from `domains/dashboard` (`range.ts`, `time.ts`, `parseDashboardRequest`) (finding 4).
 - About 135 files still import `@shared/ipc-contract` (the barrel) rather than `@shared/contract`; migrating them is optional and can be done gradually.

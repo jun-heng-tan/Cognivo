@@ -69,7 +69,7 @@ Because the whole session is rewritten, an active session that has run for five 
 
 **Spend by project** groups by the session's **Project label** (`session_labels.project_id` → `projects.name`). A session with no labels row yet uses its folder name (`projectName(cwd)`, `'Unknown'` when the folder is unknown), as Sessions does, and names merge ignoring case with the label's spelling. The query is `projectUsage` in `src/main/store/repositories/projects.ts`, folded by `usageByProject` in `src/main/domains/projects/usage.ts`. The Projects list (`src/main/domains/projects/list.ts`) uses the same function, so its cost per project equals Overview's for the same range. Only projects with a priced cost get a row; the headline "Projects" count is the number of project names with usage in the range.
 
-Since the switch from folder to label (Projects Phase 1):
+Since the switch from folder to label (the Projects feature):
 
 1. A renamed project, or a session moved to another project in Sessions, shows under its label.
 2. Two folders with the same label are one row; a folder whose sessions carry different labels splits.

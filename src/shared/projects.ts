@@ -1,4 +1,4 @@
-// The Projects search rule (Projects_Plan PD14), shared so the list in the renderer and the CSV export in
+// The Projects search rule (PD14, see Projects_Implementation.md), shared so the list in the renderer and the CSV export in
 // main keep exactly the same projects.
 
 /** True when the name contains the trimmed search text, ignoring case. An empty search matches all. */

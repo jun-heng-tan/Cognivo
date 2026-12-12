@@ -38,7 +38,7 @@ Skills and source code do not reference these files. The docs may reference each
 | Database deletion | [Database_Deletion_Spec.md](features/Database_Deletion_Spec.md) | [Database_Deletion_Implementation.md](features/Database_Deletion_Implementation.md) |
 | Recovery screen | [Recovery_Spec.md](features/Recovery_Spec.md) | [Recovery_Implementation.md](features/Recovery_Implementation.md) |
 | Diagnostics | [Diagnostics_Spec.md](features/Diagnostics_Spec.md) | [Diagnostics_Implementation.md](features/Diagnostics_Implementation.md) |
-| Projects | [Projects_Spec.md](features/Projects_Spec.md) | Not built yet. Plan: [Projects_Plan.md](features/Projects_Plan.md) |
+| Projects | [Projects_Spec.md](features/Projects_Spec.md) | [Projects_Implementation.md](features/Projects_Implementation.md) |
 
 ## Conventions
 
