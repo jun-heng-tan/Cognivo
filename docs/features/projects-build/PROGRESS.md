@@ -25,7 +25,7 @@ Rules for every subagent prompt: run `graphify query "<question>"` before greppi
 | 2. List UI | done | [phase-2-plan.md](phase-2-plan.md) | (git log: "feat: Projects list UI") | typecheck, lint, 1230 unit tests, projects + keyboard e2e green. |
 | 3. Detail backend | done | [phase-3-plan.md](phase-3-plan.md) | (git log: "feat: Projects detail backend") | typecheck, lint, 1277 tests green; perf All history ~258 ms (budget 1 s), 30 d ~100 ms (budget 200 ms). |
 | 4. Detail UI | done | [phase-4-plan.md](phase-4-plan.md) | (git log: "feat: Projects detail UI") | typecheck, lint, 1323 unit tests, 18 e2e (projects, accessibility, sessions, dashboard) green. |
-| 5. CSV export | not started | phase-5-plan.md | | |
+| 5. CSV export | implementing | [phase-5-plan.md](phase-5-plan.md) | | |
 | 6. Docs close-out | not started | phase-6-plan.md | | |
 | Final review | not started | | | |
 
@@ -74,6 +74,13 @@ Statuses: `not started` → `planning` → `plan approved` → `implementing` �
 | OD37 | 4 | No usage in the range: banner with "Widen to All history", no KPI strip or tabs. | Nothing to show but dashes. |
 | OD38 | 4 | Opening a session from the detail closes the project, so the session's Back returns to the Sessions list, not the project. Accepted for v1. | Sessions owns its Back; a return-to-project would need new navigation state. |
 | OD39 | 4 | The chart's "Other models" series is summed in the renderer, as Overview's Spend by model already does. | Existing precedent; presentation-only grouping. |
+| OD40 | 5 | CSV files are UTF-8 with BOM and CRLF line endings; multi-value cells (task types, tags) are joined with `"; "`. | Excel opens them correctly. |
+| OD41 | 5 | List CSV: 15 columns; detail CSV: 17 columns (one row per session, incl. the four token kinds via new `tokensByKind` on `ProjectSessionRow`). `range_start`/`range_end` on every row. `cost_status` always set (complete, partial_unpriced, partial_incomplete, unpriced, incomplete, pricing_unavailable, no_usage). Dates ISO in UTC. Columns fixed in `Projects_Implementation.md` §3b. | Spec §8; maps cleanly into other tools. |
+| OD42 | 5 | Injection guard on text cells only (`= + - @`, tab, CR), so negative numbers stay numbers. | Spec §8 + CSV injection risk. |
+| OD43 | 5 | The list export uses main's default sort (cost desc), not the on-screen sort; it does respect range and search. | Spec §8 requires range and search only. |
+| OD44 | 5 | Toasts for "Exported" and "Export cancelled"; errors show as an inline Banner (Toast convention). A write failure throws a fixed "Export failed" rather than a typed result. `not_found` on detail re-fetches to show the not-found state. | Toast component rules; keep the contract small. |
+| OD45 | 5 | Save dialog defaults to Downloads; injected like `showFolderDialog`; e2e stubs it via `app.evaluate` (no production test hook). Export logs only `{kind, status}`. | No test-only code paths in production; no user data in logs. |
+| OD46 | 5 | The detail export reuses `projectDetail` as is (incl. skills, ≤ ~258 ms worst case). | No duplicate logic; cost acceptable. |
 
 ## Open issues
 
