@@ -4,10 +4,12 @@ import { PageHeader } from '../../components/layout/PageHeader'
 import { Banner } from '../../components/ui/Banner'
 import { Button } from '../../components/ui/Button'
 import { EmptyState } from '../../components/ui/EmptyState'
+import { Toast } from '../../components/ui/Toast'
 import { ProjectDetail } from './detail/ProjectDetail'
 import type { ProjectSessionsFilter } from './detail/sessionsFilter'
 import { ProjectList } from './ProjectList'
 import { filterProjects, hasUsage, sortProjects } from './rows'
+import { useProjectExport } from './useProjectExport'
 import { useProjectList } from './useProjectList'
 import type { ProjectsStore } from './useProjectsState'
 
@@ -85,6 +87,7 @@ export function Projects({
     () => (data ? sortProjects(filterProjects(data.rows, search), sort) : []),
     [data, search, sort]
   )
+  const exporter = useProjectExport({ savedTitle: 'Exported projects', onNoConsent })
 
   if (enabled && openProject !== null)
     return (
@@ -104,13 +107,26 @@ export function Projects({
       />
     )
 
+  // Only offered when there is a row to export (OD14: no dead control).
+  const canExport = data !== null && data.hasSessions && rows.length > 0
   const header = (
     <PageHeader
       title="Projects"
       description="Where the money and time went on each project, and whether it was worth it."
       actions={actions}
     >
-      {period}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        {period}
+        {canExport ? (
+          <Button
+            onClick={() => exporter.run({ kind: 'list', selection: range, search })}
+            disabled={exporter.exporting}
+            aria-busy={exporter.exporting}
+          >
+            Export CSV
+          </Button>
+        ) : null}
+      </div>
     </PageHeader>
   )
   if (!enabled) return header
@@ -218,7 +234,11 @@ export function Projects({
   return (
     <>
       {header}
+      {exporter.failed ? (
+        <Banner tone="error">The CSV could not be saved. Choose Export CSV to try again.</Banner>
+      ) : null}
       {body}
+      <Toast message={exporter.toast} onDismiss={exporter.dismissToast} />
     </>
   )
 }

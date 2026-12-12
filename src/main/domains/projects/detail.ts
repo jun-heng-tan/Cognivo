@@ -244,7 +244,8 @@ function sessionRow(s: SessionFigures): ProjectSessionRow {
     tags: s.tags,
     rating: s.fact?.rating ?? null,
     cost: costOf(s.totals),
-    tokens: tokensOf(s.totals)
+    tokens: tokensOf(s.totals),
+    tokensByKind: tokensByKind(s.totals)
   }
 }
 

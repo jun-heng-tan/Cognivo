@@ -107,8 +107,7 @@ describe('Projects list', () => {
     expect(onRangeLoaded).toHaveBeenCalledWith(projectPage().range)
     expect(screen.getByRole('heading', { level: 1, name: 'Projects' })).toBeTruthy()
     expect(screen.getByText('period control')).toBeTruthy()
-    // No Export button until CSV export is built.
-    expect(screen.queryByRole('button', { name: /Export/ })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Export CSV' })).toBeTruthy()
   })
 
   it('requests nothing before consent and shows only the header', () => {

@@ -130,6 +130,13 @@ export const projectSessionRow = (extra: Partial<ProjectSessionRow> = {}): Proje
   rating: 4,
   cost: cost(5_000_000),
   tokens: 1_000_000,
+  tokensByKind: {
+    input: 100_000,
+    output: 200_000,
+    cacheRead: 600_000,
+    cacheWrite: 100_000,
+    total: 1_000_000
+  },
   ...extra
 })
 
@@ -741,7 +748,8 @@ export function installApi(status: ConsentState['status'] = 'granted') {
     dashboard: { get: vi.fn().mockResolvedValue({ ok: true, data: fullDashboard() }) },
     projects: {
       list: vi.fn().mockResolvedValue({ ok: true, data: projectPage() }),
-      detail: vi.fn().mockResolvedValue({ ok: false, error: 'not_found' })
+      detail: vi.fn().mockResolvedValue({ ok: false, error: 'not_found' }),
+      export: vi.fn().mockResolvedValue({ ok: true, status: 'cancelled' })
     },
     sessions: {
       list: vi.fn().mockResolvedValue({ ok: true, data: sessionPage() }),

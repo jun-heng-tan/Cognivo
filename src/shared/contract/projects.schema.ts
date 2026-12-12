@@ -11,3 +11,18 @@ export const projectDetailRequestSchema = z.object({
   project: z.string().min(1).max(1000)
 })
 export type ProjectDetailRequest = z.output<typeof projectDetailRequestSchema>
+
+/** projects:export. The list export applies the list's search in main (matchesProjectSearch). */
+export const projectExportRequestSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('list'),
+    selection: dashboardSelectionSchema,
+    search: z.string().max(200)
+  }),
+  z.object({
+    kind: z.literal('detail'),
+    selection: dashboardSelectionSchema,
+    project: z.string().min(1).max(1000)
+  })
+])
+export type ProjectExportRequest = z.output<typeof projectExportRequestSchema>

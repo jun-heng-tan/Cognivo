@@ -1,14 +1,18 @@
 import type { CertaintyLabel, Figure, NullReason } from './common'
 import type { DashboardRangeInfo } from './dashboard'
-import type { ProjectDetailRequest, ProjectListRequest } from './projects.schema'
+import type {
+  ProjectDetailRequest,
+  ProjectExportRequest,
+  ProjectListRequest
+} from './projects.schema'
 
-// projects:export (Phase 5) joins with its handler, because every contract channel must be registered.
 export const projectsChannels = {
   projectsList: 'projects:list',
-  projectsDetail: 'projects:detail'
+  projectsDetail: 'projects:detail',
+  projectsExport: 'projects:export'
 } as const
 
-export type { ProjectDetailRequest, ProjectListRequest }
+export type { ProjectDetailRequest, ProjectExportRequest, ProjectListRequest }
 
 /** 'unknown': named "Unknown" and has a session with no folder. 'unused': no sessions (kept in Labels). */
 export type ProjectKind = 'normal' | 'unknown' | 'unused'
@@ -162,6 +166,8 @@ export interface ProjectSessionRow {
   rating: number | null
   cost: ProjectCost
   tokens: number | null
+  /** In-range tokens by kind (same rollup as tokens); used by the CSV export. */
+  tokensByKind: ProjectTokens
 }
 
 export interface ProjectSkillRow {
@@ -212,9 +218,17 @@ export interface ProjectDetail {
 export type ProjectDetailResult =
   { ok: true; data: ProjectDetail } | { ok: false; error: 'no_consent' | 'not_found' }
 
+/** projects:export. A write failure rejects with the fixed message 'Export failed'. */
+export type ProjectExportResult =
+  | { ok: true; status: 'saved'; path: string }
+  | { ok: true; status: 'cancelled' }
+  | { ok: false; error: 'no_consent' | 'not_found' }
+
 export interface ProjectsApi {
   projects: {
     list: (request: ProjectListRequest) => Promise<ProjectListResult>
     detail: (request: ProjectDetailRequest) => Promise<ProjectDetailResult>
+    /** Builds the CSV in main, asks where to save it, and writes it (PD14). */
+    export: (request: ProjectExportRequest) => Promise<ProjectExportResult>
   }
 }

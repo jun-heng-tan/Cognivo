@@ -26,6 +26,8 @@ import type {
   DashboardSelection,
   ProjectDetailRequest,
   ProjectDetailResult,
+  ProjectExportRequest,
+  ProjectExportResult,
   ProjectListRequest,
   ProjectListResult,
   ImportRunStatus,
@@ -69,7 +71,9 @@ export const ipc = {
     list: (request: ProjectListRequest): Promise<ProjectListResult> =>
       window.api.projects.list(request),
     detail: (request: ProjectDetailRequest): Promise<ProjectDetailResult> =>
-      window.api.projects.detail(request)
+      window.api.projects.detail(request),
+    export: (request: ProjectExportRequest): Promise<ProjectExportResult> =>
+      window.api.projects.export(request)
   },
   bootGet: (): Promise<BootInfo> => window.api.boot.get(),
   diagnostics: {

@@ -7,10 +7,12 @@ import { Button } from '@renderer/components/ui/Button'
 import { EmptyState } from '@renderer/components/ui/EmptyState'
 import { Panel } from '@renderer/components/ui/Panel'
 import { TabPanel, Tabs, type TabItem } from '@renderer/components/ui/Tabs'
+import { Toast } from '@renderer/components/ui/Toast'
 import { formatDate } from '@renderer/lib/format'
 import { partialText } from '../cells'
 import { isPartial } from '../rows'
 import { useProjectDetail } from '../useProjectDetail'
+import { useProjectExport } from '../useProjectExport'
 import type { ProjectDetailTab } from '../useProjectsState'
 import { BreakdownsTab } from './BreakdownsTab'
 import { KpiStrip } from './KpiStrip'
@@ -82,12 +84,36 @@ export function ProjectDetail({
     if (noConsent) onNoConsent?.()
   }, [noConsent, onNoConsent])
 
+  const exporter = useProjectExport({
+    savedTitle: `Exported sessions of “${name}”`,
+    onNoConsent,
+    // The project was renamed or deleted: reload so the page says it no longer exists.
+    onNotFound: retry
+  })
+  // Only offered when the project has usage in the range (OD14: no dead control).
+  const canExport = !notFound && data !== null && data.headline !== null
+
   const header = (
     <>
       <BackButton to="Projects" onClick={onBack} />
       <PageHeader title={name} description={data ? metaLine(data) : undefined} actions={actions}>
-        {period}
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          {period}
+          {canExport ? (
+            <Button
+              onClick={() => exporter.run({ kind: 'detail', selection: range, project: name })}
+              disabled={exporter.exporting}
+              aria-busy={exporter.exporting}
+            >
+              Export CSV
+            </Button>
+          ) : null}
+        </div>
       </PageHeader>
+      {exporter.failed ? (
+        <Banner tone="error">The CSV could not be saved. Choose Export CSV to try again.</Banner>
+      ) : null}
+      <Toast message={exporter.toast} onDismiss={exporter.dismissToast} />
     </>
   )
 

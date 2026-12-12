@@ -12,6 +12,7 @@ import {
 import { logWriteSchema } from '../../src/shared/contract/log.schema'
 import {
   projectDetailRequestSchema,
+  projectExportRequestSchema,
   projectListRequestSchema
 } from '../../src/shared/contract/projects.schema'
 import {
@@ -32,6 +33,7 @@ import type {
   LabelUpdate,
   LogWriteRequest,
   ProjectDetailRequest,
+  ProjectExportRequest,
   ProjectListRequest,
   SessionListQuery,
   TranscriptFindQuery,
@@ -52,6 +54,7 @@ describe('schema and contract types agree', () => {
     expectTypeOf<DashboardSelection>().toEqualTypeOf<z.input<typeof dashboardSelectionSchema>>()
     expectTypeOf<ProjectListRequest>().toEqualTypeOf<z.input<typeof projectListRequestSchema>>()
     expectTypeOf<ProjectDetailRequest>().toEqualTypeOf<z.input<typeof projectDetailRequestSchema>>()
+    expectTypeOf<ProjectExportRequest>().toEqualTypeOf<z.input<typeof projectExportRequestSchema>>()
     expectTypeOf<TurnFilters>().toEqualTypeOf<z.output<typeof turnFiltersSchema>>()
     expectTypeOf<TranscriptTurnsQuery>().toEqualTypeOf<
       z.output<typeof transcriptTurnsQuerySchema>
@@ -66,6 +69,7 @@ describe('schema and contract types agree', () => {
     expectTypeOf<Parameters<Api['dashboard']['get']>[0]>().toEqualTypeOf<DashboardSelection>()
     expectTypeOf<Parameters<Api['projects']['list']>[0]>().toEqualTypeOf<ProjectListRequest>()
     expectTypeOf<Parameters<Api['projects']['detail']>[0]>().toEqualTypeOf<ProjectDetailRequest>()
+    expectTypeOf<Parameters<Api['projects']['export']>[0]>().toEqualTypeOf<ProjectExportRequest>()
     // The log request is filter-not-reject, so the schema accepts anything the Api type allows.
     expectTypeOf<LogWriteRequest>().toExtend<z.input<typeof logWriteSchema>>()
   })
@@ -171,6 +175,26 @@ describe('schemas', () => {
     expect(
       projectDetailRequestSchema.parse({ selection: { range: 'all' }, project: 'App', extra: 1 })
     ).toEqual({ selection: { range: 'all' }, project: 'App' })
+  })
+
+  it('needs a kind, a selection and the field of its kind in a projects export request', () => {
+    const ok = (v: unknown): boolean => projectExportRequestSchema.safeParse(v).success
+    expect(ok({ selection: { range: '7d' }, search: '' })).toBe(false)
+    expect(ok({ kind: 'csv', selection: { range: '7d' }, search: '' })).toBe(false)
+    expect(ok({ kind: 'list', selection: { range: '7d' } })).toBe(false)
+    expect(ok({ kind: 'list', selection: { range: '90d' }, search: '' })).toBe(false)
+    expect(ok({ kind: 'list', selection: { range: '7d' }, search: 'x'.repeat(201) })).toBe(false)
+    expect(ok({ kind: 'list', selection: { range: '7d' }, search: 'x'.repeat(200) })).toBe(true)
+    expect(ok({ kind: 'detail', selection: { range: '7d' }, project: '' })).toBe(false)
+    expect(ok({ kind: 'detail', selection: { range: '7d' }, search: 'a' })).toBe(false)
+    expect(
+      projectExportRequestSchema.parse({
+        kind: 'detail',
+        selection: { range: 'all' },
+        project: 'App',
+        search: 'ignored'
+      })
+    ).toEqual({ kind: 'detail', selection: { range: 'all' }, project: 'App' })
   })
 
   it('drops bad log fields but rejects too many fields', () => {

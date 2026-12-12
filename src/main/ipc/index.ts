@@ -2,7 +2,9 @@ import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } f
 import type { BootInfo } from '@shared/ipc-contract'
 import { code } from '@shared/log-types'
 import type Database from 'better-sqlite3'
+import { writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
+import { join } from 'node:path'
 import type { SettingsStore } from '@main/domains/settings/settings-store'
 import type { PricingService } from '@main/domains/pricing/service'
 import type { SourcesDeps } from '@main/domains/sources/operations'
@@ -139,6 +141,17 @@ async function showFolderDialog(): Promise<string | null> {
   return r.canceled || r.filePaths.length === 0 ? null : (r.filePaths[0] ?? null)
 }
 
+/** The CSV save dialog, in Downloads. Reads dialog.showSaveDialog at call time (e2e replaces it). */
+async function showSaveDialog(defaultFileName: string): Promise<string | null> {
+  const win = BrowserWindow.getFocusedWindow()
+  const options = {
+    defaultPath: join(app.getPath('downloads'), defaultFileName),
+    filters: [{ name: 'CSV', extensions: ['csv'] }]
+  }
+  const r = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options)
+  return r.canceled || !r.filePath ? null : r.filePath
+}
+
 /** The full channel set for a normal boot: one registrar per feature, each fed what it needs. */
 export function registerIpc({
   settings,
@@ -159,7 +172,11 @@ export function registerIpc({
   registerLeaveGuardHandlers(handle, unsavedGuard)
   registerImportHandlers(handle, runner, settings)
   registerDashboardHandlers(handle, { settings, readDb, pricing: pricingService })
-  registerProjectsHandlers(handle, { settings, readDb })
+  registerProjectsHandlers(handle, {
+    settings,
+    readDb,
+    exportDeps: { showSaveDialog, writeFile: (path, data) => writeFile(path, data, 'utf8') }
+  })
   registerSessionsHandlers(handle, { settings, readDb, db, getSources }, log)
   registerTranscriptHandlers(handle, {
     db: readDb,

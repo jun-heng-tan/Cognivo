@@ -15,7 +15,7 @@ vi.mock('electron', () => ({
     relaunch: vi.fn()
   },
   BrowserWindow: { getFocusedWindow: () => null },
-  dialog: { showOpenDialog: vi.fn() },
+  dialog: { showOpenDialog: vi.fn(), showSaveDialog: vi.fn() },
   shell: { openPath: vi.fn() },
   ipcMain: {
     handle: (channel: string, listener: Listener) => {
@@ -51,6 +51,7 @@ const DB_CHANNELS = [
   IPC_CHANNELS.dashboardGet,
   IPC_CHANNELS.projectsList,
   IPC_CHANNELS.projectsDetail,
+  IPC_CHANNELS.projectsExport,
   IPC_CHANNELS.sessionsList,
   IPC_CHANNELS.sessionsGet,
   IPC_CHANNELS.sessionsCalls,

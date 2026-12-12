@@ -25,7 +25,7 @@ Rules for every subagent prompt: run `graphify query "<question>"` before greppi
 | 2. List UI | done | [phase-2-plan.md](phase-2-plan.md) | (git log: "feat: Projects list UI") | typecheck, lint, 1230 unit tests, projects + keyboard e2e green. |
 | 3. Detail backend | done | [phase-3-plan.md](phase-3-plan.md) | (git log: "feat: Projects detail backend") | typecheck, lint, 1277 tests green; perf All history ~258 ms (budget 1 s), 30 d ~100 ms (budget 200 ms). |
 | 4. Detail UI | done | [phase-4-plan.md](phase-4-plan.md) | (git log: "feat: Projects detail UI") | typecheck, lint, 1323 unit tests, 18 e2e (projects, accessibility, sessions, dashboard) green. |
-| 5. CSV export | implementing | [phase-5-plan.md](phase-5-plan.md) | | |
+| 5. CSV export | done | [phase-5-plan.md](phase-5-plan.md) | (git log: "feat: Projects CSV export") | typecheck, lint, 1359 unit tests (exit 1 only from OI3), 3 projects e2e green. |
 | 6. Docs close-out | not started | phase-6-plan.md | | |
 | Final review | not started | | | |
 

@@ -235,15 +235,18 @@ async function showSaveDialog(defaultFileName: string): Promise<string | null> {
 
 ## 8. Steps
 
-- [ ] 1. Contract types only (no channel yet, OD9): `projectExportRequestSchema` + type, `ProjectExportResult`, `ProjectSessionRow.tokensByKind`; `sessionRow` field (`detail.ts:237`); `test-api.ts` factory field. Typecheck passes.
-- [ ] 2. `csv.ts` (formatters, guard, quoting, `toCsv`, columns, `listCsv`, `detailCsv`) + `csv.test.ts` pure cases. Typecheck passes, test green.
-- [ ] 3. `export.ts` (`parseProjectExportRequest`, `exportFileName`, `exportProjects`) + `export.test.ts`. Then, in one change: `projectsExport` channel + `ProjectsApi.projects.export`, `ProjectsIpcDeps.exportDeps`, handler in `ipc/projects.ts`, `showSaveDialog` + wiring in `ipc/index.ts`, preload, `lib/ipc.ts`, `test-api.ts` `export` stub, register test (`DB_CHANNELS`, electron mock). Typecheck passes, backend IPC tests green.
-- [ ] 4. DB-backed `csv.test.ts` cases (equal to page, `SECRET_` privacy, search) and contract-schema cases. Typecheck passes, tests green.
-- [ ] 5. `useProjectExport.ts`; list Export button, Toast, error banner in `Projects.tsx`. Typecheck passes.
-- [ ] 6. Detail Export button, Toast, banner, `not_found` → `retry` in `ProjectDetail.tsx`. Typecheck passes.
-- [ ] 7. `ProjectExport.test.tsx` (list + detail). Typecheck, lint, frontend tests green.
-- [ ] 8. e2e `projects-export.spec.ts` (`npm run build` first). Typecheck passes, spec green.
-- [ ] 9. `Projects_Implementation.md` (§2, §3b, §6, §7). `npm run typecheck`, `npm run lint`, `npm run test`, `graphify update .`.
+- [x] 1. Contract types only (no channel yet, OD9): `projectExportRequestSchema` + type, `ProjectExportResult`, `ProjectSessionRow.tokensByKind`; `sessionRow` field (`detail.ts:237`); `test-api.ts` factory field. Typecheck passes.
+  - Note: `tests/backend/domains/projects/detail.test.ts` session-row `toEqual` updated with the new field.
+- [x] 2. `csv.ts` (formatters, guard, quoting, `toCsv`, columns, `listCsv`, `detailCsv`) + `csv.test.ts` pure cases. Typecheck passes, test green.
+- [x] 3. `export.ts` (`parseProjectExportRequest`, `exportFileName`, `exportProjects`) + `export.test.ts`. Then, in one change: `projectsExport` channel + `ProjectsApi.projects.export`, `ProjectsIpcDeps.exportDeps`, handler in `ipc/projects.ts`, `showSaveDialog` + wiring in `ipc/index.ts`, preload, `lib/ipc.ts`, `test-api.ts` `export` stub, register test (`DB_CHANNELS`, electron mock). Typecheck passes, backend IPC tests green.
+  - Note: file-name date uses `formatYmd` (zero-padded), not `ymdKey`. `tests/shared/contract.test.ts` channel count 49 → 50. Invalid-input and parse cases live in `export.test.ts`.
+- [x] 4. DB-backed `csv.test.ts` cases (equal to page, `SECRET_` privacy, search) and contract-schema cases. Typecheck passes, tests green.
+- [x] 5. `useProjectExport.ts`; list Export button, Toast, error banner in `Projects.tsx`. Typecheck passes.
+  - Note: the Phase 2 assertion "no Export button" in `Projects.test.tsx` now expects the button.
+- [x] 6. Detail Export button, Toast, banner, `not_found` → `retry` in `ProjectDetail.tsx`. Typecheck passes.
+- [x] 7. `ProjectExport.test.tsx` (list + detail). Typecheck, lint, frontend tests green.
+- [x] 8. e2e `projects-export.spec.ts` (`npm run build` first). Typecheck passes, spec green.
+- [x] 9. `Projects_Implementation.md` (§2, §3b, §6, §7). `npm run typecheck`, `npm run lint`, `npm run test`, `graphify update .`.
 
 ## 9. Open questions (with recommendation)
 

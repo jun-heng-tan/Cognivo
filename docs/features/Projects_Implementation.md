@@ -2,7 +2,7 @@
 
 Scope: what the code in this repo does today. Every statement is backed by a file listed in [Source map](#6-source-map). The spec ([Projects_Spec.md](Projects_Spec.md)) states intent and the plan ([Projects_Plan.md](Projects_Plan.md)) the build order; where the code differs, the code is described.
 
-Status: **Phase 4** (list backend, list UI, detail backend, detail UI). CSV export (Phase 5) is not built yet.
+Status: **Phase 5** (list backend, list UI, detail backend, detail UI, CSV export).
 
 ## 1. Summary
 
@@ -27,6 +27,13 @@ Channel `projects:list` (`src/shared/contract/projects.ts`, schema in `projects.
 - **Result:** `{ ok: true, data: ProjectDetail }`, `{ ok: false, error: 'no_consent' }` or `{ ok: false, error: 'not_found' }`.
 - **Order of checks:** consent, then validation (invalid input throws `Invalid projects request`), then the name. Registered with `{ db: true }`.
 - **`not_found`:** no project has the name, compared ignoring case against every label (kept ones included) and the folder names of unlabelled sessions (`projectIndex`). So a project renamed or deleted in Labels while its detail is open gives `not_found` (PD7). An unused project is found: `kind: 'unused'`, `headline: null`, empty sections.
+
+### `projects:export`
+
+- **Request:** `{ kind: 'list', selection, search }` (search at most 200 characters, the search box's limit) or `{ kind: 'detail', selection, project }` (`projectExportRequestSchema`, a union on `kind`). Same range rules as the list.
+- **Result:** `{ ok: true, status: 'saved', path }`, `{ ok: true, status: 'cancelled' }`, `{ ok: false, error: 'no_consent' }` or `{ ok: false, error: 'not_found' }` (detail only).
+- **Order:** consent, then validation (invalid input throws `Invalid projects request`), then the figures are read and the CSV is built (`not_found` returns without a dialog), then the save dialog, then the write. Every database read happens before the first `await`, so the `{ db: true }` reset guard covers it. A failed write rejects with the fixed message `Export failed` (no path or OS text crosses IPC).
+- **Dialog:** `showSaveDialog` in `src/main/ipc/index.ts` (default folder Downloads, CSV filter) is injected through `ProjectsIpcDeps.exportDeps` with `writeFile` (`fs/promises`, UTF-8), like the Sources folder dialog. It reads `dialog.showSaveDialog` at call time, so the e2e spec replaces it through `app.evaluate`.
 
 ## 3. List metrics
 
@@ -72,12 +79,75 @@ Sessions: the project's sessions **with usage in the range** feed every section,
 | `skills` (PD13) | Top 5 by uses, then attributed cost, then name. Attribution (`attributeSkills`) runs over each **whole** session (a run's parent call may be outside the range); then only responses whose rollup hour (`hourOf`) is in the range count, and calls made by them. `uses` = Skill calls, names merged per session with `matchCalledSkills` against that session's attributed skills. `sessions` = sessions that called or were attributed it. `cost` = `costFigure` of its in-range responses (subagents included), or null with `no_responses` when only called. |
 | `subagents` | Runs with at least one in-range response, counted per `agent_type` (null kept as its own row). Runs highest first, then type, null last. |
 
+## 3b. CSV export
+
+The files format the same `listProjects` and `projectDetail` results as the page (`src/main/domains/projects/csv.ts`), so every number equals the page. No conversation text: only the session title and project, task, task type and tag names (spec §3).
+
+**Rules for every column**
+
+- Unknown values are **empty cells, never 0**. A list row without usage in the range has every figure empty.
+- `cost_usd` and `previous_cost_usd`: exact USD from integer micro-dollars (`12.3456`, `0.000001`, `0`), trailing zeros trimmed, no `$`, no separators.
+- Dates: ISO 8601 UTC with milliseconds and `Z` (`2026-10-30T17:00:00.000Z`).
+- Token counts, sessions, days and ratings: integers.
+- `cost_status` (always filled): `complete`, `partial_unpriced`, `partial_incomplete` (a value that leaves out some messages), `unpriced`, `incomplete`, `pricing_unavailable` (no value), `no_usage` (no usage in the range).
+- `task_types` and `tags`: names joined with `; `.
+
+**List file:** one row per project matching the search (`matchesProjectSearch`), in main's order (cost highest first), whatever the on-screen sort.
+
+| # | Column | Source (`ProjectRow`) | Empty when |
+|---|---|---|---|
+| 1 | `project` | `name` | never |
+| 2 | `project_kind` | `kind` (`normal`, `unknown`, `unused`) | never |
+| 3 | `cost_usd` | `cost.microUsd` | no usage, or cost not available |
+| 4 | `cost_status` | `cost` | never |
+| 5 | `cost_change_pct` | `change.value × 100`, one decimal (`23.4`, `-8.1`) | no usage, or change hidden |
+| 6 | `cost_change_status` | `change.reason` (`all_time`, `no_previous`, `partial`); `no_usage` without usage | the change is shown |
+| 7 | `previous_cost_usd` | `change.previousMicroUsd` | All history, nothing priced, no usage |
+| 8 | `tokens_total` | `tokens` | no usage, or a token kind unknown |
+| 9 | `sessions` | `sessions` | no usage |
+| 10 | `active_days` | `activeDays` | no usage |
+| 11 | `last_activity` | `lastActivity` (whatever the range) | never had usage |
+| 12 | `avg_rating` | `rating.avg`, two decimals at most | no usage, or none rated |
+| 13 | `rated_sessions` | `rating.rated` | no usage |
+| 14 | `range_start` | `range.fromIso` | All history |
+| 15 | `range_end` | `range.toIso` | never |
+
+**Detail file:** one row per session of the project with usage in the range (`ProjectDetail.sessions`, newest start first), with its in-range figures (PD10).
+
+| # | Column | Source (`ProjectSessionRow`) | Empty when |
+|---|---|---|---|
+| 1 | `session_id` | `sessionId` | never |
+| 2 | `started_at` | `startedAt` | unknown |
+| 3 | `title` | `title` (the user's title, else Claude Code's ai-title) | none |
+| 4 | `project` | the project's name | never |
+| 5 | `task` | `task` | none |
+| 6 | `task_types` | `taskTypes` | none |
+| 7 | `tags` | `tags` | none |
+| 8 | `rating` | `rating` (1 to 5) | not rated |
+| 9 | `cost_usd` | `cost.microUsd` | cost not available |
+| 10 | `cost_status` | `cost` | never |
+| 11 | `tokens_total` | `tokens` | a token kind unknown |
+| 12–15 | `input_tokens`, `output_tokens`, `cache_read_tokens`, `cache_write_tokens` | `tokensByKind` | that kind unknown |
+| 16 | `range_start` | `range.fromIso` | All history |
+| 17 | `range_end` | `range.toIso` | never |
+
+Project-level figures that are not per session (error rate, cost per active hour, cost per 100 lines) are not in the detail file.
+
+**File format**
+
+- UTF-8 with a BOM (so Excel reads non-ASCII names), CRLF line endings, the last record also ends with CRLF, header always present.
+- RFC 4180 quoting: a cell with `"`, `,`, CR or LF, or leading or trailing whitespace is quoted, inner quotes doubled.
+- CSV injection guard: a **text** cell starting with `=`, `+`, `-`, `@`, tab or CR gets a leading `'`. Number cells are not guarded, so `-8.1` stays a number.
+- Default name (local today in main's zone): `cognivo-projects-<range>-<YYYY-MM-DD>.csv` or `cognivo-project-<name>-<range>-<YYYY-MM-DD>.csv`. `<range>` is `today`, `7-days`, `30-days`, `all-history` or `<from>-to-<to>`; `<name>` keeps `[A-Za-z0-9._-]`, other runs become `-`, at most 60 characters, `project` when nothing is left.
+
+**UI:** `useProjectExport` runs the export. Saved: toast "Exported projects" or "Exported sessions of “name”" with "Saved as <file name>". Cancelled: toast "Export cancelled" / "No file was saved.". A failure: an inline error banner "The CSV could not be saved. Choose Export CSV to try again." (errors are not toasts). `no_consent` calls the page's consent handler.
+
 ## 4. List UI
 
 - **Route and state.** Sidebar item **Projects** in the See group after Sessions (`app/nav.ts`). Shell owns `useProjectsState` (sort, search, open project; in memory), so leaving the page and coming back keeps sort and search. The sidebar item closes an open project, as Sessions does.
 - **Range.** The page uses the Overview's range and the same `PeriodControl` instance config (PD2): changing it on either page changes both, and it is saved like the Overview's. Each page reports the span main resolved (`onRangeLoaded`) for the label beside the chips and the calendar's first day.
 - **Fetch.** `useProjectList(range, refreshKey, enabled)` calls `projects:list`; it refetches when the range changes, after a sync (`refreshKey`), on Try again, and on every return to the page. The last list stays on screen while the next loads.
-- **Sort and search (renderer only, PD15).** Search keeps names containing the trimmed text, ignoring case (`matchesProjectSearch` in `src/shared/projects.ts`, so the export in Phase 5 uses the same rule). Every column sorts; the default is cost, highest first. Missing values sort last in both directions: rows with the value, then rows with usage but no value (cost not available, change hidden, none rated), then rows without usage. Ties go by name. The first click on a column sorts ascending (DataTable rule).
+- **Sort and search (renderer only, PD15).** Search keeps names containing the trimmed text, ignoring case (`matchesProjectSearch` in `src/shared/projects.ts`, so the CSV export uses the same rule). Every column sorts; the default is cost, highest first. Missing values sort last in both directions: rows with the value, then rows with usage but no value (cost not available, change hidden, none rated), then rows without usage. Ties go by name. The first click on a column sorts ascending (DataTable rule).
 - **Cells.**
   - Project: the name, with a dashed **Unknown folder** or **Unused** badge (native `title` explains it).
   - Cost: `Money` (Estimated mark); a partial cost adds a **partial** tag whose tooltip names the unpriced or incomplete responses left out; a null cost shows "Not available" and the reason.
@@ -89,7 +159,7 @@ Sessions: the project's sessions **with usage in the range** feed every section,
   - Tooltips use the shared `Tooltip` (focusable trigger), so the reasons are reachable by keyboard.
 - **Opening a row.** Click or Enter opens the project's detail (by name, section 4a). **← Back to Projects** returns focus to the list `h1` with range, sort and search unchanged.
 - **States.** Before consent: header only, nothing requested. No consent from main: info banner. Failure: error banner with Try again (data kept on a failed refresh). `hasSessions` false: "No sessions yet" with **Open Sources & sync**. No row with usage: info banner "No usage in this period." with **Widen to All history** (sets the shared range to All history), or "No usage recorded yet." when the range is already All history. Search with no match: "No project matches …" with **Clear search**.
-- **No Export button** until Phase 5.
+- **Export CSV** (secondary button beside the period control, shown only when the filtered list has rows) exports the range and the current search (§3b).
 
 ## 4a. Detail UI
 
@@ -104,7 +174,7 @@ Sessions: the project's sessions **with usage in the range** feed every section,
   - **Skills & subagents:** *Skills* (top 5 by uses, attributed cost or "Not available · No responses attributed"), read-only (PD8). *Subagents*: type ("Unknown type" when null) and runs.
 - **To Sessions (PD9).** A task, task type or tag row (click or Enter) calls Shell's `openSessionsFiltered`, which closes the project and sets **every** Sessions filter: `projects: [name]`, the value in `tasks` / `taskTypes` / `tags`, the others empty, no model or rating filter, an empty search (sort kept), and `from`/`to` = the range's first and last local day in main's time zone (`rangeDays`; none for All history). Sessions filters by start date, so its counts can differ slightly at the range edges (the page says so). A project name over 200 characters cannot be used as a Sessions filter, so its rows do not open and a note says why. A top-session or session row calls `openSessionFromProject`, which closes the project and opens that session; its Back goes to the Sessions list.
 - **States.** Loading ("Loading the project"); error with Try again (figures kept on a failed refresh); no consent (info banner). **`not_found`**: "This project no longer exists" / "It was renamed or deleted in Settings → Labels." with **Back to Projects**. **Unused** (OD28): "No sessions use this project yet" with how to use it. **No usage in the range**: "No usage in this period." with **Widen to All history** ("No usage recorded yet." for All history); no KPI or tabs.
-- **No Export button** until Phase 5.
+- **Export CSV** (beside the period control, shown only when the project has usage in the range) exports one row per session (§3b). `not_found` reloads the detail, which then says the project no longer exists.
 
 ## 5. Notes
 
@@ -130,8 +200,12 @@ Sessions: the project's sessions **with usage in the range** feed every section,
 | `src/main/domains/projects/list.ts` | `parseProjectListRequest`, `listProjects`, `getProjectList`. |
 | `src/main/domains/projects/detail.ts` | `parseProjectDetailRequest`, `projectDetail`, `getProjectDetail`, and the pure figures (`cacheHitRate`, `unitCost`, `breakdown`, `topSessions`). |
 | `src/main/domains/dashboard/range.ts` | `resolveBounds`, `rangeInfo`, `previousPeriod`, `costReason`, buckets. |
-| `src/main/ipc/projects.ts` | `registerProjectsHandlers`. |
-| `src/preload/index.ts`, `src/renderer/src/lib/ipc.ts` | `projects.list`, `projects.detail`. |
+| `src/main/domains/projects/csv.ts` | CSV columns, formats, quoting, injection guard, `listCsv`, `detailCsv` (pure). |
+| `src/main/domains/projects/export.ts` | `parseProjectExportRequest`, `exportFileName`, `exportProjects` (consent, figures, dialog, write). |
+| `src/main/ipc/projects.ts` | `registerProjectsHandlers` (list, detail, export). |
+| `src/main/ipc/index.ts` | `showSaveDialog` (the injected save dialog). |
+| `src/preload/index.ts`, `src/renderer/src/lib/ipc.ts` | `projects.list`, `projects.detail`, `projects.export`. |
+| `src/renderer/src/features/projects/useProjectExport.ts` | Export call, toasts, failure state. |
 | `src/shared/projects.ts` | `matchesProjectSearch` (search rule shared with the export). |
 | `src/renderer/src/app/nav.ts`, `app/Shell.tsx`, `app/ranges.ts` (`selectionKey`) | Route, shared range and `PeriodControl`, `onRangeLoaded`, state owner. |
 | `src/renderer/src/features/projects/useProjectsState.ts`, `useProjectList.ts` | Page state; fetch. |
@@ -163,4 +237,8 @@ Sessions: the project's sessions **with usage in the range** feed every section,
 | `tests/frontend/components/charts/StackedBarChart.test.tsx`, `tests/frontend/app/rangeDays.test.tsx`, `tests/frontend/components/ui/Figure.test.tsx`, `KpiCard.test.tsx` | Chart marks, tooltip, keyboard, legend, table; days in main's zone; rating format; five-up grid. |
 | `tests/e2e/projects/projects-detail.spec.ts` | Real history: set a task, open the project, every tab, None not openable, task → Sessions with Project, Task and Date chips and one session, sort and search kept after Sessions and after Back, a session row opens it, no console errors, no `SECRET_`. |
 | `tests/e2e/accessibility/keyboard.spec.ts` | Keyboard only: open a project, reach and switch tabs (Arrow, Home, End), open a session with Enter. |
+| `tests/backend/domains/projects/csv.test.ts` | Header order, quoting round trip, injection guard (numbers unguarded), empty not 0, every `cost_status`, USD, ISO dates, integer tokens, search, numbers equal the list and the detail on stored sessions, privacy (`SECRET_`). |
+| `tests/backend/domains/projects/export.test.ts` | Saved (file equals the CSV, default name), cancelled, `not_found` without dialog, consent first, invalid input, write failure, custom range clamp, file names per range and time zone, safe names. |
+| `tests/frontend/features/projects/ProjectExport.test.tsx` | List and detail Export requests, saved and cancelled toasts, inline error, consent, busy state, hidden when nothing to export, `not_found` reloads to the not-found state. |
+| `tests/e2e/projects/projects-export.spec.ts` | Real history with a stubbed save dialog: list export respects the search, detail export has one row per session, cancel writes nothing, no `SECRET_`, no console errors. |
 | `tests/e2e/projects/projects-list.spec.ts` | Rows from real history, cost equals Overview's Spend by project, empty range and Widen, search, open and Back, keyboard Enter, no console errors, no `SECRET_`. |

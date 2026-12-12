@@ -582,7 +582,8 @@ describe('sessions and top sessions', () => {
       tags: ['a', 'b'],
       rating: 4,
       cost: { microUsd: 5, label: 'estimated', unpricedCount: 0, incompleteCount: 0 },
-      tokens: 55
+      tokens: 55,
+      tokensByKind: { input: 10, output: 5, cacheRead: 30, cacheWrite: 10, total: 55 }
     })
     expect(rows[0]).toMatchObject({ title: 'AI title', tokens: null, task: null, tags: [] })
   })

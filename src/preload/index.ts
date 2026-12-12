@@ -21,7 +21,8 @@ const api: Api = {
   },
   projects: {
     list: (request) => ipcRenderer.invoke(IPC_CHANNELS.projectsList, request),
-    detail: (request) => ipcRenderer.invoke(IPC_CHANNELS.projectsDetail, request)
+    detail: (request) => ipcRenderer.invoke(IPC_CHANNELS.projectsDetail, request),
+    export: (request) => ipcRenderer.invoke(IPC_CHANNELS.projectsExport, request)
   },
   boot: {
     get: () => ipcRenderer.invoke(IPC_CHANNELS.appBoot)
