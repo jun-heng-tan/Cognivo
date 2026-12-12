@@ -26,7 +26,7 @@ Rules for every subagent prompt: run `graphify query "<question>"` before greppi
 | 3. Detail backend | done | [phase-3-plan.md](phase-3-plan.md) | (git log: "feat: Projects detail backend") | typecheck, lint, 1277 tests green; perf All history ~258 ms (budget 1 s), 30 d ~100 ms (budget 200 ms). |
 | 4. Detail UI | done | [phase-4-plan.md](phase-4-plan.md) | (git log: "feat: Projects detail UI") | typecheck, lint, 1323 unit tests, 18 e2e (projects, accessibility, sessions, dashboard) green. |
 | 5. CSV export | done | [phase-5-plan.md](phase-5-plan.md) | (git log: "feat: Projects CSV export") | typecheck, lint, 1359 unit tests (exit 1 only from OI3), 3 projects e2e green. |
-| 6. Docs close-out | not started | phase-6-plan.md | | |
+| 6. Docs close-out | implementing | [phase-6-plan.md](phase-6-plan.md) | | |
 | Final review | not started | | | |
 
 Statuses: `not started` → `planning` → `plan approved` → `implementing` → `verifying` → `done`.
@@ -81,6 +81,9 @@ Statuses: `not started` → `planning` → `plan approved` → `implementing` �
 | OD44 | 5 | Toasts for "Exported" and "Export cancelled"; errors show as an inline Banner (Toast convention). A write failure throws a fixed "Export failed" rather than a typed result. `not_found` on detail re-fetches to show the not-found state. | Toast component rules; keep the contract small. |
 | OD45 | 5 | Save dialog defaults to Downloads; injected like `showFolderDialog`; e2e stubs it via `app.evaluate` (no production test hook). Export logs only `{kind, status}`. | No test-only code paths in production; no user data in logs. |
 | OD46 | 5 | The detail export reuses `projectDetail` as is (incl. skills, ≤ ~258 ms worst case). | No duplicate logic; cost acceptable. |
+| OD47 | 6 | Acceptance criterion 2 is met by cost per project and sessions/tokens summing to the Overview totals (Overview has no per-project tokens or sessions); a token-sum assertion is added to `list.test.ts` and the criterion reworded. | Overview cannot show per-project tokens to compare. |
+| OD48 | 6 | The detail CSV stays one row per session; project-level rates (error rate, cache hit rate, cost per active hour, per 100 lines) are not in it. Spec §8 is reworded to say so. | Per-session rows can't carry project-level rates without repeating them. **Flag to user.** |
+| OD49 | 6 | PD/OD ids cited in code comments and test names are kept; `Projects_Implementation.md` gets a Decision index defining every PD and OD id, since the plan and ledger are deleted after the final review. Spec drops the ids. README links spec + implementation only. | Comments stay traceable after the plan is deleted. |
 
 ## Open issues
 
