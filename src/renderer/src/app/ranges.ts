@@ -45,3 +45,8 @@ export function saveRange(selection: DashboardSelection): void {
     /* storage unavailable */
   }
 }
+
+/** A stable key for a selection, for refetching when it changes. */
+export function selectionKey(s: DashboardSelection): string {
+  return s.range === 'custom' ? `custom:${s.from}:${s.to}` : s.range
+}

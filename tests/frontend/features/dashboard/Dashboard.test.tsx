@@ -152,11 +152,11 @@ describe('dashboard', () => {
 })
 
 describe('overview layout', () => {
-  it('shows the sidebar with Overview, Sessions and the settings pages, the page header and the real ranges', async () => {
+  it('shows the sidebar with Overview, Sessions, Projects and the settings pages, the page header and the real ranges', async () => {
     render(<App />)
     await screen.findByRole('heading', { name: 'Spend per day' })
     const nav = screen.getByRole('navigation', { name: 'Main' })
-    expect(within(nav).getAllByRole('button')).toHaveLength(7)
+    expect(within(nav).getAllByRole('button')).toHaveLength(8)
     expect(within(nav).getByRole('button', { name: 'Overview' }).getAttribute('aria-current')).toBe(
       'page'
     )

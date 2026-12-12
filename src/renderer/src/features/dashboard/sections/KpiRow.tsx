@@ -1,7 +1,7 @@
 import type { DashboardData } from '@shared/ipc-contract'
 import { KpiCard, KpiGrid } from '@renderer/components/ui/KpiCard'
 import { reasonText } from '@renderer/lib/format'
-import { plural } from './Money'
+import { plural } from './plural'
 
 export function KpiRow({ data }: { data: DashboardData }): React.JSX.Element {
   const { spend, sessions, projects, toolErrorRate } = data.headline

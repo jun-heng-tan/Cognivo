@@ -5,6 +5,8 @@ import type {
   ConsentState,
   LabelSummary,
   LeaveKind,
+  ProjectListPage,
+  ProjectRow,
   SessionCard,
   SessionDetail,
   SessionListPage,
@@ -72,6 +74,40 @@ export const sessionPage = (extra: Partial<SessionListPage> = {}): SessionListPa
     ...extra
   }
 }
+
+/** A project with usage in the range: complete cost, +23% on the previous period, 3 of 5 rated. */
+export const projectRow = (extra: Partial<ProjectRow> = {}): ProjectRow => ({
+  name: 'payments-api',
+  kind: 'normal',
+  cost: { microUsd: 12_340_000, label: 'estimated', unpricedCount: 0, incompleteCount: 0 },
+  change: { value: 0.23, previousMicroUsd: 10_030_000 },
+  tokens: 2_600_000,
+  sessions: 5,
+  activeDays: 3,
+  lastActivity: '2026-10-30T15:00:00.000Z',
+  rating: { avg: 4.2, rated: 3, of: 5 },
+  ...extra
+})
+
+/** A project with no usage in the range: every figure null; last activity whatever the range. */
+export const idleProjectRow = (extra: Partial<ProjectRow> = {}): ProjectRow =>
+  projectRow({
+    cost: null,
+    change: null,
+    tokens: null,
+    sessions: null,
+    activeDays: null,
+    rating: null,
+    lastActivity: null,
+    ...extra
+  })
+
+export const projectPage = (extra: Partial<ProjectListPage> = {}): ProjectListPage => ({
+  range: fullDashboard().range,
+  hasSessions: true,
+  rows: [projectRow()],
+  ...extra
+})
 
 export const labelSummary = (extra: Partial<LabelSummary> = {}): LabelSummary => ({
   project: [
@@ -502,6 +538,7 @@ export function installApi(status: ConsentState['status'] = 'granted') {
       recalculate: vi.fn().mockResolvedValue({ ok: false, code: 'not_stale' })
     },
     dashboard: { get: vi.fn().mockResolvedValue({ ok: true, data: fullDashboard() }) },
+    projects: { list: vi.fn().mockResolvedValue({ ok: true, data: projectPage() }) },
     sessions: {
       list: vi.fn().mockResolvedValue({ ok: true, data: sessionPage() }),
       get: vi.fn().mockResolvedValue({ ok: true, data: sessionDetail() }),

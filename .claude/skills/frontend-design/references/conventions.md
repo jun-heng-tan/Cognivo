@@ -131,7 +131,7 @@ Run this before calling a UI change done. Every item must be true.
 - [ ] A missing value shows "Not available" with a reason, never `0`.
 - [ ] Colour is never the only signal: every status has its word, and every certainty tag has its shape.
 - [ ] Copy uses sentence case, the product words in section 6, and an action name that matches its toast or dialog.
-- [ ] Uppercase and letter-spacing appear only on sidebar group labels. Arrows appear only as `←` on back buttons. `·` only separates short facts in a meta line.
+- [ ] Uppercase and letter-spacing appear only on sidebar group labels. Arrows appear only as `←` on back buttons, `▲`/`▼` on a sorted column header, and `▲`/`▼` beside a percentage for a change against a previous period (always with the number, in ink, never coloured; see `formatChange`). `·` only separates short facts in a meta line.
 - [ ] Cards use a border and no shadow. Money that is not a bill starts with `≈` and has an Estimated tag.
 - [ ] A day or period with no data is a hatched bar, not a zero bar.
 - [ ] The layout works at a narrow window width (the one-column layout at 1000 px and below) with a 16 px gutter and no page-level horizontal scroll.

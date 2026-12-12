@@ -6,7 +6,7 @@ import { ProgressBar } from '@renderer/components/ui/ProgressBar'
 import { SeriesSwatch, type Series } from '@renderer/components/ui/SeriesSwatch'
 import { StackedBar } from '@renderer/components/ui/StackedBar'
 import { formatCount, reasonText } from '@renderer/lib/format'
-import { Money } from './Money'
+import { Money } from '@renderer/components/ui/Money'
 
 /** The three costliest models get their own colour; the rest share the fourth. */
 export function modelSeries(models: readonly DashboardModelRow[]): Map<string, Series> {

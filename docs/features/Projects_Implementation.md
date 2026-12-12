@@ -1,8 +1,8 @@
 # Projects: implemented flow reference
 
-Scope: what the code in this repo does today. Every statement is backed by a file listed in [Source map](#5-source-map). The spec ([Projects_Spec.md](Projects_Spec.md)) states intent and the plan ([Projects_Plan.md](Projects_Plan.md)) the build order; where the code differs, the code is described.
+Scope: what the code in this repo does today. Every statement is backed by a file listed in [Source map](#6-source-map). The spec ([Projects_Spec.md](Projects_Spec.md)) states intent and the plan ([Projects_Plan.md](Projects_Plan.md)) the build order; where the code differs, the code is described.
 
-Status: **Phase 1** (list backend). The detail (Phase 3), the UI (Phases 2 and 4) and CSV export (Phase 5) are not built yet.
+Status: **Phase 2** (list backend and list UI). The detail (Phases 3 and 4) and CSV export (Phase 5) are not built yet; a list row opens a placeholder.
 
 ## 1. Summary
 
@@ -41,12 +41,31 @@ A project with no usage in the range has `cost`, `change`, `tokens`, `sessions`,
 
 `getDashboardData` (Overview) and `listProjects` both call `usageByProject(db, {lo, hi})` with the same bounds from `resolveBounds`. Every Overview `byProject` row (top 8) has the same `microUsd` as the list row of that name; projects with a null cost have no Overview row. The list's `sessions` add up to Overview's headline sessions, and the number of rows with usage equals its headline project count.
 
-## 4. Notes
+## 4. List UI
+
+- **Route and state.** Sidebar item **Projects** in the See group after Sessions (`app/nav.ts`). Shell owns `useProjectsState` (sort, search, open project; in memory), so leaving the page and coming back keeps sort and search. The sidebar item closes an open project, as Sessions does.
+- **Range.** The page uses the Overview's range and the same `PeriodControl` instance config (PD2): changing it on either page changes both, and it is saved like the Overview's. Each page reports the span main resolved (`onRangeLoaded`) for the label beside the chips and the calendar's first day.
+- **Fetch.** `useProjectList(range, refreshKey, enabled)` calls `projects:list`; it refetches when the range changes, after a sync (`refreshKey`), on Try again, and on every return to the page. The last list stays on screen while the next loads.
+- **Sort and search (renderer only, PD15).** Search keeps names containing the trimmed text, ignoring case (`matchesProjectSearch` in `src/shared/projects.ts`, so the export in Phase 5 uses the same rule). Every column sorts; the default is cost, highest first. Missing values sort last in both directions: rows with the value, then rows with usage but no value (cost not available, change hidden, none rated), then rows without usage. Ties go by name. The first click on a column sorts ascending (DataTable rule).
+- **Cells.**
+  - Project: the name, with a dashed **Unknown folder** or **Unused** badge (native `title` explains it).
+  - Cost: `Money` (Estimated mark); a partial cost adds a **partial** tag whose tooltip names the unpriced or incomplete responses left out; a null cost shows "Not available" and the reason.
+  - vs previous: `▲ 23%` / `▼ 12%` (whole percent, ink colour; `formatChange`) with the previous cost in the tooltip; hidden → "—" with the reason in the tooltip (`all_time`, `no_previous`, `partial`).
+  - Tokens: abbreviated (full figure in `title`); "Not available · Missing token counts" when null with usage.
+  - Last activity: relative time with the absolute time in `title`, shown even without usage in the range.
+  - Avg rating: "4.2 / 5" with "3 of 5 sessions rated" in the tooltip; "—" with "None of the n sessions is rated".
+  - No usage in the range: "—" with the screen-reader text "No usage in this period", never 0.
+  - Tooltips use the shared `Tooltip` (focusable trigger), so the reasons are reachable by keyboard.
+- **Opening a row.** Click or Enter opens the project (by name). Until Phase 4 it shows a placeholder with **← Back to Projects**; Back returns focus to the list `h1` with sort and search unchanged.
+- **States.** Before consent: header only, nothing requested. No consent from main: info banner. Failure: error banner with Try again (data kept on a failed refresh). `hasSessions` false: "No sessions yet" with **Open Sources & sync**. No row with usage: info banner "No usage in this period." with **Widen to All history** (sets the shared range to All history), or "No usage recorded yet." when the range is already All history. Search with no match: "No project matches …" with **Clear search**.
+- **No Export button** until Phase 5.
+
+## 5. Notes
 
 - The list reads only project names; no titles or conversation text.
 - `projectHours` returns one row per project per active hour, because SQLite cannot convert to an IANA time zone. Watch it on very large histories.
 
-## 5. Source map
+## 6. Source map
 
 | File | Role |
 |---|---|
@@ -59,8 +78,14 @@ A project with no usage in the range has `cost`, `change`, `tokens`, `sessions`,
 | `src/main/domains/dashboard/range.ts` | `resolveBounds`, `rangeInfo`, `previousPeriod`, `costReason`, buckets. |
 | `src/main/ipc/projects.ts` | `registerProjectsHandlers`. |
 | `src/preload/index.ts`, `src/renderer/src/lib/ipc.ts` | `projects.list`. |
+| `src/shared/projects.ts` | `matchesProjectSearch` (search rule shared with the export). |
+| `src/renderer/src/app/nav.ts`, `app/Shell.tsx`, `app/ranges.ts` (`selectionKey`) | Route, shared range and `PeriodControl`, `onRangeLoaded`, state owner. |
+| `src/renderer/src/features/projects/useProjectsState.ts`, `useProjectList.ts` | Page state; fetch. |
+| `src/renderer/src/features/projects/rows.ts` | `filterProjects`, `sortProjects`, `hasUsage`, `isPartial`. |
+| `src/renderer/src/features/projects/Projects.tsx`, `ProjectList.tsx`, `ProjectDetailPlaceholder.tsx` | Page, table cells, detail placeholder. |
+| `src/renderer/src/components/ui/DataTable.tsx`, `Tooltip.tsx`, `Money.tsx`; `lib/format.ts` (`formatChange`, `formatRating`) | Row click and `canOpen`; tooltips; cost cell; formats. |
 
-## 6. Tests
+## 7. Tests
 
 | File | Covers |
 |---|---|
@@ -69,3 +94,8 @@ A project with no usage in the range has `cost`, `change`, `tokens`, `sessions`,
 | `tests/backend/domains/dashboard/range.test.ts` | `previousPeriod` bounds. |
 | `tests/backend/domains/dashboard/dashboard.test.ts` | Overview spend by project by label. |
 | `tests/backend/ipc/register.test.ts`, `tests/shared/contract*.test.ts` | Registration, trust, reset guard, channel count, schema and type agreement. |
+| `tests/frontend/features/projects/Projects.test.tsx` | Fetch and range, consent gate, default and every-column sort, search, badges, dashes, partial and missing cost, change and reasons, rating, empty states, errors, refetch after sync, open and Back. |
+| `tests/frontend/features/projects/rows.test.tsx`, `tests/frontend/lib/format.test.tsx` | Search rule, sort tiers, `formatChange`, `formatRating`. |
+| `tests/frontend/components/ui/DataTable.test.tsx`, `Tooltip.test.tsx` | Row click, nested controls, Enter on the row only, `canOpen`; tooltip semantics. |
+| `tests/frontend/app/Shell.test.tsx` | Sidebar item, shared range, state kept across pages. |
+| `tests/e2e/projects/projects-list.spec.ts` | Rows from real history, cost equals Overview's Spend by project, empty range and Widen, search, open and Back, keyboard Enter, no console errors, no `SECRET_`. |

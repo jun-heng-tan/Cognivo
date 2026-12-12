@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { DashboardData, DashboardSelection } from '@shared/ipc-contract'
+import type { DashboardData, DashboardRangeInfo, DashboardSelection } from '@shared/ipc-contract'
 import { AppShell } from '../components/layout/AppShell'
 import { PageHeader } from '../components/layout/PageHeader'
 import { Sidebar } from '../components/layout/Sidebar'
@@ -9,6 +9,7 @@ import { Button } from '../components/ui/Button'
 import { SyncButton } from '../components/ui/SyncButton'
 import { ConsentModal, ConsentNotice, ConsentProvider, useConsent } from '../features/consent'
 import { Dashboard } from '../features/dashboard'
+import { Projects, useProjectsState } from '../features/projects'
 import { Sessions, useSessionsState } from '../features/sessions'
 import { DataPrivacy } from '../features/settings/data-privacy'
 import { Diagnostics } from '../features/settings/diagnostics'
@@ -49,23 +50,33 @@ function ShellFrame(): React.JSX.Element {
   const [earliest, setEarliest] = useState<Ymd | null>(null)
   // Owned here so the Sessions list keeps its filters, sort, search and page across pages.
   const sessions = useSessionsState()
+  // Owned here too, so the Projects list keeps its sort and search across pages (the range is shared).
+  const projects = useProjectsState()
   // Every page change asks first, so unsaved edits on a session are never lost silently.
   // Going to any page from the sidebar closes an open session detail.
   const { requestLeave } = useLeaveGuard()
   const { closeSession, setSelected } = sessions
+  const { closeProject } = projects
   const navigate = useCallback(
     (to: Route) =>
       requestLeave(() => {
         closeSession()
+        closeProject()
         if (to !== 'sessions') setSelected([])
         setRoute(to)
       }),
-    [requestLeave, closeSession, setSelected]
+    [requestLeave, closeSession, closeProject, setSelected]
   )
-  const onLoaded = useCallback((d: DashboardData) => {
-    setSpan(d.range)
+  // Overview and Projects share the range: either page reports the span main resolved for it.
+  const onRangeLoaded = useCallback((r: DashboardRangeInfo) => {
+    setSpan(r)
     // All history starts at the first recorded hour: remember it so the calendar can stop there.
-    if (d.range.id === 'all' && d.range.fromIso) setEarliest(toYmd(new Date(d.range.fromIso)))
+    if (r.id === 'all' && r.fromIso) setEarliest(toYmd(new Date(r.fromIso)))
+  }, [])
+  const onLoaded = useCallback((d: DashboardData) => onRangeLoaded(d.range), [onRangeLoaded])
+  const changeRange = useCallback((r: DashboardSelection) => {
+    setRange(r)
+    saveRange(r)
   }, [])
 
   // Setup or a re-grant can change the sync state in main without a start() from here.
@@ -130,6 +141,16 @@ function ShellFrame(): React.JSX.Element {
   const refreshConsent = consent.refresh
   const onNoConsent = useCallback(() => void refreshConsent(), [refreshConsent])
 
+  const periodControl = (
+    <PeriodControl
+      value={range}
+      onChange={changeRange}
+      today={todayYmd(now)}
+      earliest={earliest}
+      span={span}
+    />
+  )
+
   const sidebar = (
     <Sidebar
       brand="Cognivo"
@@ -178,6 +199,21 @@ function ShellFrame(): React.JSX.Element {
               onNoConsent={onNoConsent}
             />
           ) : null}
+          {route === 'projects' ? (
+            <Projects
+              store={projects}
+              range={range}
+              onRangeChange={changeRange}
+              period={periodControl}
+              refreshKey={refreshKey}
+              now={now}
+              actions={syncButton}
+              enabled={consent.granted}
+              onRangeLoaded={onRangeLoaded}
+              onOpenSources={() => navigate('sources-sync')}
+              onNoConsent={onNoConsent}
+            />
+          ) : null}
           {route === 'labels' ? (
             <Labels refreshKey={refreshKey} onLabelChange={sessions.applyLabelChange} />
           ) : null}
@@ -199,16 +235,7 @@ function ShellFrame(): React.JSX.Element {
           description="Where your spend went, and whether it was worth it."
           actions={syncButton}
         >
-          <PeriodControl
-            value={range}
-            onChange={(r) => {
-              setRange(r)
-              saveRange(r)
-            }}
-            today={todayYmd(now)}
-            earliest={earliest}
-            span={span}
-          />
+          {periodControl}
         </PageHeader>
         {regrantedBanner}
         {running && lastSynced === null ? (

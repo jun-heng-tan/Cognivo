@@ -1,5 +1,5 @@
-import { useId } from 'react'
 import type { CertaintyLabel } from '@shared/ipc-contract'
+import { Tooltip } from './Tooltip'
 
 export type Certainty = CertaintyLabel
 
@@ -47,7 +47,6 @@ function Shape({ label }: { label: Certainty }): React.JSX.Element {
 }
 
 export function CertaintyMark({ label, rule }: CertaintyMarkProps): React.JSX.Element {
-  const id = useId()
   const pill = `inline-flex items-center gap-(--mark-gap) rounded-pill border border-current px-2 py-px align-[1px] text-2xs leading-ui font-semibold whitespace-nowrap ${TONE[label]}`
   const content = (
     <>
@@ -57,17 +56,8 @@ export function CertaintyMark({ label, rule }: CertaintyMarkProps): React.JSX.El
   )
   if (!rule) return <span className={pill}>{content}</span>
   return (
-    <span className="group relative inline-flex align-[1px]">
-      <span className={`${pill} cursor-help`} tabIndex={0} aria-describedby={id}>
-        {content}
-      </span>
-      <span
-        role="tooltip"
-        id={id}
-        className="pointer-events-none invisible absolute right-0 bottom-full z-10 mb-1 w-max max-w-xs rounded-panel border border-rule bg-tooltip/85 px-2 py-1 text-xs font-normal whitespace-normal text-tooltip-ink opacity-0 shadow-overlay group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100 motion-safe:transition-opacity"
-      >
-        {rule}
-      </span>
-    </span>
+    <Tooltip tip={rule} className={`${pill} cursor-help`}>
+      {content}
+    </Tooltip>
   )
 }

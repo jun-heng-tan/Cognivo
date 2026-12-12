@@ -1,7 +1,14 @@
 import type { NavGroup } from '../components/layout/Sidebar'
 
 export type Route =
-  'overview' | 'sessions' | 'labels' | 'data-privacy' | 'sources-sync' | 'pricing' | 'diagnostics'
+  | 'overview'
+  | 'sessions'
+  | 'projects'
+  | 'labels'
+  | 'data-privacy'
+  | 'sources-sync'
+  | 'pricing'
+  | 'diagnostics'
 
 /** The sidebar is config-driven: only pages that exist are listed. */
 export const NAV_GROUPS: readonly NavGroup[] = [
@@ -10,7 +17,8 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     label: 'See',
     items: [
       { id: 'overview', label: 'Overview' },
-      { id: 'sessions', label: 'Sessions' }
+      { id: 'sessions', label: 'Sessions' },
+      { id: 'projects', label: 'Projects' }
     ]
   },
   {

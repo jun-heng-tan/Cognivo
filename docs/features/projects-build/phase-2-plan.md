@@ -308,19 +308,21 @@ Effects: `onRangeLoaded(data.range)` when fresh data arrives; `onNoConsent` on n
 
 Each step ends with `npm run typecheck` passing. Run the tests it names.
 
-- [ ] 1. `src/shared/projects.ts` `matchesProjectSearch`; `app/ranges.ts` `selectionKey` and `useDashboard.ts` imports it. Typecheck; `Dashboard.test.tsx`.
-- [ ] 2. Move `Money`/`ESTIMATED_RULE` to `components/ui/Money.tsx`, `plural` to `dashboard/sections/plural.ts`; update dashboard imports; add `formatChange`, `formatRating` + `tests/frontend/lib/format.test.ts`. Typecheck; dashboard and format tests.
-- [ ] 3. `components/ui/Tooltip.tsx`; `CertaintyMark` uses it; `Tooltip.test.tsx`. Typecheck; CertaintyMark, Tooltip, Dashboard tests.
-- [ ] 4. `DataTable` click open, Enter on row only, `canOpen`, row styles; extend `DataTable.test.tsx`. Typecheck; DataTable tests.
-- [ ] 5. `features/projects/useProjectsState.ts`, `rows.ts` + `rows.test.ts`. Typecheck; rows tests.
-- [ ] 6. `features/projects/useProjectList.ts`. Typecheck.
-- [ ] 7. `test-api.ts`: `projectRow`, `projectPage`, `projects.list` stub. Typecheck.
-- [ ] 8. `ProjectList.tsx` (cells, badges, partial mark, change, rating, dashes). Typecheck.
-- [ ] 9. `Projects.tsx`, `ProjectDetailPlaceholder.tsx`, `index.ts`; `Projects.test.tsx`. Typecheck; Projects tests.
-- [ ] 10. `nav.ts` route + item; Shell wiring (`useProjectsState`, `changeRange`, `onRangeLoaded`, shared `periodControl`, `closeProject` on navigate, route render); update `Shell.test.tsx`. Typecheck; Shell tests.
-- [ ] 11. `npm run lint`, `npm run test` (all green); fix.
-- [ ] 12. e2e `tests/e2e/projects/projects-list.spec.ts`; `npm run build` then run it. Typecheck.
-- [ ] 13. Docs (§5). `graphify update .`. Typecheck. Do not commit.
+- [x] 1. `src/shared/projects.ts` `matchesProjectSearch`; `app/ranges.ts` `selectionKey` and `useDashboard.ts` imports it. Typecheck; `Dashboard.test.tsx`.
+- [x] 2. Move `Money`/`ESTIMATED_RULE` to `components/ui/Money.tsx`, `plural` to `dashboard/sections/plural.ts`; update dashboard imports; add `formatChange`, `formatRating` + `tests/frontend/lib/format.test.ts`. Typecheck; dashboard and format tests.
+  - Deviation: the frontend vitest project only includes `tests/frontend/**/*.test.tsx`, so `.test.ts` files there never run (pre-existing: `tests/frontend/lib/dates.test.ts`, `tests/frontend/app/ranges.test.ts`). New pure tests are named `.test.tsx` (`lib/format.test.tsx`, `features/projects/rows.test.tsx`).
+- [x] 3. `components/ui/Tooltip.tsx`; `CertaintyMark` uses it; `Tooltip.test.tsx`. Typecheck; CertaintyMark, Tooltip, Dashboard tests.
+- [x] 4. `DataTable` click open, Enter on row only, `canOpen`, row styles; extend `DataTable.test.tsx`. Typecheck; DataTable tests.
+- [x] 5. `features/projects/useProjectsState.ts`, `rows.ts` + `rows.test.ts`. Typecheck; rows tests.
+- [x] 6. `features/projects/useProjectList.ts`. Typecheck.
+- [x] 7. `test-api.ts`: `projectRow`, `projectPage`, `projects.list` stub. Typecheck.
+- [x] 8. `ProjectList.tsx` (cells, badges, partial mark, change, rating, dashes). Typecheck.
+- [x] 9. `Projects.tsx`, `ProjectDetailPlaceholder.tsx`, `index.ts`; `Projects.test.tsx`. Typecheck; Projects tests.
+- [x] 10. `nav.ts` route + item; Shell wiring (`useProjectsState`, `changeRange`, `onRangeLoaded`, shared `periodControl`, `closeProject` on navigate, route render); update `Shell.test.tsx`. Typecheck; Shell tests.
+- [x] 11. `npm run lint`, `npm run test` (all green); fix.
+- [x] 12. e2e `tests/e2e/projects/projects-list.spec.ts`; `npm run build` then run it. Typecheck.
+  - Result: `projects-list.spec.ts` passes (also re-run). `accessibility/keyboard.spec.ts` failed once on the consent-modal focus walk (`:38`, then `:85`), then passed twice unchanged: flaky, unrelated to DataTable (no table on those screens). `dashboard`, `sessions/sessions.spec.ts`, `settings` e2e pass. No e2e lock exists, so specs ran directly after `npm run build`.
+- [x] 13. Docs (§5). `graphify update .`. Typecheck. Do not commit.
 
 ## 7. Open questions (each with the option taken)
 

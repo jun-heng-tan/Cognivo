@@ -43,6 +43,27 @@ export function formatPercent(fraction: number): string {
   }).format(fraction)
 }
 
+const WHOLE_PERCENT = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 0 })
+
+/**
+ * A change against a previous period (a fraction: 0.23 = +23%) as an arrow and a whole percent:
+ * "▲ 23%", "▼ 12%", "▲ <1%" for a tiny change, "0%" for none. The arrow always sits beside the number.
+ */
+export function formatChange(fraction: number): string {
+  if (fraction === 0) return WHOLE_PERCENT.format(0)
+  const arrow = fraction > 0 ? '▲' : '▼'
+  const abs = Math.abs(fraction)
+  return abs < 0.005 ? `${arrow} <1%` : `${arrow} ${WHOLE_PERCENT.format(abs)}`
+}
+
+/** A mean rating (1 to 5) with one decimal: "4.2". */
+export function formatRating(avg: number): string {
+  return new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1
+  }).format(avg)
+}
+
 export const NOT_AVAILABLE = 'Not available'
 
 /** Local time zone of the user's computer. */

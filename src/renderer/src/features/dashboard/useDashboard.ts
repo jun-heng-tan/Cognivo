@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { DashboardData, DashboardSelection } from '@shared/ipc-contract'
+import { selectionKey } from '../../app/ranges'
 import { ipc } from '../../lib/ipc'
 
 export interface DashboardState {
@@ -9,10 +10,6 @@ export interface DashboardState {
   /** Main refused because consent is not granted. */
   noConsent: boolean
   retry: () => void
-}
-
-function selectionKey(s: DashboardSelection): string {
-  return s.range === 'custom' ? `custom:${s.from}:${s.to}` : s.range
 }
 
 interface Settled {

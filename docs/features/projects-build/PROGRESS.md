@@ -22,7 +22,7 @@ Rules for every subagent prompt: run `graphify query "<question>"` before greppi
 | Phase | Status | Plan | Commit | Notes |
 |---|---|---|---|---|
 | 1. List backend + Overview on labels | done | [phase-1-plan.md](phase-1-plan.md) | (see git log: "feat: Projects list backend") | typecheck, lint, 1183 tests green. Deviations noted in plan. |
-| 2. List UI | implementing | [phase-2-plan.md](phase-2-plan.md) | | |
+| 2. List UI | done | [phase-2-plan.md](phase-2-plan.md) | (git log: "feat: Projects list UI") | typecheck, lint, 1230 unit tests, projects + keyboard e2e green. |
 | 3. Detail backend | not started | phase-3-plan.md | | |
 | 4. Detail UI | not started | phase-4-plan.md | | |
 | 5. CSV export | not started | phase-5-plan.md | | |
@@ -59,4 +59,5 @@ Statuses: `not started` → `planning` → `plan approved` → `implementing` �
 
 ## Open issues
 
-None yet.
+- **OI1 (pre-existing, not fixed):** the frontend vitest project only matches `tests/frontend/**/*.test.tsx`, so `tests/frontend/lib/dates.test.ts` and `tests/frontend/app/ranges.test.ts` never run. Projects tests use `.test.tsx` to avoid this. Raise with the user; fix outside this feature.
+- **OI2:** `tests/e2e/accessibility/keyboard.spec.ts` flaked during Phase 2 (consent-modal focus, Custom… focus); passed 2/2 when re-run by the orchestrator. Watch in later phases.

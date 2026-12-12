@@ -34,7 +34,64 @@ describe('Shell navigation', () => {
     ]) {
       expect(labels).toContain(l)
     }
-    expect(screen.queryByRole('button', { name: 'Projects' })).toBeNull()
+    // Projects sits in the See group, right after Sessions.
+    expect(labels.indexOf('Projects')).toBe(labels.indexOf('Sessions') + 1)
+  })
+
+  it('opens Projects with the shared period control and its list', async () => {
+    const user = userEvent.setup()
+    const api = installApi('granted')
+    render(<Shell />)
+    await user.click(navButton('Projects'))
+    expect(screen.getByRole('heading', { level: 1, name: 'Projects' })).toBeTruthy()
+    expect(navButton('Projects').getAttribute('aria-current')).toBe('page')
+    expect(screen.getAllByRole('radio')).toHaveLength(4)
+    await screen.findByRole('table')
+    expect(api.projects.list).toHaveBeenLastCalledWith({ selection: { range: '30d' } })
+  })
+
+  it('shares the range between Overview and Projects', async () => {
+    const user = userEvent.setup()
+    const api = installApi('granted')
+    render(<Shell />)
+    await user.click(navButton('Projects'))
+    await screen.findByRole('table')
+    await user.click(screen.getByRole('radio', { name: '7 days' }))
+    await waitFor(() =>
+      expect(api.projects.list).toHaveBeenLastCalledWith({ selection: { range: '7d' } })
+    )
+    await user.click(navButton('Overview'))
+    expect(screen.getByRole('radio', { name: '7 days' }).getAttribute('aria-checked')).toBe('true')
+    await user.click(screen.getByRole('radio', { name: 'All history' }))
+    await user.click(navButton('Projects'))
+    expect(screen.getByRole('radio', { name: 'All history' }).getAttribute('aria-checked')).toBe(
+      'true'
+    )
+    await waitFor(() =>
+      expect(api.projects.list).toHaveBeenLastCalledWith({ selection: { range: 'all' } })
+    )
+  })
+
+  it('keeps the Projects sort and search across pages, and the sidebar closes an open project', async () => {
+    const user = userEvent.setup()
+    render(<Shell />)
+    await user.click(navButton('Projects'))
+    await screen.findByRole('table')
+    await user.click(screen.getByRole('button', { name: /^Tokens/ }))
+    await user.type(screen.getByRole('searchbox', { name: 'Search projects' }), 'pay')
+
+    await user.click(navButton('Overview'))
+    await user.click(navButton('Projects'))
+    await screen.findByRole('table')
+    expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe('pay')
+    expect(screen.getByRole('columnheader', { name: /^Tokens/ }).getAttribute('aria-sort')).toBe(
+      'ascending'
+    )
+
+    await user.click(screen.getByRole('cell', { name: /^payments-api/ }))
+    expect(screen.getByRole('heading', { level: 1, name: 'payments-api' })).toBeTruthy()
+    await user.click(navButton('Projects'))
+    expect(screen.getByRole('heading', { level: 1, name: 'Projects' })).toBeTruthy()
   })
 
   it('opens Sessions and keeps its filters when leaving and coming back', async () => {
