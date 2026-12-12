@@ -41,9 +41,9 @@ src/main/
     quit.ts            Quit handling
     unsaved-guard.ts   Leave-guard for unsaved edits
   ipc/                 Transport only: check the sender, validate input, call a domain, return the result
-    index.ts           Registers every channel (the only file that may import electron here)
-    guard.ts           Shared helpers (consent gate, busy check, withDb, isSessionId)
-    <group>.ts         One file per channel group: sessions, labels, pricing, sources, retention, ...
+    index.ts           `createHandle` (sender check, parse, reset guard) and `registerIpc`: a list of registrar calls (the only file that may import electron here)
+    guard.ts           The `Handle` type, `withDb`, `parseInput` / `parseOrThrow`
+    <group>.ts         One registrar per channel group (`registerSessionsHandlers`, `registerPricingHandlers`, ...): parse, call a domain, return
   domains/             Business logic. No electron, no ipc/app/worker imports.
     dashboard/         Read-only queries behind the Overview
     importer/          Finds history files and imports them in batches
@@ -75,7 +75,7 @@ src/main/
 | Layer | May import | Must not |
 | --- | --- | --- |
 | `app/` | everything in `main/`, `electron` | - |
-| `ipc/` | `domains/`, `worker/` types, `app/` types, `ipc/guard` | `electron` (except `ipc/index.ts`), other `ipc/*` files, `store/repositories/` (three files exempt) |
+| `ipc/` | `domains/`, `worker/` types, `app/` types, `ipc/guard` | `electron` (except `ipc/index.ts`), other `ipc/*` files, `store/repositories/` |
 | `domains/` | other domains, `store/`, `@engine`, `@shared` | `electron`, `ipc/`, `app/`, `worker/` |
 | `store/` | `logging/`, `@shared`, `better-sqlite3`, `drizzle-orm` | domains, ipc |
 | `worker/` | `domains/`, `store/`, `@engine` | `electron` |
@@ -125,7 +125,7 @@ tests/
   backend/             Vitest (node). Mirrors src/main and src/analysis-engine.
     app/               src/main/app
     domains/<domain>/  src/main/domains/<domain>   (fixture.ts helpers sit beside the tests)
-    ipc/               src/main/ipc
+    ipc/               src/main/ipc (register.test.ts: every channel is trusted and guarded)
     store/             src/main/store (repositories/ for store/repositories)
     worker/            src/main/worker (runner.test.ts)
     logging/           src/main/logging
@@ -158,7 +158,7 @@ docs/
 
 | You are adding... | Put it in |
 | --- | --- |
-| An IPC channel handler | `src/main/ipc/<group>.ts`, registered in `ipc/index.ts`; contract in `src/shared/contract/<domain>.ts` |
+| An IPC channel | Logic in `src/main/domains/<domain>/`; registrar in `src/main/ipc/<group>.ts` (called from `registerIpc` in `ipc/index.ts`); contract in `src/shared/contract/<domain>.ts` |
 | Business logic for an existing feature | `src/main/domains/<domain>/` |
 | A new domain | `src/main/domains/<name>/` (one folder, 1 to 10 files), tests in `tests/backend/domains/<name>/` |
 | A SQL query | `src/main/store/repositories/` (all SQL in `main/`; transactions via `store/transaction.ts`) |

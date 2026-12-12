@@ -1,0 +1,109 @@
+import type Database from 'better-sqlite3'
+import type {
+  DetectedModel,
+  PricingGetResult,
+  PricingRecalculateResult,
+  PricingSetRatesResult
+} from '@shared/ipc-contract'
+import { normalizeModelId } from '@shared/model-id'
+import type { RunnerStatus } from '@main/domains/importer/status'
+import type { SettingsStore } from '@main/domains/settings/settings-store'
+import { hasMessages, unpricedModelRows } from '@main/store/repositories/api-messages'
+import type { PricingService } from './service'
+
+export interface PricingDeps {
+  settings: SettingsStore
+  service: PricingService
+  runner: {
+    status: () => RunnerStatus
+    startRecalculate: () => PricingRecalculateResult
+  }
+  /** Read-only connection. */
+  readDb: Database.Database
+}
+
+const hasConsent = (settings: SettingsStore): boolean =>
+  settings.getConsentState().status === 'granted'
+
+/** Models seen in stored data that the effective prices do not price exactly. */
+function detectedModels(deps: PricingDeps): DetectedModel[] {
+  const rows = unpricedModelRows(deps.readDb)
+  // Overrides are keyed by normalised id, so dated or tagged variants group under it.
+  const custom = new Set(Object.keys(deps.settings.getPricingSettings().overrides))
+  const byModel = new Map<string, DetectedModel>()
+  for (const r of rows) {
+    if (r.model === null) continue
+    const id = normalizeModelId(r.model)
+    if (id === '' || custom.has(id)) continue
+    const prev = byModel.get(id)
+    if (prev) prev.requestCount += r.n
+    else
+      byModel.set(id, {
+        modelId: id,
+        state: r.status,
+        fallbackModelId: r.status === 'fallback' ? r.pricedModel : null,
+        requestCount: r.n
+      })
+  }
+  return [...byModel.values()].sort((a, b) => b.requestCount - a.requestCount)
+}
+
+export function getPricing(deps: PricingDeps): PricingGetResult {
+  const b = deps.service.bundled()
+  const ps = deps.settings.getPricingSettings()
+  const status = deps.runner.status()
+  const recalc =
+    status.state === 'running' && status.job === 'recalculate' && status.recalc
+      ? { running: true as const, ...status.recalc }
+      : null
+  const detected = hasConsent(deps.settings) ? detectedModels(deps) : null
+  const base = {
+    detected,
+    costState: deps.service.costState(hasMessages(deps.readDb)),
+    recalc,
+    lastRecalculatedAt: ps.lastRecalculatedAt
+  }
+  if ('error' in b)
+    return { ...base, loadError: b.error, asOf: null, sourceUrl: null, models: [], rules: null }
+  return {
+    ...base,
+    loadError: null,
+    asOf: b.list.asOf,
+    sourceUrl: b.list.source,
+    models: deps.service.rows(),
+    rules: deps.service.rules()
+  }
+}
+
+export function setPricingRates(
+  request: { modelId: unknown; rates: unknown },
+  deps: PricingDeps
+): PricingSetRatesResult {
+  // Detected ids are only readable with consent; without it only bundled models can be edited.
+  const detectedIds = hasConsent(deps.settings) ? detectedModels(deps).map((d) => d.modelId) : []
+  // A model that already has a custom price stays editable after it leaves the detected list.
+  const customIds = Object.keys(deps.settings.getPricingSettings().overrides)
+  return deps.service.setRates(request.modelId, request.rates, [...detectedIds, ...customIds])
+}
+
+/** A null request is one that failed validation. */
+export function resetPricingModel(
+  request: { modelId: string } | null,
+  deps: Pick<PricingDeps, 'service'>
+): { ok: boolean } {
+  if (request === null) return { ok: false }
+  deps.service.resetModel(request.modelId)
+  return { ok: true }
+}
+
+export function resetAllPricing(deps: Pick<PricingDeps, 'service'>): { ok: boolean } {
+  deps.service.resetAll()
+  return { ok: true }
+}
+
+export function recalculatePricing(deps: PricingDeps): PricingRecalculateResult {
+  if (!hasConsent(deps.settings)) return { ok: false, code: 'no_consent' }
+  if (deps.service.costState(hasMessages(deps.readDb)) === 'current')
+    return { ok: false, code: 'not_stale' }
+  return deps.runner.startRecalculate()
+}

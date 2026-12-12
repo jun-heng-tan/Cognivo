@@ -7,7 +7,7 @@ import { bulkUpdateLabels, parseBulkEdit } from '../../../../src/main/domains/se
 import { getSessionDetail } from '../../../../src/main/domains/sessions/detail'
 import { addLabel, listLabels } from '../../../../src/main/domains/sessions/label-names'
 import { updateSessionLabels } from '../../../../src/main/domains/sessions/labels'
-import { handleSessionsBulkUpdate } from '../../../../src/main/ipc/sessions'
+import { bulkUpdateSessions } from '../../../../src/main/domains/sessions/operations'
 import type { SettingsStore } from '../../../../src/main/domains/settings/settings-store'
 import type { BulkEdit, ConsentState, LabelUpdate } from '../../../../src/shared/ipc-contract'
 import { openStore } from '../../../../src/main/store/connection'
@@ -234,18 +234,18 @@ describe('parseBulkEdit', () => {
   })
 })
 
-describe('handleSessionsBulkUpdate', () => {
+describe('bulkUpdateSessions', () => {
   const withStatus = (status: ConsentState['status']): SettingsStore =>
     ({ getConsentState: () => ({ status }) }) as unknown as SettingsStore
 
   it('refuses without consent, throws on invalid input, and reports typed failures', () => {
-    expect(handleSessionsBulkUpdate(edit({ task: 'x' }), db, withStatus('revoked'))).toEqual({
+    expect(bulkUpdateSessions(edit({ task: 'x' }), db, withStatus('revoked'))).toEqual({
       ok: false,
       error: 'no_consent'
     })
     const s = withStatus('granted')
-    expect(() => handleSessionsBulkUpdate({}, db, s)).toThrow('Invalid bulk edit')
-    expect(handleSessionsBulkUpdate(edit({ task: 'x' }), db, s)).toEqual({
+    expect(() => bulkUpdateSessions({}, db, s)).toThrow('Invalid bulk edit')
+    expect(bulkUpdateSessions(edit({ task: 'x' }), db, s)).toEqual({
       ok: false,
       error: 'not_found'
     })
@@ -258,7 +258,7 @@ describe('handleSessionsBulkUpdate', () => {
     db.pragma('busy_timeout = 0')
     other.exec('BEGIN IMMEDIATE')
     try {
-      expect(handleSessionsBulkUpdate(edit({ task: 'x' }), db, withStatus('granted'))).toEqual({
+      expect(bulkUpdateSessions(edit({ task: 'x' }), db, withStatus('granted'))).toEqual({
         ok: false,
         error: 'busy'
       })

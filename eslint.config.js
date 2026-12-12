@@ -63,7 +63,7 @@ const domainUpward = {
 }
 const ipcRepositories = {
   regex: '^@main/store/repositories(/|$)',
-  message: 'ipc/ calls domains; repositories are reached from domains (finding 1).'
+  message: 'ipc/ calls domains; repositories are reached from domains (finding 2).'
 }
 
 const zone = ({ paths = [], patterns = [] }) => ['error', { paths, patterns }]
@@ -76,14 +76,6 @@ const sqlOutsideStore = [
   'src/analysis-engine/reprice.ts',
   'src/analysis-engine/session-metrics.ts',
   'src/analysis-engine/usage-rollup.ts'
-]
-
-// ipc/ files that still read from store/repositories directly (finding 2). Remove a file from this
-// list once its repository call moves behind a domain function.
-const ipcUsesRepositories = [
-  'src/main/ipc/dashboard.ts',
-  'src/main/ipc/pricing.ts',
-  'src/main/ipc/retention.ts'
 ]
 
 const sqlCall = [
@@ -206,12 +198,6 @@ export default tseslint.config(
         paths: [electronPath],
         patterns: [sharedAlias, ipcSibling, ipcRepositories]
       })
-    }
-  },
-  {
-    files: ipcUsesRepositories,
-    rules: {
-      'no-restricted-imports': zone({ paths: [electronPath], patterns: [sharedAlias, ipcSibling] })
     }
   },
   {

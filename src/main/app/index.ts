@@ -25,6 +25,7 @@ import { createQuitHandler } from './quit'
 import { createUnsavedGuard } from './unsaved-guard'
 import { IPC_CHANNELS } from '@shared/ipc-contract'
 import { loadBundledPriceList, pricingHash } from '@main/domains/pricing'
+import { createPricingService } from '@main/domains/pricing/service'
 import { effectivePricing, type PricingOverrides } from '@shared/pricing'
 
 // Dev/e2e only: never honoured in a packaged build.
@@ -290,6 +291,7 @@ if (!app.requestSingleInstanceLock()) {
     const resetLog = getLogger('store')
     registerIpc({
       settings,
+      pricingService: createPricingService(settings),
       runner,
       readDb: readStore,
       db: store,

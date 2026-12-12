@@ -4,14 +4,14 @@ import { join } from 'node:path'
 import type Database from 'better-sqlite3'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import {
-  handleLabelsAdd,
-  handleLabelsDelete,
-  handleLabelsList,
-  handleLabelsRename
-} from '../../../src/main/ipc/labels'
-import type { ConsentState } from '../../../src/shared/ipc-contract'
-import type { SettingsStore } from '../../../src/main/domains/settings/settings-store'
-import { openStore } from '../../../src/main/store/connection'
+  addLabelName,
+  deleteLabelName,
+  getLabelList,
+  renameLabelName
+} from '../../../../src/main/domains/sessions/label-operations'
+import type { ConsentState } from '../../../../src/shared/ipc-contract'
+import type { SettingsStore } from '../../../../src/main/domains/settings/settings-store'
+import { openStore } from '../../../../src/main/store/connection'
 
 const withStatus = (status: ConsentState['status']): SettingsStore =>
   ({ getConsentState: () => ({ status }) }) as unknown as SettingsStore
@@ -36,27 +36,27 @@ it.each(['not_granted', 'revoked', 'outdated'] as const)(
   (status) => {
     const s = withStatus(status)
     const refused = { ok: false, error: 'no_consent' }
-    expect(handleLabelsList(db, s)).toEqual(refused)
-    expect(handleLabelsAdd(ADD, db, s)).toEqual(refused)
-    expect(handleLabelsRename(RENAME, db, s)).toEqual(refused)
-    expect(handleLabelsDelete(DELETE, db, s)).toEqual(refused)
+    expect(getLabelList(db, s)).toEqual(refused)
+    expect(addLabelName(ADD, db, s)).toEqual(refused)
+    expect(renameLabelName(RENAME, db, s)).toEqual(refused)
+    expect(deleteLabelName(DELETE, db, s)).toEqual(refused)
   }
 )
 
 it('throws on invalid input', () => {
-  for (const handler of [handleLabelsAdd, handleLabelsRename, handleLabelsDelete])
+  for (const handler of [addLabelName, renameLabelName, deleteLabelName])
     for (const input of [undefined, 'x', { kind: 'nope', name: 'a' }])
       expect(() => handler(input, db, ok)).toThrow('Invalid label request')
 })
 
 it('adds, renames, lists and deletes', () => {
-  expect(handleLabelsAdd(ADD, db, ok)).toEqual({ ok: true, name: 'auth' })
-  expect(handleLabelsRename(RENAME, db, ok)).toEqual({ ok: true, name: 'login', sessions: 0 })
-  expect(handleLabelsList(db, ok)).toMatchObject({
+  expect(addLabelName(ADD, db, ok)).toEqual({ ok: true, name: 'auth' })
+  expect(renameLabelName(RENAME, db, ok)).toEqual({ ok: true, name: 'login', sessions: 0 })
+  expect(getLabelList(db, ok)).toMatchObject({
     ok: true,
     data: { tag: [{ name: 'login', sessions: 0 }] }
   })
-  expect(handleLabelsDelete(DELETE, db, ok)).toEqual({ ok: true, sessions: 0 })
+  expect(deleteLabelName(DELETE, db, ok)).toEqual({ ok: true, sessions: 0 })
 })
 
 it('returns busy when the database stays locked', () => {
@@ -64,7 +64,7 @@ it('returns busy when the database stays locked', () => {
   db.pragma('busy_timeout = 0')
   other.exec('BEGIN IMMEDIATE')
   try {
-    expect(handleLabelsAdd(ADD, db, ok)).toEqual({ ok: false, error: 'busy' })
+    expect(addLabelName(ADD, db, ok)).toEqual({ ok: false, error: 'busy' })
   } finally {
     other.exec('ROLLBACK')
     other.close()

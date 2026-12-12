@@ -67,7 +67,7 @@ For the same session, the Turns view appears to show only the Write and Edit cal
 
 - The JSONL has 24 tool_use blocks (Bash 13, Read 7, Skill 1, AskUserQuestion 1, Write 1, Edit 1). There are no duplicate message ids, no sidechains and no subagent directory.
 - The database (`~/Library/Application Support/cognivo/cognivo.db`) has the same 24 `tool_events` rows, `source_files.status = ok`, and 3 `turns` rows. Running the real `classifyRecord` and `isTypedPrompt` over the file groups them as 16, 5 and 3 calls per turn.
-- `src/main/domains/transcript/build.ts:139-170` pushes every call, `src/main/ipc/transcript.ts:156` returns all entries, and `ExpandedTurn.tsx` renders every `tool` entry as a `ToolRow`. No tool-name allowlist exists in `src`.
+- `src/main/domains/transcript/build.ts:139-170` pushes every call, `src/main/domains/transcript/operations.ts:156` returns all entries, and `ExpandedTurn.tsx` renders every `tool` entry as a `ToolRow`. No tool-name allowlist exists in `src`.
 
 ### Likely cause (inferred, not reproduced in the running app)
 

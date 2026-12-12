@@ -12,7 +12,7 @@ Test what the product promises. Each layer below maps to a rule the app must kee
 | Analysis engine | Vitest                    | Cost, signals, health, windows, and insights follow their rules                          | `tests/backend/analysis-engine/` |
 | Parser          | Vitest + fixtures         | Each supported Claude Code version parses correctly; unknown input is skipped, not fatal | `tests/backend/importer/parser` |
 | Data layer      | Vitest + temporary SQLite | Migrations apply; re-import is idempotent; user data survives; NULL stays NULL           | `tests/backend/store/` |
-| IPC contract    | Vitest                    | Main-process handlers reject invalid input; the preload API matches the shared types     | `tests/backend/ipc/` |
+| IPC contract    | Vitest                    | Main-process handlers reject invalid input; the preload API matches the shared types     | `tests/backend/ipc/` (registration and trust), `tests/backend/domains/<domain>/` (handler logic) |
 
 ## Principles
 

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type Database from 'better-sqlite3'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { handleSubagentDescriptions } from '../../../../src/main/ipc/sessions'
+import { getSubagentDescriptions } from '../../../../src/main/domains/sessions/operations'
 import type { ConsentState } from '../../../../src/shared/ipc-contract'
 import type { SettingsStore } from '../../../../src/main/domains/settings/settings-store'
 import { openStore } from '../../../../src/main/store/connection'
@@ -38,7 +38,7 @@ function source(agentId: string, folder = sub): string {
   return join(folder, `agent-${agentId}.meta.json`)
 }
 const read = async (id: unknown = 's1', roots = [root]) =>
-  handleSubagentDescriptions(id, db, settings('granted'), () => roots)
+  getSubagentDescriptions(id, db, settings('granted'), () => roots)
 
 describe('subagent descriptions', () => {
   it('reads descriptions for the session, null when missing, broken or empty', async () => {
@@ -64,7 +64,7 @@ describe('subagent descriptions', () => {
   })
 
   it('refuses without consent and throws on an invalid id', async () => {
-    expect(await handleSubagentDescriptions('s1', db, settings('revoked'), () => [root])).toEqual({
+    expect(await getSubagentDescriptions('s1', db, settings('revoked'), () => [root])).toEqual({
       ok: false,
       error: 'no_consent'
     })

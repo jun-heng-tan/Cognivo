@@ -1,32 +1,19 @@
-import type Database from 'better-sqlite3'
-import type { DiagnosticsInfo } from '@shared/ipc-contract'
+import { IPC_CHANNELS } from '@shared/ipc-contract'
+import {
+  getDiagnosticsInfo,
+  revealLogFolder,
+  type DiagnosticsDeps
+} from '@main/domains/diagnostics'
+import type { Handle } from './guard'
 
-export interface DiagnosticsDeps {
-  logFolder: string
-  appVersion: string
-  /** Null in recovery state (no database handle). */
-  readDb: Database.Database | null
-}
-
-/** Pure: no Electron imports. */
-export function handleDiagnosticsInfo({
-  logFolder,
-  appVersion,
-  readDb
-}: DiagnosticsDeps): DiagnosticsInfo {
-  let dbSchemaVersion: number | null = null
-  if (readDb) {
-    const v = readDb.pragma('user_version', { simple: true })
-    dbSchemaVersion = typeof v === 'number' ? v : null
-  }
-  return { logFolder, appVersion, dbSchemaVersion }
-}
-
-/** Takes no renderer input: the folder is resolved in main. */
-export async function handleDiagnosticsReveal(
-  logFolder: string,
+/** `openPath` is injected (shell.openPath in production) so this file needs no Electron import. */
+export function registerDiagnosticsHandlers(
+  handle: Handle,
+  deps: DiagnosticsDeps,
   openPath: (path: string) => Promise<string>
-): Promise<void> {
-  // shell.openPath resolves to an error string, empty on success. Never forward it.
-  await openPath(logFolder)
+): void {
+  handle(IPC_CHANNELS.diagnosticsInfo, { db: true }, () => getDiagnosticsInfo(deps))
+  handle(IPC_CHANNELS.diagnosticsReveal, { db: false }, () =>
+    revealLogFolder(deps.logFolder, openPath)
+  )
 }

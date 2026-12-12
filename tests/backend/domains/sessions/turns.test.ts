@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import type Database from 'better-sqlite3'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { turnFigures } from '../../../../src/main/domains/sessions/turns'
-import { handleSessionsTurnFigures } from '../../../../src/main/ipc/sessions'
+import { getTurnFigures } from '../../../../src/main/domains/sessions/operations'
 import type { ConsentState } from '../../../../src/shared/ipc-contract'
 import type { SettingsStore } from '../../../../src/main/domains/settings/settings-store'
 import { openStore } from '../../../../src/main/store/connection'
@@ -112,16 +112,16 @@ describe('sessions:turn-figures handler', () => {
     ({ getConsentState: () => ({ status }) }) as unknown as SettingsStore
 
   it('refuses without consent, rejects a bad id, and reports an unknown session', () => {
-    expect(handleSessionsTurnFigures('s', db, withStatus('revoked'))).toEqual({
+    expect(getTurnFigures('s', db, withStatus('revoked'))).toEqual({
       ok: false,
       error: 'no_consent'
     })
-    expect(() => handleSessionsTurnFigures(42, db, withStatus('granted'))).toThrow()
-    expect(() => handleSessionsTurnFigures('', db, withStatus('granted'))).toThrow()
-    expect(handleSessionsTurnFigures('nope', db, withStatus('granted'))).toEqual({
+    expect(() => getTurnFigures(42, db, withStatus('granted'))).toThrow()
+    expect(() => getTurnFigures('', db, withStatus('granted'))).toThrow()
+    expect(getTurnFigures('nope', db, withStatus('granted'))).toEqual({
       ok: false,
       error: 'not_found'
     })
-    expect(handleSessionsTurnFigures('s', db, withStatus('granted')).ok).toBe(true)
+    expect(getTurnFigures('s', db, withStatus('granted')).ok).toBe(true)
   })
 })

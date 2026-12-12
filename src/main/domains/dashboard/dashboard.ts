@@ -2,6 +2,7 @@
 // All SQL uses bound parameters. Money is integer micro-dollars; NULL means "not available", never 0.
 import type Database from 'better-sqlite3'
 import { toolErrorCounts } from '@main/store/repositories/activity'
+import { hasMessages } from '@main/store/repositories/api-messages'
 import {
   costByCwd,
   costPerHour,
@@ -13,10 +14,13 @@ import {
 } from '@main/store/repositories/rollups'
 import { dashboardSelectionSchema } from '@shared/contract/dashboard.schema'
 import { parseInput } from '@shared/parse-input'
+import type { PricingService } from '@main/domains/pricing/service'
+import type { SettingsStore } from '@main/domains/settings/settings-store'
 import type {
   DashboardData,
   DashboardModelRow,
   DashboardPoint,
+  DashboardResult,
   DashboardProjectShare,
   DashboardSelection,
   DashboardTokenSlice,
@@ -295,4 +299,22 @@ export function getDashboardData(
     // Filled by the IPC handler, which owns the pricing service; this function only reads the database.
     costsStale: false
   }
+}
+
+/**
+ * Refuses unless consent is granted (typed result, not a throw). Validates the untrusted
+ * request and aggregates on the read connection. Still throws on a bad range. Adds whether
+ * stored costs are out of date with the current prices, so the Overview can say so.
+ */
+export function getDashboard(
+  input: unknown,
+  db: Database.Database,
+  settings: SettingsStore,
+  pricing: Pick<PricingService, 'costState'>
+): DashboardResult {
+  if (settings.getConsentState().status !== 'granted') return { ok: false, error: 'no_consent' }
+  const selection = parseDashboardRequest(input)
+  if (selection === null) throw new Error('Invalid dashboard range')
+  const data = getDashboardData(db, selection)
+  return { ok: true, data: { ...data, costsStale: pricing.costState(hasMessages(db)) === 'stale' } }
 }

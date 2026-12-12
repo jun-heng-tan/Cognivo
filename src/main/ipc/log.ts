@@ -1,6 +1,7 @@
 import { LOG_WRITE_MAX_FIELDS, logWriteSchema } from '@shared/contract/log.schema'
 import type { ScopedLogger } from '@main/logging/logger'
-import { parseInput } from './guard'
+import { IPC_CHANNELS } from '@shared/ipc-contract'
+import { parseInput, type Handle } from './guard'
 
 export { LOG_WRITE_MAX_FIELDS }
 
@@ -14,4 +15,10 @@ export function handleLogWrite(input: unknown, log: ScopedLogger): boolean {
   if (request === null) return false
   log[request.level](request.event, request.fields ?? {})
   return true
+}
+
+export function registerLogHandler(handle: Handle, rendererLog: ScopedLogger): void {
+  handle(IPC_CHANNELS.logWrite, { db: false }, (input: unknown) => {
+    handleLogWrite(input, rendererLog)
+  })
 }

@@ -4,11 +4,11 @@ import { join } from 'node:path'
 import type Database from 'better-sqlite3'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
+  getDashboard,
   getDashboardData,
   parseDashboardRequest,
   projectName
 } from '../../../../src/main/domains/dashboard/dashboard'
-import { handleDashboardGet } from '../../../../src/main/ipc/dashboard'
 import type {
   ConsentState,
   DashboardRangeId,
@@ -460,16 +460,11 @@ describe('validation and settings', () => {
       { range: 'custom', from: '2026-10-01T00:00:00Z', to: '2026-10-02' }
     ]) {
       expect(parseDashboardRequest(bad)).toBeNull()
-      expect(() => handleDashboardGet(bad, db, granted(), costState('current'))).toThrow()
+      expect(() => getDashboard(bad, db, granted(), costState('current'))).toThrow()
     }
-    const ok = handleDashboardGet({ range: '7d' }, db, granted(), costState('current'))
+    const ok = getDashboard({ range: '7d' }, db, granted(), costState('current'))
     expect(ok.ok && ok.data.range.id).toBe('7d')
-    const c = handleDashboardGet(
-      custom('2026-10-01', '2026-10-02'),
-      db,
-      granted(),
-      costState('current')
-    )
+    const c = getDashboard(custom('2026-10-01', '2026-10-02'), db, granted(), costState('current'))
     expect(c.ok && c.data.range.id).toBe('custom')
   })
 
@@ -481,13 +476,13 @@ describe('validation and settings', () => {
         return state
       }
     })
-    const stale = handleDashboardGet({ range: '7d' }, db, granted(), svc('stale'))
+    const stale = getDashboard({ range: '7d' }, db, granted(), svc('stale'))
     expect(stale.ok && stale.data.costsStale).toBe(true)
     session('a')
     db.prepare(
       `INSERT INTO api_messages (message_id, session_id, occurred_at) VALUES ('m', 'a', '2026-10-31T01:00:00.000Z')`
     ).run()
-    const cur = handleDashboardGet({ range: '7d' }, db, granted(), svc('current'))
+    const cur = getDashboard({ range: '7d' }, db, granted(), svc('current'))
     expect(cur.ok && cur.data.costsStale).toBe(false)
     expect(seen).toEqual([false, true])
   })
@@ -495,7 +490,7 @@ describe('validation and settings', () => {
   it('gating: only granted returns data, in each of the 4 consent states', () => {
     const results = (['not_granted', 'granted', 'revoked', 'outdated'] as const).map((status) => ({
       status,
-      r: handleDashboardGet({ range: '7d' }, db, withStatus(status), costState('current'))
+      r: getDashboard({ range: '7d' }, db, withStatus(status), costState('current'))
     }))
     for (const { status, r } of results) {
       if (status === 'granted') expect(r.ok).toBe(true)

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import type Database from 'better-sqlite3'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { listCalls } from '../../../../src/main/domains/sessions/calls'
-import { handleSessionsCalls, parseCallQuery } from '../../../../src/main/ipc/sessions'
+import { getCalls, parseCallQuery } from '../../../../src/main/domains/sessions/operations'
 import type { CallQuery, ConsentState } from '../../../../src/shared/ipc-contract'
 import type { SettingsStore } from '../../../../src/main/domains/settings/settings-store'
 import { openStore } from '../../../../src/main/store/connection'
@@ -197,7 +197,7 @@ describe('sessions:calls handler', () => {
     ({ getConsentState: () => ({ status }) }) as unknown as SettingsStore
 
   it('refuses without consent', () => {
-    expect(handleSessionsCalls(query(), db, withStatus('revoked'))).toEqual({
+    expect(getCalls(query(), db, withStatus('revoked'))).toEqual({
       ok: false,
       error: 'no_consent'
     })
@@ -218,16 +218,16 @@ describe('sessions:calls handler', () => {
       { ...query(), sort: null }
     ])
       expect(() => parseCallQuery(bad)).toThrow('Invalid calls query')
-    expect(() => handleSessionsCalls({}, db, withStatus('granted'))).toThrow()
+    expect(() => getCalls({}, db, withStatus('granted'))).toThrow()
   })
 
   it('returns not_found for an unknown session and the page for a known one', () => {
     const ok = withStatus('granted')
-    expect(handleSessionsCalls(query({ sessionId: 'nope' }), db, ok)).toEqual({
+    expect(getCalls(query({ sessionId: 'nope' }), db, ok)).toEqual({
       ok: false,
       error: 'not_found'
     })
-    const r = handleSessionsCalls(query(), db, ok)
+    const r = getCalls(query(), db, ok)
     expect(r.ok && r.data.total).toBe(0)
   })
 })

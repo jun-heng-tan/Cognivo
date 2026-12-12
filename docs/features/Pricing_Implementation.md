@@ -6,7 +6,7 @@ Scope: what the code in this repo does today. Every statement is backed by a fil
 
 - The Pricing page (Setup & control, after Sources & sync) shows the default price list, lets the user save custom rates per model, detects models without an exact price, and recalculates stored costs.
 - Custom rates live in `settings.json` under `pricing.overrides`. Only the five token rates can be overridden.
-- Costs are out of date when the hash of the effective prices differs from `pricing.appliedHash`. The hash covers only fields that affect price (rates, long-context and fast multipliers, families, web search fee, data-residency multipliers), so a new `asOf`, source or label alone does not make costs out of date. The Pricing page shows the banner with Recalculate costs; the Overview shows a short out-of-date banner (`DashboardData.costsStale`, set in `ipc/dashboard.ts`) whose action opens the Pricing page.
+- Costs are out of date when the hash of the effective prices differs from `pricing.appliedHash`. The hash covers only fields that affect price (rates, long-context and fast multipliers, families, web search fee, data-residency multipliers), so a new `asOf`, source or label alone does not make costs out of date. The Pricing page shows the banner with Recalculate costs; the Overview shows a short out-of-date banner (`DashboardData.costsStale`, set in `domains/dashboard/dashboard.ts`) whose action opens the Pricing page.
 - Override keys and detected model ids are normalised (`normalizeModelId`: case, `[1m]` tag, date suffix), the same form price matching uses. See [Derived_Cost_Implementation.md](Derived_Cost_Implementation.md) section 3.3.
 - Recalculation is a `reprice` job on the import worker. It shares the import lock with sync.
 - The renderer never calculates money. It shows rates and counts returned by main.
@@ -17,7 +17,7 @@ Scope: what the code in this repo does today. Every statement is backed by a fil
 |---|---|---|
 | Main | `src/main/domains/pricing/service.ts` `createPricingService` | Rows, rules, `costState`, `setRates` validation (the renderer is not trusted), `resetModel`, `resetAll`. |
 | Main | `src/main/domains/pricing/index.ts` | Bundled list loader and `pricingHash`. |
-| Main | `src/main/ipc/pricing.ts` | Handlers: consent gate, detected models, recalculate start. |
+| Main | `src/main/domains/pricing/operations.ts` | Handlers: consent gate, detected models, recalculate start. |
 | Main | `src/main/ipc/index.ts` | Registers the five channels: `assertTrusted`, then `withDb(isResetting, ...)` (not on reset channels). Logs `pricing.recalculate` with the result code. |
 | Main | `src/main/domains/settings/settings-store.ts` | `pricing: { overrides, appliedHash, lastRecalculatedAt }`, `setOverride`, `removeOverride`, `clearOverrides`, `setAppliedHash`, `clearAppliedHash`. `getPricingSettings().overrides` is a sanitised view: invalid entries are left out and logged `pricing.override_invalid`. The file keeps `pricing.overrides` exactly as stored. Unrelated writes copy it through, and only the three override setters change it. |
 | Main | `src/main/worker/runner.ts` `startRecalculate` | Consent, busy and reset checks, snapshot, spawn the `reprice` worker, progress, persist the hash. |
@@ -135,13 +135,13 @@ Consent is `granted` only (revoked or outdated count as no consent).
 | Price list | `resources/pricing.json` |
 | Pure logic | `src/shared/pricing.ts` |
 | Loader, hash, service | `src/main/domains/pricing/index.ts`, `service.ts` |
-| Handlers | `src/main/ipc/pricing.ts`, registration in `src/main/ipc/index.ts` |
+| Handlers | `src/main/domains/pricing/operations.ts`, registration in `src/main/ipc/index.ts` |
 | Channels and types | `src/shared/contract/pricing.ts` (`pricing*`, `PricingGetResult`, `PricingRow`, `PricingRules`, `DetectedModel`, `PricingRecalculateResult`) |
 | Settings | `src/main/domains/settings/settings-store.ts` |
 | Runner, worker | `src/main/worker/runner.ts` (`startRecalculate`), `src/main/worker/import-worker.ts`, `messages.ts`, `src/analysis-engine/reprice.ts` |
 | Wiring | `src/main/app/index.ts` (`getPricing`, `onPricedImport`, `onRecalculated`, `onDeleted`) |
 | Renderer | `src/renderer/src/features/settings/pricing/`, `src/renderer/src/app/nav.ts`, `Shell.tsx` |
-| Tests, main | `tests/backend/domains/pricing/` (`pricing`, `load`, `applied-hash`), `tests/backend/ipc/pricing.test.ts`, `tests/backend/worker/runner.test.ts` (recalculate), `tests/backend/analysis-engine/reprice.test.ts`, `tests/backend/integration/import-worker.test.ts`, `tests/backend/domains/settings/settings-store.test.ts`, `settings-store-bundle-failure.test.ts` |
+| Tests, main | `tests/backend/domains/pricing/` (`pricing`, `load`, `applied-hash`), `tests/backend/domains/pricing/operations.test.ts`, `tests/backend/worker/runner.test.ts` (recalculate), `tests/backend/analysis-engine/reprice.test.ts`, `tests/backend/integration/import-worker.test.ts`, `tests/backend/domains/settings/settings-store.test.ts`, `settings-store-bundle-failure.test.ts` |
 | Tests, renderer | `tests/frontend/features/settings/pricing/Pricing.test.tsx` |
 | Tests, end to end | `tests/e2e/data/pricing.spec.ts` |
 

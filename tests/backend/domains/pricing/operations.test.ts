@@ -3,23 +3,23 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type Database from 'better-sqlite3'
-import { openStore } from '../../../src/main/store/connection'
+import { openStore } from '../../../../src/main/store/connection'
 import {
   createSettingsStore,
   type SettingsStore
-} from '../../../src/main/domains/settings/settings-store'
+} from '../../../../src/main/domains/settings/settings-store'
 import {
   createPricingService,
   type PricingService
-} from '../../../src/main/domains/pricing/service'
+} from '../../../../src/main/domains/pricing/service'
 import {
-  handlePricingGet,
-  handlePricingRecalculate,
-  handlePricingResetAll,
-  handlePricingResetModel,
-  handlePricingSetRates,
+  getPricing,
+  recalculatePricing,
+  resetAllPricing,
+  resetPricingModel,
+  setPricingRates,
   type PricingDeps
-} from '../../../src/main/ipc/pricing'
+} from '../../../../src/main/domains/pricing/operations'
 
 let dir: string
 let db: Database.Database
@@ -60,7 +60,7 @@ afterEach(() => {
 
 describe('pricing:get', () => {
   it('returns the price table and rules without consent; detected is null', () => {
-    const r = handlePricingGet(deps)
+    const r = getPricing(deps)
     expect(r.loadError).toBeNull()
     expect(r.models.length).toBeGreaterThan(0)
     expect(r.models[0]).toMatchObject({ bundled: true, custom: null })
@@ -73,7 +73,7 @@ describe('pricing:get', () => {
     message('m1', 'claude-newmodel-6', 'unpriced', null)
     message('m2', 'claude-opus-9', 'fallback', 'claude-opus-5-5')
     message('m3', 'claude-opus-9', 'fallback', 'claude-opus-5-5')
-    expect(handlePricingGet(deps).detected).toEqual([
+    expect(getPricing(deps).detected).toEqual([
       {
         modelId: 'claude-opus-9',
         state: 'fallback',
@@ -83,10 +83,10 @@ describe('pricing:get', () => {
       { modelId: 'claude-newmodel-6', state: 'unpriced', fallbackModelId: null, requestCount: 1 }
     ])
     const all = { input: 1, output: 2, cacheWrite5m: 3, cacheWrite1h: 4, cacheRead: 5 }
-    expect(handlePricingSetRates({ modelId: 'claude-newmodel-6', rates: all }, deps)).toEqual({
+    expect(setPricingRates({ modelId: 'claude-newmodel-6', rates: all }, deps)).toEqual({
       ok: true
     })
-    const r = handlePricingGet(deps)
+    const r = getPricing(deps)
     expect(r.detected?.map((d) => d.modelId)).toEqual(['claude-opus-9'])
     expect(r.models.find((m) => m.modelId === 'claude-newmodel-6')).toMatchObject({
       bundled: false,
@@ -100,17 +100,17 @@ describe('pricing:get', () => {
     message('m1', 'claude-newmodel-20261101', 'unpriced', null)
     message('m2', 'claude-newmodel-20261215', 'unpriced', null)
     message('m3', 'claude-newmodel[1m]', 'unpriced', null)
-    expect(handlePricingGet(deps).detected).toEqual([
+    expect(getPricing(deps).detected).toEqual([
       { modelId: 'claude-newmodel', state: 'unpriced', fallbackModelId: null, requestCount: 3 }
     ])
     const all = { input: 1, output: 2, cacheWrite5m: 3, cacheWrite1h: 4, cacheRead: 5 }
     // An older renderer may still send the raw dated id: main normalises it before saving.
-    expect(
-      handlePricingSetRates({ modelId: 'claude-newmodel-20261101', rates: all }, deps)
-    ).toEqual({ ok: true })
+    expect(setPricingRates({ modelId: 'claude-newmodel-20261101', rates: all }, deps)).toEqual({
+      ok: true
+    })
     expect(Object.keys(settings.getPricingSettings().overrides)).toEqual(['claude-newmodel'])
-    expect(handlePricingGet(deps).detected).toEqual([])
-    expect(handlePricingResetModel({ modelId: 'claude-newmodel-20261101' }, deps)).toEqual({
+    expect(getPricing(deps).detected).toEqual([])
+    expect(resetPricingModel({ modelId: 'claude-newmodel-20261101' }, deps)).toEqual({
       ok: true
     })
     expect(settings.getPricingSettings().overrides).toEqual({})
@@ -118,22 +118,22 @@ describe('pricing:get', () => {
 
   it('reports recalc progress only while a recalculation runs', () => {
     status = { state: 'running', job: 'recalculate', recalc: { sessionsDone: 2, sessionsTotal: 5 } }
-    expect(handlePricingGet(deps).recalc).toEqual({
+    expect(getPricing(deps).recalc).toEqual({
       running: true,
       sessionsDone: 2,
       sessionsTotal: 5
     })
     status = { state: 'running', job: 'sync', recalc: null }
-    expect(handlePricingGet(deps).recalc).toBeNull()
+    expect(getPricing(deps).recalc).toBeNull()
   })
 
   it('costState is current with no applied hash and no messages', () => {
-    expect(handlePricingGet(deps).costState).toBe('current')
+    expect(getPricing(deps).costState).toBe('current')
   })
 
   it('costState is stale with no applied hash but stored messages', () => {
     message('m1', 'claude-opus-5-5', 'priced', 'claude-opus-5-5')
-    expect(handlePricingGet(deps).costState).toBe('stale')
+    expect(getPricing(deps).costState).toBe('stale')
   })
 })
 
@@ -149,33 +149,31 @@ describe('pricing:setRates / reset', () => {
     raw.pricing.overrides = { 'claude-sonnet-5-5': { input: -1 } }
     writeFileSync(file, JSON.stringify(raw))
     const stored = (): unknown => JSON.parse(readFileSync(file, 'utf8')).pricing.overrides
-    expect(
-      handlePricingSetRates({ modelId: 'claude-opus-5-5', rates: { output: 21 } }, deps)
-    ).toEqual({ ok: true })
+    expect(setPricingRates({ modelId: 'claude-opus-5-5', rates: { output: 21 } }, deps)).toEqual({
+      ok: true
+    })
     expect(stored()).toEqual({
       'claude-sonnet-5-5': { input: -1 },
       'claude-opus-5-5': { output: 21 }
     })
-    expect(handlePricingResetModel({ modelId: 'claude-opus-5-5' }, deps)).toEqual({ ok: true })
+    expect(resetPricingModel({ modelId: 'claude-opus-5-5' }, deps)).toEqual({ ok: true })
     expect(stored()).toEqual({ 'claude-sonnet-5-5': { input: -1 } })
     expect(
-      handlePricingGet(deps).models.find((m) => m.modelId === 'claude-sonnet-5-5')?.custom
+      getPricing(deps).models.find((m) => m.modelId === 'claude-sonnet-5-5')?.custom
     ).toBeNull()
-    expect(handlePricingResetAll(deps)).toEqual({ ok: true })
+    expect(resetAllPricing(deps)).toEqual({ ok: true })
     expect(stored()).toEqual({})
   })
 
   it('a partial save for a bundled model changes the hash and makes costs stale', () => {
     sync()
     const before = service.effective()!.hash
-    expect(handlePricingGet(deps).costState).toBe('current')
-    expect(
-      handlePricingSetRates({ modelId: 'claude-opus-5-5', rates: { output: 21 } }, deps)
-    ).toEqual({
+    expect(getPricing(deps).costState).toBe('current')
+    expect(setPricingRates({ modelId: 'claude-opus-5-5', rates: { output: 21 } }, deps)).toEqual({
       ok: true
     })
     expect(service.effective()!.hash).not.toBe(before)
-    const r = handlePricingGet(deps)
+    const r = getPricing(deps)
     expect(r.costState).toBe('stale')
     const row = r.models.find((m) => m.modelId === 'claude-opus-5-5')!
     expect(row.custom).toEqual({ output: 21 })
@@ -186,29 +184,26 @@ describe('pricing:setRates / reset', () => {
   it('resetModel and resetAll restore the defaults and the hash', () => {
     sync()
     const base = service.effective()!.hash
-    handlePricingSetRates({ modelId: 'claude-opus-5-5', rates: { output: 21 } }, deps)
-    handlePricingSetRates({ modelId: 'claude-sonnet-5-5', rates: { input: 1 } }, deps)
-    expect(handlePricingResetModel({ modelId: 'claude-opus-5-5' }, deps)).toEqual({ ok: true })
+    setPricingRates({ modelId: 'claude-opus-5-5', rates: { output: 21 } }, deps)
+    setPricingRates({ modelId: 'claude-sonnet-5-5', rates: { input: 1 } }, deps)
+    expect(resetPricingModel({ modelId: 'claude-opus-5-5' }, deps)).toEqual({ ok: true })
     expect(Object.keys(settings.getPricingSettings().overrides)).toEqual(['claude-sonnet-5-5'])
-    expect(handlePricingResetAll(deps)).toEqual({ ok: true })
+    expect(resetAllPricing(deps)).toEqual({ ok: true })
     expect(settings.getPricingSettings().overrides).toEqual({})
     expect(service.effective()!.hash).toBe(base)
-    expect(handlePricingGet(deps).costState).toBe('current')
-    expect(handlePricingResetModel({}, deps)).toEqual({ ok: false })
+    expect(getPricing(deps).costState).toBe('current')
+    expect(resetPricingModel(null, deps)).toEqual({ ok: false })
   })
 
   it('a non-bundled model must be detected and supply all five rates', () => {
     const all = { input: 1, output: 2, cacheWrite5m: 3, cacheWrite1h: 4, cacheRead: 5 }
-    expect(handlePricingSetRates({ modelId: 'claude-newmodel-6', rates: all }, deps)).toEqual({
+    expect(setPricingRates({ modelId: 'claude-newmodel-6', rates: all }, deps)).toEqual({
       ok: false,
       errors: [{ field: 'modelId', code: 'unknown_model' }]
     })
     settings.grantConsent()
     message('m1', 'claude-newmodel-6', 'unpriced', null)
-    const partial = handlePricingSetRates(
-      { modelId: 'claude-newmodel-6', rates: { input: 1 } },
-      deps
-    )
+    const partial = setPricingRates({ modelId: 'claude-newmodel-6', rates: { input: 1 } }, deps)
     expect(partial).toEqual({
       ok: false,
       errors: ['output', 'cacheWrite5m', 'cacheWrite1h', 'cacheRead'].map((field) => ({
@@ -216,7 +211,7 @@ describe('pricing:setRates / reset', () => {
         code: 'required'
       }))
     })
-    expect(handlePricingSetRates({ modelId: 'claude-newmodel-6', rates: all }, deps)).toEqual({
+    expect(setPricingRates({ modelId: 'claude-newmodel-6', rates: all }, deps)).toEqual({
       ok: true
     })
   })
@@ -224,11 +219,11 @@ describe('pricing:setRates / reset', () => {
   it('without consent a detected model cannot be added (detected ids unreadable)', () => {
     message('m1', 'claude-newmodel-6', 'unpriced', null)
     const all = { input: 1, output: 2, cacheWrite5m: 3, cacheWrite1h: 4, cacheRead: 5 }
-    expect(handlePricingSetRates({ modelId: 'claude-newmodel-6', rates: all }, deps).ok).toBe(false)
+    expect(setPricingRates({ modelId: 'claude-newmodel-6', rates: all }, deps).ok).toBe(false)
   })
 
   it('reports validation error codes and writes nothing', () => {
-    const r = handlePricingSetRates(
+    const r = setPricingRates(
       {
         modelId: 'claude-opus-5-5',
         rates: { input: -1, output: 1.23456, cacheRead: Number.NaN, cacheWrite5m: '3', bogus: 1 }
@@ -246,14 +241,12 @@ describe('pricing:setRates / reset', () => {
       ]
     })
     expect(settings.getPricingSettings().overrides).toEqual({})
-    expect(handlePricingSetRates({ modelId: 'claude-opus-5-5', rates: {} }, deps)).toEqual({
+    expect(setPricingRates({ modelId: 'claude-opus-5-5', rates: {} }, deps)).toEqual({
       ok: false,
       errors: [{ field: 'rates', code: 'required' }]
     })
-    expect(handlePricingSetRates({ modelId: 'nope', rates: { input: 1 } }, deps).ok).toBe(false)
-    expect(
-      handlePricingSetRates({ modelId: 'claude-opus-5-5', rates: { input: 0 } }, deps)
-    ).toEqual({
+    expect(setPricingRates({ modelId: 'nope', rates: { input: 1 } }, deps).ok).toBe(false)
+    expect(setPricingRates({ modelId: 'claude-opus-5-5', rates: { input: 0 } }, deps)).toEqual({
       ok: true
     })
   })
@@ -267,24 +260,24 @@ describe('pricing:recalculate', () => {
 
   it('requires consent, checked in main', () => {
     makeStale()
-    expect(handlePricingRecalculate(deps)).toEqual({ ok: false, code: 'no_consent' })
+    expect(recalculatePricing(deps)).toEqual({ ok: false, code: 'no_consent' })
     expect(startRecalculate).not.toHaveBeenCalled()
   })
 
   it('refuses when costs are current', () => {
     settings.grantConsent()
-    expect(handlePricingRecalculate(deps)).toEqual({ ok: false, code: 'not_stale' })
+    expect(recalculatePricing(deps)).toEqual({ ok: false, code: 'not_stale' })
     expect(startRecalculate).not.toHaveBeenCalled()
   })
 
   it('starts the runner when stale, and passes runner codes through', () => {
     settings.grantConsent()
     makeStale()
-    expect(handlePricingRecalculate(deps)).toEqual({ ok: true })
+    expect(recalculatePricing(deps)).toEqual({ ok: true })
     expect(startRecalculate).toHaveBeenCalledTimes(1)
     startRecalculate.mockReturnValue({ ok: false, code: 'busy' })
-    expect(handlePricingRecalculate(deps)).toEqual({ ok: false, code: 'busy' })
+    expect(recalculatePricing(deps)).toEqual({ ok: false, code: 'busy' })
     startRecalculate.mockReturnValue({ ok: false, code: 'resetting' })
-    expect(handlePricingRecalculate(deps)).toEqual({ ok: false, code: 'resetting' })
+    expect(recalculatePricing(deps)).toEqual({ ok: false, code: 'resetting' })
   })
 })

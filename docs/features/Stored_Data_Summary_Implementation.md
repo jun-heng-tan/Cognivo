@@ -15,7 +15,7 @@ Scope: what the code in this repo does today. Every statement is backed by a fil
 | Layer | Piece | Role |
 |---|---|---|
 | Main | `src/main/store/repositories/stored-data-summary.ts` `getStoredDataSummary` | Compute all figures. Size from `statSync`, counts from two read-only queries. |
-| Main | `src/main/ipc/retention.ts` `handleDataSummary` | Pure handler. Consent gate, then calls `getStoredDataSummary`. |
+| Main | `src/main/domains/retention/operations.ts` `summarizeStoredData` | Pure handler. Consent gate, then calls `getStoredDataSummary`. |
 | Main | `src/main/ipc/index.ts` | Registers `data:summary`: `assertTrusted`, then `withDb(isResetting, ...)`, passing `settings`, `readDb`, `dbPath`. |
 | Main | `src/main/ipc/guard.ts` `withDb` | Throws `database_unavailable` while a database reset is in progress. |
 | Preload | `src/preload/index.ts` | `data.summary()` invokes `data:summary`. |
@@ -67,7 +67,7 @@ flowchart LR
 
 ## 4. Consent gating
 
-`handleDataSummary` calls `settings.getConsentState().status` and returns `{ ok: false, error: 'no_consent' }` unless it equals `'granted'` or `'revoked'`. The check is on the derived state, so `outdated` and `not_granted` are refused.
+`summarizeStoredData` calls `settings.getConsentState().status` and returns `{ ok: false, error: 'no_consent' }` unless it equals `'granted'` or `'revoked'`. The check is on the derived state, so `outdated` and `not_granted` are refused.
 
 | Consent state | Main `data:summary` | Renderer panel |
 |---|---|---|
@@ -88,7 +88,7 @@ sequenceDiagram
     participant IPC as ipc.data.summary
     participant M as ipcMain data:summary
     participant G as withDb guard
-    participant H as handleDataSummary
+    participant H as summarizeStoredData
     participant S as getStoredDataSummary
     UI->>IPC: summary()
     IPC->>M: invoke "data:summary"
@@ -98,7 +98,7 @@ sequenceDiagram
         G-->>IPC: throws "database_unavailable"
         IPC-->>UI: promise rejects
     else normal
-        G->>H: handleDataSummary(settings, readDb, dbPath)
+        G->>H: summarizeStoredData(settings, readDb, dbPath)
         alt consent not granted
             H-->>UI: "{ ok: false, error: 'no_consent' }"
         else granted
@@ -109,7 +109,7 @@ sequenceDiagram
     end
 ```
 
-`handleDataSummary` and `getStoredDataSummary` are synchronous. The better-sqlite3 calls run on the main thread on the read connection.
+`summarizeStoredData` and `getStoredDataSummary` are synchronous. The better-sqlite3 calls run on the main thread on the read connection.
 
 ## 6. Renderer states
 
@@ -188,7 +188,7 @@ Test evidence: `DataPrivacy.test.tsx` "shorter with sessions needs typed DELETE.
 | Missing db file at the given path | `dbSizeBytes` is `0`; the counts still come from the open connection | test "sums db, wal and shm sizes" (`plain.db` gives 0) |
 | Missing `-wal` or `-shm` | Counted as `0` | same test (30, then 35) |
 | `stat` fails for another reason (for example permissions) | Also `0`, silently; nothing is logged | `fileSize` catch block |
-| Query error (for example a locked or corrupt database) | `getStoredDataSummary` does not catch; the exception propagates out of the IPC handler, so the invoke rejects and the panel shows the error text | no try/catch in `summary.ts` or `handleDataSummary` |
+| Query error (for example a locked or corrupt database) | `getStoredDataSummary` does not catch; the exception propagates out of the IPC handler, so the invoke rejects and the panel shows the error text | no try/catch in `summary.ts` or `summarizeStoredData` |
 | Reset in progress | `withDb` throws `database_unavailable`; the invoke rejects; the panel shows the error text | `guard.ts` |
 | Stale response after unmount or newer request | Ignored via `stale` flag | `StoredData.tsx` effect |
 | Output contains no paths | JSON of the result contains neither the temp dir nor session `source_path` values | `ipc-retention.test.ts` "returns numbers and timestamps only" |
@@ -241,7 +241,7 @@ flowchart TD
 | Concern | File |
 |---|---|
 | Figures and size | `src/main/store/repositories/stored-data-summary.ts` |
-| Consent gate, handler | `src/main/ipc/retention.ts` (`handleDataSummary`) |
+| Consent gate, handler | `src/main/domains/retention/operations.ts` (`summarizeStoredData`) |
 | Registration, reset guard | `src/main/ipc/index.ts`, `src/main/ipc/guard.ts` |
 | DB path and read connection | `src/main/app/index.ts` (`dbPath`, `readStore`) |
 | Channel name and types | `src/shared/contract/data.ts` (`dataSummary: 'data:summary'`, `DataSummary`, `DataSummaryResult`) |
@@ -267,7 +267,7 @@ flowchart TD
 
 1. Keep it numbers and timestamps only. Any new field must not carry a path, title, project name or text. Extend the `ipc-retention.test.ts` "numbers and timestamps only" check if the shape changes.
 2. Change `StoredDataSummary` (`summary.ts`) and `DataSummary` (`contract/data.ts`) together; the two are separate declarations and TypeScript will not link them for you.
-3. Keep the consent check in main (`handleDataSummary`). Do not rely on the renderer to hide it.
+3. Keep the consent check in main (`summarizeStoredData`). Do not rely on the renderer to hide it.
 4. Keep queries read-only and run them on `readDb`. Do not write or checkpoint from this path.
 5. Keep `fileSize` tolerant: a missing file must count as `0` and never throw.
 6. Keep it wrapped in `withDb` so it rejects during a reset rather than touching closed handles.

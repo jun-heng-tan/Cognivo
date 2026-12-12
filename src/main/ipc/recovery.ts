@@ -1,31 +1,15 @@
-import type { BootInfo, RecoveryCode } from '@shared/ipc-contract'
-import type { BootResult } from '@main/app/boot'
+import { IPC_CHANNELS } from '@shared/ipc-contract'
+import { handleRecoveryQuit, handleRecoveryReset } from '@main/app/recovery'
+import type { RecoveryCode } from '@shared/ipc-contract'
+import type { Handle } from './guard'
 
-/** Pure handlers: no Electron imports, so they test in plain Node. */
-export function bootInfoFrom(boot: BootResult): BootInfo {
-  if (boot.kind === 'ok') return { state: 'ok' }
-  const info: BootInfo = { state: 'recovery', code: boot.code }
-  if (boot.userVersion !== undefined) info.userVersion = boot.userVersion
-  if (boot.appSchemaVersion !== undefined) info.appSchemaVersion = boot.appSchemaVersion
-  return info
-}
-
-/** Reset is only meaningful (and only allowed) in recovery state. */
-export async function handleRecoveryReset(
+/** Recovery-state channels. `reset` and `exit` are injected so this file needs no Electron import. */
+export function registerRecoveryHandlers(
+  handle: Handle,
   recoveryCode: RecoveryCode | undefined,
-  reset: () => Promise<{ ok: boolean }>
-): Promise<{ ok: boolean }> {
-  if (recoveryCode === undefined) return { ok: false }
-  const r = await reset()
-  return { ok: r.ok }
-}
-
-/** Quit-only escape is offered for newer_version; main re-checks. */
-export function handleRecoveryQuit(
-  recoveryCode: RecoveryCode | undefined,
+  reset: () => Promise<{ ok: boolean }>,
   exit: () => void
-): { ok: boolean } {
-  if (recoveryCode !== 'newer_version') return { ok: false }
-  exit()
-  return { ok: true }
+): void {
+  handle(IPC_CHANNELS.recoveryReset, { db: false }, () => handleRecoveryReset(recoveryCode, reset))
+  handle(IPC_CHANNELS.recoveryQuit, { db: false }, () => handleRecoveryQuit(recoveryCode, exit))
 }

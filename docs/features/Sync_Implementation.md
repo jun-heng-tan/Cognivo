@@ -24,7 +24,7 @@ Scope: what the code in this repo does today for **Sync only**: the import runne
 | `summary` | counts only (`filesSeen`, `filesImported`, `filesSkipped`, `filesFailed`, `filesExcluded`, `sessions`, `apiMessages`, `toolEvents`, `turns`, `errorLines`, `durationMs`) or `null` |
 | `error` | message string only, or `null` |
 | `lastSyncedAt` | ISO time of the last run that ended `done`, or `null`. Held by the runner, loaded from settings when the runner is created |
-| `sourcesChangedSinceSync` | added by `handleImportStatus` from settings on every `import:status` call; the runner never reports it |
+| `sourcesChangedSinceSync` | added by `getImportStatus` from settings on every `import:status` call; the runner never reports it |
 
 `summary.sessions`, `apiMessages`, `toolEvents`, `turns` are the number of distinct keys seen in this run, so rerunning the same data reports the same counts. `summary` is `null` for `error` and `idle`.
 
@@ -44,7 +44,7 @@ Scope: what the code in this repo does today for **Sync only**: the import runne
 | Main | `worker/runner.ts` | Start gating, worker lifecycle, status relay, stamping, cancel, shutdown |
 | Main | `worker/import-worker.ts`, `worker/messages.ts` | Worker entry and message types |
 | Main | `importer/import.ts` | File discovery, checkpoints, idempotent upserts, cancel polling, retention cutoff, cost-state |
-| Main | `ipc/import.ts` | `handleImportStatus`, `handleImportStart` |
+| Main | `ipc/import.ts` | `getImportStatus`, `handleImportStart` |
 | Main | `ipc/index.ts` | Registers `import:status` (not wrapped) and `import:start` (wrapped in `withDb(isResetting, ...)`) |
 | Main | `index.ts` | Builds the runner, startup `runner.start()`, dev override, quit shutdown |
 | Renderer | `lib/useImportRun.ts` | Polling, `start()`, start-problem text, `onDone` |
@@ -91,7 +91,7 @@ stateDiagram-v2
 |---|---|---|
 | App startup | `index.ts` calls `runner.start()` once after `registerIpc`, before `createWindow()` | Return value ignored. Refusals are silent. Not called in recovery boot (no runner exists) |
 | Sync now | renderer `run.start` -> `import:start` -> `handleImportStart` -> `runner.start()` | Wrapped in `withDb` |
-| First-run setup | `handleSourcesCompleteSetup` calls `runner.start()` after saving the first source | Returns `{ ok: true, started }`; `started` can be `false` and the source is still saved. Wrapped in `withDb` |
+| First-run setup | `completeSourceSetup` calls `runner.start()` after saving the first source | Returns `{ ok: true, started }`; `started` can be `false` and the source is still saved. Wrapped in `withDb` |
 
 Callers of `run.start` in the renderer: Overview header `SyncButton`, Sources and sync page `SyncButton` (only rendered when consent is granted), the Dashboard empty-state primary button (`canSync` is always `true` from Shell; `onSync = run.start`), and the Retention panel button (`disabled` while running).
 
@@ -241,7 +241,7 @@ An exception while importing a file counts `filesFailed`, calls `onFileFailed` (
 
 | Caller | When |
 |---|---|
-| `handleConsentRevoke` | right after consent is flipped to `revoked` |
+| `revokeConsent` | right after consent is flipped to `revoked` |
 | Runner progress handler | after every progress message, if consent is no longer `granted` (covers `outdated` and revoke) |
 | `shutdown()` | app quit, uncaught-error cleanup, database reset, retention save (see 8.3) |
 
@@ -270,7 +270,7 @@ There is **no run timeout**; terminate happens only here. After `terminate()` th
 | App `before-quit` | 3000 ms | DB handles closed, `app.quit()` |
 | Uncaught exception cleanup | 1000 ms (also raced against a 1 s timer) | handles closed, exit |
 | `resetDatabase` | 5000 ms | if state still `running`: abort with `sync_still_running`; else close handles, delete files, relaunch |
-| `handleRetentionSave` | default 3000 ms | if state still `running`: return `sync_running`; else apply the change |
+| `saveRetentionChange` | default 3000 ms | if state still `running`: return `sync_running`; else apply the change |
 
 ## 9. Scenarios
 
@@ -451,9 +451,9 @@ Where the flag is raised is described in the producers' docs (source add/remove:
 | Worker and messages | `src/main/worker/import-worker.ts`, `src/main/worker/messages.ts` |
 | Importer | `src/main/domains/importer/import.ts`, `src/main/domains/importer/skip-log.ts` |
 | Retention helpers | `src/main/domains/retention/index.ts` |
-| IPC handlers and registration | `src/main/ipc/import.ts`, `src/main/ipc/index.ts`, `src/main/ipc/guard.ts` |
-| Cancel on revoke | `src/main/ipc/consent.ts` |
-| Retention save shutdown | `src/main/ipc/retention.ts` |
+| IPC handlers and registration | `src/main/domains/importer/status.ts`, `src/main/ipc/index.ts`, `src/main/ipc/guard.ts` |
+| Cancel on revoke | `src/main/domains/settings/consent.ts` |
+| Retention save shutdown | `src/main/domains/retention/operations.ts` |
 | Reset shutdown | `src/main/store/reset.ts` |
 | Startup, dev override, quit | `src/main/app/index.ts` |
 | Settings | `src/main/domains/settings/settings-store.ts` |

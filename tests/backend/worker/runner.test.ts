@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createImportRunner, type WorkerLike } from '../../../src/main/worker/runner'
-import { handleImportStart, handleImportStatus } from '../../../src/main/ipc/import'
+import { getImportStatus } from '../../../src/main/domains/importer/status'
 import {
   createSettingsStore,
   type SettingsStore
@@ -88,8 +88,8 @@ describe('import runner', () => {
   it('relays progress, then done with counts only', async () => {
     settings.grantConsent()
     const r = make()
-    expect(handleImportStart(r)).toEqual({ started: true })
-    expect(handleImportStatus(r, settings).state).toBe('running')
+    expect(r.start()).toEqual({ started: true })
+    expect(getImportStatus(r, settings).state).toBe('running')
     expect(workers[0].data.sources).toEqual([join(dir, 'projects')])
     workers[0].send({ type: 'progress', filesDone: 1, filesTotal: 2, bytesDone: 5, bytesTotal: 10 })
     expect(r.status().progress).toEqual({

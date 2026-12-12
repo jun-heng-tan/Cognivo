@@ -177,7 +177,7 @@ Rules:
 |---|---|---|
 | `src/main/domains/sessions/queries.ts` | List (filter, sort, search, page 10), card and detail summary SQL | 1 |
 | `src/main/domains/sessions/labels.ts` | Update a session's fields in one transaction (creates missing names, rejects an empty project), bulk edit, rename, merge, delete, prune. Each runs in one transaction (§11.7). | 2–3 |
-| `src/main/ipc/sessions.ts`, `ipc/labels.ts` | Validated IPC handlers behind the consent guard (`ipc/guard.ts`) | 1–3 |
+| `src/main/domains/sessions/operations.ts`, `domains/sessions/label-operations.ts` | Validated IPC handlers behind the consent guard (`ipc/guard.ts`) | 1–3 |
 | `src/analysis-engine/session-metrics.ts` | Extended to fill the cached card figures. Also runs after repricing. | 1 |
 | `src/main/domains/importer/parser` + `import.ts` | New imported fields (Phase 4). Parser types must still be unable to carry text. | 4 |
 | `src/main/domains/transcript/` | On-demand `.jsonl` reader: classify entries (§7.2), group into turns, merge each tool call with its result, attach subagent files. Holds text in memory only, with no logging of content. | 5 |

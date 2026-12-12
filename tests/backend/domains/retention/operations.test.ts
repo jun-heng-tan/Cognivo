@@ -3,18 +3,18 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type Database from 'better-sqlite3'
-import { openStore } from '../../../src/main/store/connection'
+import { openStore } from '../../../../src/main/store/connection'
 import {
   createSettingsStore,
   type SettingsStore
-} from '../../../src/main/domains/settings/settings-store'
+} from '../../../../src/main/domains/settings/settings-store'
 import {
-  handleDataSummary,
-  handleRetentionGet,
-  handleRetentionPreview,
-  handleRetentionSave,
+  summarizeStoredData,
+  getRetentionSetting,
+  previewRetentionChange,
+  saveRetentionChange,
   type RetentionDeps
-} from '../../../src/main/ipc/retention'
+} from '../../../../src/main/domains/retention/operations'
 
 const NOW = Date.parse('2026-06-01T00:00:00.000Z')
 const DAY = 86_400_000
@@ -62,17 +62,17 @@ afterEach(() => {
 
 describe('data:summary', () => {
   it('is allowed when granted or revoked, and refused when never granted', () => {
-    expect(handleDataSummary(settings, db, dbPath)).toEqual({ ok: false, error: 'no_consent' })
+    expect(summarizeStoredData(settings, db, dbPath)).toEqual({ ok: false, error: 'no_consent' })
     settings.grantConsent()
-    const r = handleDataSummary(settings, db, dbPath)
+    const r = summarizeStoredData(settings, db, dbPath)
     expect(r.ok && r.data.sessions).toBe(3)
     settings.revokeConsent()
-    const revoked = handleDataSummary(settings, db, dbPath)
+    const revoked = summarizeStoredData(settings, db, dbPath)
     expect(revoked.ok && revoked.data.sessions).toBe(3)
   })
   it('returns numbers and timestamps only', () => {
     settings.grantConsent()
-    const json = JSON.stringify(handleDataSummary(settings, db, dbPath))
+    const json = JSON.stringify(summarizeStoredData(settings, db, dbPath))
     expect(json).not.toContain('/secret')
     expect(json).not.toContain(dir)
   })
@@ -80,14 +80,14 @@ describe('data:summary', () => {
 
 describe('retention:get / preview', () => {
   it('get works in every consent state', () => {
-    expect(handleRetentionGet(settings)).toEqual({ days: null })
+    expect(getRetentionSetting(settings)).toEqual({ days: null })
     settings.grantConsent()
     settings.setRetention({ days: 90 })
     settings.revokeConsent()
-    expect(handleRetentionGet(settings)).toEqual({ days: 90 })
+    expect(getRetentionSetting(settings)).toEqual({ days: 90 })
   })
   it('Forever -> number is shorter and counts expired sessions', () => {
-    expect(handleRetentionPreview({ days: 30 }, deps)).toEqual({
+    expect(previewRetentionChange({ days: 30 }, deps)).toEqual({
       ok: true,
       sessionsToDelete: 2,
       direction: 'shorter'
@@ -95,25 +95,25 @@ describe('retention:get / preview', () => {
   })
   it('number -> smaller number is shorter; larger and Forever are longer with 0', () => {
     settings.setRetention({ days: 90 })
-    expect(handleRetentionPreview({ days: 30 }, deps)).toMatchObject({
+    expect(previewRetentionChange({ days: 30 }, deps)).toMatchObject({
       sessionsToDelete: 2,
       direction: 'shorter'
     })
-    expect(handleRetentionPreview({ days: 365 }, deps)).toEqual({
+    expect(previewRetentionChange({ days: 365 }, deps)).toEqual({
       ok: true,
       sessionsToDelete: 0,
       direction: 'longer'
     })
-    expect(handleRetentionPreview({ days: null }, deps)).toEqual({
+    expect(previewRetentionChange({ days: null }, deps)).toEqual({
       ok: true,
       sessionsToDelete: 0,
       direction: 'longer'
     })
   })
   it('same period and Forever -> Forever are same', () => {
-    expect(handleRetentionPreview({ days: null }, deps)).toMatchObject({ direction: 'same' })
+    expect(previewRetentionChange({ days: null }, deps)).toMatchObject({ direction: 'same' })
     settings.setRetention({ days: 30 })
-    expect(handleRetentionPreview({ days: 30 }, deps)).toMatchObject({
+    expect(previewRetentionChange({ days: 30 }, deps)).toMatchObject({
       sessionsToDelete: 0,
       direction: 'same'
     })
@@ -121,21 +121,21 @@ describe('retention:get / preview', () => {
   it('works when consent is revoked', () => {
     settings.grantConsent()
     settings.revokeConsent()
-    expect(handleRetentionPreview({ days: 30 }, deps).ok).toBe(true)
+    expect(previewRetentionChange({ days: 30 }, deps).ok).toBe(true)
   })
   it('rejects invalid days', () => {
     for (const bad of [0, -1, 1.5, NaN, Infinity, 36501, '30', undefined, {}, null as never]) {
       const input = bad === null ? null : { days: bad }
-      expect(handleRetentionPreview(input, deps)).toEqual({ ok: false, code: 'invalid_days' })
+      expect(previewRetentionChange(input, deps)).toEqual({ ok: false, code: 'invalid_days' })
     }
-    expect(handleRetentionPreview({ days: 36500 }, deps).ok).toBe(true)
+    expect(previewRetentionChange({ days: 36500 }, deps).ok).toBe(true)
   })
 })
 
 describe('retention:save', () => {
   it('shorter with sessions to delete needs DELETE and changes nothing without it', async () => {
     for (const confirm of [undefined, 'delete', 'yes']) {
-      expect(await handleRetentionSave({ days: 30, confirm }, deps)).toEqual({
+      expect(await saveRetentionChange({ days: 30, confirm }, deps)).toEqual({
         ok: false,
         code: 'confirmation_required'
       })
@@ -145,7 +145,7 @@ describe('retention:save', () => {
     expect(shutdown).not.toHaveBeenCalled()
   })
   it('with DELETE removes exactly the expired sessions and persists', async () => {
-    expect(await handleRetentionSave({ days: 30, confirm: 'DELETE' }, deps)).toEqual({
+    expect(await saveRetentionChange({ days: 30, confirm: 'DELETE' }, deps)).toEqual({
       ok: true,
       sessionsDeleted: 2,
       direction: 'shorter'
@@ -155,8 +155,8 @@ describe('retention:save', () => {
     expect(shutdown).toHaveBeenCalled()
   })
   it('shorter with nothing to delete needs no confirmation', async () => {
-    expect(await handleRetentionSave({ days: 1000 }, deps)).toMatchObject({ ok: true })
-    expect(await handleRetentionSave({ days: 500 }, deps)).toEqual({
+    expect(await saveRetentionChange({ days: 1000 }, deps)).toMatchObject({ ok: true })
+    expect(await saveRetentionChange({ days: 500 }, deps)).toEqual({
       ok: true,
       sessionsDeleted: 0,
       direction: 'shorter'
@@ -165,7 +165,7 @@ describe('retention:save', () => {
   })
   it('longer deletes nothing and persists', async () => {
     settings.setRetention({ days: 30 })
-    expect(await handleRetentionSave({ days: null }, deps)).toEqual({
+    expect(await saveRetentionChange({ days: null }, deps)).toEqual({
       ok: true,
       sessionsDeleted: 0,
       direction: 'longer'
@@ -175,27 +175,27 @@ describe('retention:save', () => {
   })
   it('longer raises the sync prompt only when sources exist', async () => {
     settings.setRetention({ days: 30 })
-    await handleRetentionSave({ days: 90 }, deps)
+    await saveRetentionChange({ days: 90 }, deps)
     expect(settings.getSourcesChangedSinceSync()).toBe(false)
 
     settings.setSources([{ id: 'a', path: '/x/.claude', lastSyncedAt: null }])
-    await handleRetentionSave({ days: null }, deps)
+    await saveRetentionChange({ days: null }, deps)
     expect(settings.getSourcesChangedSinceSync()).toBe(true)
   })
   it('shorter and same never raise the sync prompt', async () => {
     settings.setSources([{ id: 'a', path: '/x/.claude', lastSyncedAt: null }])
-    await handleRetentionSave({ days: 500 }, deps)
-    await handleRetentionSave({ days: 500 }, deps)
+    await saveRetentionChange({ days: 500 }, deps)
+    await saveRetentionChange({ days: 500 }, deps)
     expect(settings.getSourcesChangedSinceSync()).toBe(false)
   })
   it('refused saves leave the sync prompt alone', async () => {
     settings.setSources([{ id: 'a', path: '/x/.claude', lastSyncedAt: null }])
     settings.setRetention({ days: 30 })
-    await handleRetentionSave({ days: 'bad' }, deps)
+    await saveRetentionChange({ days: 'bad' }, deps)
     expect(settings.getSourcesChangedSinceSync()).toBe(false)
   })
   it('same is a no-op', async () => {
-    expect(await handleRetentionSave({ days: null }, deps)).toEqual({
+    expect(await saveRetentionChange({ days: null }, deps)).toEqual({
       ok: true,
       sessionsDeleted: 0,
       direction: 'same'
@@ -205,7 +205,7 @@ describe('retention:save', () => {
   it('deletes immediately when consent is revoked', async () => {
     settings.grantConsent()
     settings.revokeConsent()
-    const r = await handleRetentionSave({ days: 30, confirm: 'DELETE' }, deps)
+    const r = await saveRetentionChange({ days: 30, confirm: 'DELETE' }, deps)
     expect(r).toMatchObject({ ok: true, sessionsDeleted: 2 })
     expect(count()).toBe(1)
   })
@@ -215,14 +215,14 @@ describe('retention:save', () => {
       expect(count()).toBe(3) // nothing deleted yet
       state = 'idle'
     })
-    const r = await handleRetentionSave({ days: 30, confirm: 'DELETE' }, deps)
+    const r = await saveRetentionChange({ days: 30, confirm: 'DELETE' }, deps)
     expect(r).toMatchObject({ ok: true, sessionsDeleted: 2 })
   })
   it('returns sync_running and changes nothing if a sync restarted', async () => {
     shutdown.mockImplementation(async () => {
       state = 'running'
     })
-    expect(await handleRetentionSave({ days: 30, confirm: 'DELETE' }, deps)).toEqual({
+    expect(await saveRetentionChange({ days: 30, confirm: 'DELETE' }, deps)).toEqual({
       ok: false,
       code: 'sync_running'
     })
@@ -231,23 +231,23 @@ describe('retention:save', () => {
   })
   it('rejects invalid input and maps RangeError', async () => {
     for (const bad of [0, -5, 2.5, 'x', 99999, undefined]) {
-      expect(await handleRetentionSave({ days: bad, confirm: 'DELETE' }, deps)).toEqual({
+      expect(await saveRetentionChange({ days: bad, confirm: 'DELETE' }, deps)).toEqual({
         ok: false,
         code: 'invalid_days'
       })
     }
-    expect(await handleRetentionSave(null, deps)).toEqual({ ok: false, code: 'invalid_days' })
+    expect(await saveRetentionChange(null, deps)).toEqual({ ok: false, code: 'invalid_days' })
     vi.spyOn(settings, 'setRetention').mockImplementation(() => {
       throw new RangeError('invalid_retention_days')
     })
-    expect(await handleRetentionSave({ days: 30, confirm: 'DELETE' }, deps)).toEqual({
+    expect(await saveRetentionChange({ days: 30, confirm: 'DELETE' }, deps)).toEqual({
       ok: false,
       code: 'invalid_days'
     })
     expect(count()).toBe(3)
   })
   it('never returns paths or titles', async () => {
-    const r = JSON.stringify(await handleRetentionSave({ days: 30, confirm: 'DELETE' }, deps))
+    const r = JSON.stringify(await saveRetentionChange({ days: 30, confirm: 'DELETE' }, deps))
     expect(r).not.toContain('/secret')
   })
 })

@@ -20,7 +20,7 @@ Scope: what the code in this repo does today. Every statement is backed by a fil
 | Main | `src/main/app/boot.ts` `openDatabaseOrRecover` | Never throws. Maps every failure to a `BootResult`; closes any handle it opened before returning recovery; logs the real error. |
 | Main | `src/main/app/index.ts` | Calls `openDatabaseOrRecover`, branches on `boot.kind`. In recovery: `registerRecoveryIpc`, `createWindow`, `activate` handler, then returns (no runner, no `registerIpc`). |
 | Main | `src/main/ipc/index.ts` `registerRecoveryIpc`, `registerCommonIpc` | Registers the reduced channel set. |
-| Main | `src/main/ipc/recovery.ts` | Pure handlers `bootInfoFrom`, `handleRecoveryReset`, `handleRecoveryQuit`. |
+| Main | `src/main/app/recovery.ts` | Pure handlers `bootInfoFrom`, `handleRecoveryReset`, `handleRecoveryQuit`. |
 | Main | `src/main/store/reset.ts` | `resetDatabase`, `deleteDatabaseFiles` (shared with Settings delete). |
 | Preload | `src/preload/index.ts` | Exposes `boot.get`, `recovery.reset`, `recovery.quit`. |
 | Renderer | `src/renderer/src/App.tsx` | Calls `boot.get()`; routes to `Recovery` or `Shell`. |
@@ -279,7 +279,7 @@ Differences from the spec: none contradictory. The spec says the screen "shows t
 | Reset mechanics | `src/main/store/reset.ts` |
 | Boot branch in main | `src/main/app/index.ts` |
 | `registerRecoveryIpc`, `registerCommonIpc`, `assertTrusted` | `src/main/ipc/index.ts` |
-| `bootInfoFrom`, `handleRecoveryReset`, `handleRecoveryQuit` | `src/main/ipc/recovery.ts` |
+| `bootInfoFrom`, `handleRecoveryReset`, `handleRecoveryQuit` | `src/main/app/recovery.ts` |
 | Channels, `RecoveryCode`, `BootInfo`, `RecoveryActionResult` | `src/shared/contract/app.ts` |
 | Preload bridge | `src/preload/index.ts` |
 | Renderer wrappers | `src/renderer/src/lib/ipc.ts` |

@@ -1,18 +1,18 @@
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { handleDiagnosticsInfo } from '../../../src/main/ipc/diagnostics'
+import { getDiagnosticsInfo } from '../../../../src/main/domains/diagnostics'
 import {
-  handleTranscriptFind,
-  handleTranscriptTurn,
-  handleTranscriptTurns
-} from '../../../src/main/ipc/transcript'
-import type { TranscriptDeps } from '../../../src/main/ipc/transcript'
-import { createLogger } from '../../../src/main/logging/logger'
-import { clearTranscripts, getTranscript } from '../../../src/main/domains/transcript/cache'
-import { NO_TURN_FILTERS } from '../../../src/shared/turn-filter'
-import { SESSION, createTranscriptEnv, settings } from '../domains/transcript/fixture'
-import type { TranscriptEnv } from '../domains/transcript/fixture'
+  findInSession,
+  getTurn,
+  getTurns
+} from '../../../../src/main/domains/transcript/operations'
+import type { TranscriptDeps } from '../../../../src/main/domains/transcript/operations'
+import { createLogger } from '../../../../src/main/logging/logger'
+import { clearTranscripts, getTranscript } from '../../../../src/main/domains/transcript/cache'
+import { NO_TURN_FILTERS } from '../../../../src/shared/turn-filter'
+import { SESSION, createTranscriptEnv, settings } from './fixture'
+import type { TranscriptEnv } from './fixture'
 
 let env: TranscriptEnv
 let deps: TranscriptDeps
@@ -27,12 +27,12 @@ describe('transcript handlers', () => {
   it('refuse without consent, before touching anything', async () => {
     const d = { ...deps, settings: settings('revoked') }
     const q = { sessionId: SESSION, offset: 0, limit: 10 }
-    expect(await handleTranscriptTurns(q, d)).toEqual({ ok: false, error: 'no_consent' })
-    expect(await handleTranscriptTurn({ sessionId: SESSION, turnId: null }, d)).toEqual({
+    expect(await getTurns(q, d)).toEqual({ ok: false, error: 'no_consent' })
+    expect(await getTurn({ sessionId: SESSION, turnId: null }, d)).toEqual({
       ok: false,
       error: 'no_consent'
     })
-    expect(await handleTranscriptFind({ sessionId: SESSION, query: 'x' }, d)).toEqual({
+    expect(await findInSession({ sessionId: SESSION, query: 'x' }, d)).toEqual({
       ok: false,
       error: 'no_consent'
     })
@@ -66,7 +66,7 @@ describe('transcript handlers', () => {
       { ...ok, filters: { ...NO_TURN_FILTERS, tools: Array(101).fill('Bash') } },
       { ...ok, filters: { prompts: true } }
     ])
-      await bad(handleTranscriptTurns(input, deps))
+      await bad(getTurns(input, deps))
     for (const input of [
       null,
       { sessionId: SESSION },
@@ -74,7 +74,7 @@ describe('transcript handlers', () => {
       { sessionId: SESSION, turnId: 'x'.repeat(201) },
       { sessionId: 7, turnId: null }
     ])
-      await bad(handleTranscriptTurn(input, deps))
+      await bad(getTurn(input, deps))
     for (const input of [
       null,
       { sessionId: SESSION },
@@ -83,27 +83,27 @@ describe('transcript handlers', () => {
       { sessionId: SESSION, query: 'x'.repeat(201) },
       { sessionId: SESSION, query: 5 }
     ])
-      await bad(handleTranscriptFind(input, deps))
+      await bad(findInSession(input, deps))
   })
 
   it('does not repeat the input in the error', async () => {
     await expect(
-      handleTranscriptFind({ sessionId: SESSION, query: 'SECRET_Q'.repeat(50) }, deps)
+      findInSession({ sessionId: SESSION, query: 'SECRET_Q'.repeat(50) }, deps)
     ).rejects.toThrow(/^Invalid transcript query$/)
   })
 
   it('answers not_found for an unknown session and drops what was held for it', async () => {
-    await handleTranscriptTurns({ sessionId: SESSION, offset: 0, limit: 5 }, deps)
+    await getTurns({ sessionId: SESSION, offset: 0, limit: 5 }, deps)
     env.db.prepare('DELETE FROM sessions WHERE session_id = ?').run(SESSION)
-    expect(await handleTranscriptTurns({ sessionId: SESSION, offset: 0, limit: 5 }, deps)).toEqual({
+    expect(await getTurns({ sessionId: SESSION, offset: 0, limit: 5 }, deps)).toEqual({
       ok: false,
       error: 'not_found'
     })
-    expect(await handleTranscriptTurn({ sessionId: 'nope', turnId: null }, deps)).toEqual({
+    expect(await getTurn({ sessionId: 'nope', turnId: null }, deps)).toEqual({
       ok: false,
       error: 'not_found'
     })
-    expect(await handleTranscriptFind({ sessionId: 'nope', query: 'x' }, deps)).toEqual({
+    expect(await findInSession({ sessionId: 'nope', query: 'x' }, deps)).toEqual({
       ok: false,
       error: 'not_found'
     })
@@ -111,7 +111,7 @@ describe('transcript handlers', () => {
 
   it('pages the turns with a total, the Session start group first', async () => {
     const page = async (offset: number, limit: number) => {
-      const r = await handleTranscriptTurns({ sessionId: SESSION, offset, limit }, deps)
+      const r = await getTurns({ sessionId: SESSION, offset, limit }, deps)
       if (!r.ok || r.data.status !== 'ok') throw new Error('not ok')
       return r.data
     }
@@ -126,7 +126,7 @@ describe('transcript handlers', () => {
 
   it('filters the whole session before paging, and reports matched, total and the tool counts', async () => {
     const run = async (filters: Partial<typeof NO_TURN_FILTERS>, offset = 0, limit = 10) => {
-      const r = await handleTranscriptTurns(
+      const r = await getTurns(
         { sessionId: SESSION, offset, limit, filters: { ...NO_TURN_FILTERS, ...filters } },
         deps
       )
@@ -163,26 +163,26 @@ describe('transcript handlers', () => {
   })
 
   it('without filters matched equals total', async () => {
-    const r = await handleTranscriptTurns({ sessionId: SESSION, offset: 0, limit: 10 }, deps)
+    const r = await getTurns({ sessionId: SESSION, offset: 0, limit: 10 }, deps)
     if (!r.ok || r.data.status !== 'ok') throw new Error('not ok')
     expect(r.data).toMatchObject({ total: 4, matched: 4 })
   })
 
   it('returns one turn in file order, with its nested subagent entries', async () => {
-    const r = await handleTranscriptTurn({ sessionId: SESSION, turnId: 'ut2' }, deps)
+    const r = await getTurn({ sessionId: SESSION, turnId: 'ut2' }, deps)
     if (!r.ok || r.data.status !== 'ok') throw new Error('not ok')
     const kinds = r.data.content.entries.map((e) => e.kind)
     expect(kinds).toEqual(['prompt', 'subagent', 'tool', 'compaction'])
     const sub = r.data.content.entries[1]
     expect(sub.kind === 'subagent' && sub.entries?.length).toBe(3)
-    expect(await handleTranscriptTurn({ sessionId: SESSION, turnId: 'zzz' }, deps)).toEqual({
+    expect(await getTurn({ sessionId: SESSION, turnId: 'zzz' }, deps)).toEqual({
       ok: false,
       error: 'not_found'
     })
   })
 
   it('finds text per turn', async () => {
-    const r = await handleTranscriptFind({ sessionId: SESSION, query: '  SECRET_find ' }, deps)
+    const r = await findInSession({ sessionId: SESSION, query: '  SECRET_find ' }, deps)
     expect(r).toEqual({
       ok: true,
       data: {
@@ -197,10 +197,7 @@ describe('transcript handlers', () => {
 
   it('finds only in turns that pass the filters, with the index in that filtered list', async () => {
     const find = async (filters: typeof NO_TURN_FILTERS) => {
-      const r = await handleTranscriptFind(
-        { sessionId: SESSION, query: 'SECRET_find', filters },
-        deps
-      )
+      const r = await findInSession({ sessionId: SESSION, query: 'SECRET_find', filters }, deps)
       if (!r.ok || r.data.status !== 'ok') throw new Error('not ok')
       return r.data.matches
     }
@@ -213,7 +210,7 @@ describe('transcript handlers', () => {
       { turnId: 'ut3', count: 1, index: 2 }
     ])
     // The index is the turn's position in the list transcript:turns pages over with the same filters.
-    const list = await handleTranscriptTurns(
+    const list = await getTurns(
       { sessionId: SESSION, offset: 0, limit: 10, filters: prompts },
       deps
     )
@@ -225,17 +222,15 @@ describe('transcript handlers', () => {
   it('throws on invalid filters in a find query', async () => {
     const q = { sessionId: SESSION, query: 'x' }
     for (const filters of [null, [], { ...NO_TURN_FILTERS, errors: 'yes' }, { prompts: true }])
-      await expect(handleTranscriptFind({ ...q, filters }, deps)).rejects.toThrow()
+      await expect(findInSession({ ...q, filters }, deps)).rejects.toThrow()
   })
 
   it('passes a missing file through as a reason, with no rows', async () => {
     rmSync(env.mainFile)
     const expected = { ok: true, data: { status: 'missing', reason: 'file_missing' } }
-    expect(await handleTranscriptTurns({ sessionId: SESSION, offset: 0, limit: 5 }, deps)).toEqual(
-      expected
-    )
-    expect(await handleTranscriptTurn({ sessionId: SESSION, turnId: null }, deps)).toEqual(expected)
-    expect(await handleTranscriptFind({ sessionId: SESSION, query: 'x' }, deps)).toEqual(expected)
+    expect(await getTurns({ sessionId: SESSION, offset: 0, limit: 5 }, deps)).toEqual(expected)
+    expect(await getTurn({ sessionId: SESSION, turnId: null }, deps)).toEqual(expected)
+    expect(await findInSession({ sessionId: SESSION, query: 'x' }, deps)).toEqual(expected)
   })
 })
 
@@ -244,14 +239,14 @@ describe('privacy', () => {
     const logFile = join(env.dir, 'logs', 'app.log')
     const log = createLogger({ level: 'debug', filePath: logFile }).child('transcript')
     const d = { ...deps, log }
-    await handleTranscriptTurns({ sessionId: SESSION, offset: 0, limit: 50 }, d)
+    await getTurns({ sessionId: SESSION, offset: 0, limit: 50 }, d)
     for (const turnId of [null, 'ut1', 'ut2', 'ut3'])
-      await handleTranscriptTurn({ sessionId: SESSION, turnId }, d)
-    await handleTranscriptFind({ sessionId: SESSION, query: 'SECRET_FIND' }, d)
+      await getTurn({ sessionId: SESSION, turnId }, d)
+    await findInSession({ sessionId: SESSION, query: 'SECRET_FIND' }, d)
     // A failure path too: the file disappears, then the build is asked again.
     clearTranscripts()
     rmSync(env.mainFile)
-    await handleTranscriptTurns({ sessionId: SESSION, offset: 0, limit: 50 }, d)
+    await getTurns({ sessionId: SESSION, offset: 0, limit: 50 }, d)
 
     const tables = env.db
       .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
@@ -271,7 +266,7 @@ describe('privacy', () => {
     expect(readFileSync(logFile, 'utf8')).not.toContain(env.dir)
     expect(
       JSON.stringify(
-        handleDiagnosticsInfo({ logFolder: join(env.dir, 'logs'), appVersion: '1', readDb: env.db })
+        getDiagnosticsInfo({ logFolder: join(env.dir, 'logs'), appVersion: '1', readDb: env.db })
       )
     ).not.toContain('SECRET_')
     // The build itself still works afterwards (guards the test against passing because nothing ran).

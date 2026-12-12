@@ -8,7 +8,7 @@ import {
   ensureDefaultLabels,
   updateSessionLabels
 } from '../../../../src/main/domains/sessions/labels'
-import { handleSessionsGet, handleSessionsUpdate } from '../../../../src/main/ipc/sessions'
+import { getSession, updateSession } from '../../../../src/main/domains/sessions/operations'
 import type { ConsentState, LabelUpdate } from '../../../../src/shared/ipc-contract'
 import type { SettingsStore } from '../../../../src/main/domains/settings/settings-store'
 import { recomputeSessionMetrics } from '../../../../src/analysis-engine/session-metrics'
@@ -494,22 +494,20 @@ describe('session handlers', () => {
 
   it('refuse without consent', () => {
     const s = withStatus('revoked')
-    expect(handleSessionsGet('a', db, s)).toEqual({ ok: false, error: 'no_consent' })
-    expect(handleSessionsUpdate(U, db, s)).toEqual({ ok: false, error: 'no_consent' })
+    expect(getSession('a', db, s)).toEqual({ ok: false, error: 'no_consent' })
+    expect(updateSession(U, db, s)).toEqual({ ok: false, error: 'no_consent' })
   })
 
   it('throw on invalid input', () => {
     const s = withStatus('granted')
-    expect(() => handleSessionsGet(42, db, s)).toThrow('Invalid session id')
-    expect(() => handleSessionsUpdate({ ...U, project: '' }, db, s)).toThrow(
-      'Invalid session update'
-    )
+    expect(() => getSession(42, db, s)).toThrow('Invalid session id')
+    expect(() => updateSession({ ...U, project: '' }, db, s)).toThrow('Invalid session update')
   })
 
   it('return not_found for an unknown session', () => {
     const s = withStatus('granted')
-    expect(handleSessionsGet('nope', db, s)).toEqual({ ok: false, error: 'not_found' })
-    expect(handleSessionsUpdate({ ...U, sessionId: 'nope' }, db, s)).toEqual({
+    expect(getSession('nope', db, s)).toEqual({ ok: false, error: 'not_found' })
+    expect(updateSession({ ...U, sessionId: 'nope' }, db, s)).toEqual({
       ok: false,
       error: 'not_found'
     })
@@ -517,7 +515,7 @@ describe('session handlers', () => {
 
   it('update saves and returns the fresh detail', () => {
     session('a')
-    const r = handleSessionsUpdate(U, db, withStatus('granted'), T)
+    const r = updateSession(U, db, withStatus('granted'), T)
     expect(r.ok && r.data.labels).toMatchObject({ title: 'New', project: 'p', rating: 5 })
     expect(r.ok && r.data.labelsUpdatedAt).toBe(T)
   })
@@ -529,7 +527,7 @@ describe('session handlers', () => {
     db.pragma('busy_timeout = 0')
     other.exec('BEGIN IMMEDIATE')
     try {
-      expect(handleSessionsUpdate(U, db, withStatus('granted'))).toEqual({
+      expect(updateSession(U, db, withStatus('granted'))).toEqual({
         ok: false,
         error: 'busy'
       })

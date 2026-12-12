@@ -72,7 +72,7 @@ What each state allows (code-verified):
 | Layer | Piece | Role |
 |---|---|---|
 | Main | `SettingsStore` | Persist and derive consent state. `grantConsent`, `revokeConsent`, `getConsentState`. |
-| Main | `src/main/ipc/consent.ts` | Pure handlers: `handleConsentGet/Grant/Revoke`. |
+| Main | `src/main/domains/settings/consent.ts` | Pure handlers: `getConsent/Grant/Revoke`. |
 | Main | `src/main/ipc/index.ts` | Registers `consent:get`, `consent:grant`, `consent:revoke` (each `assertTrusted`, logs the status code only). |
 | Main | `worker/runner.ts` | `consentOk()` gate on `start()`, and on every progress message while running. |
 | Main | `ipc/{dashboard,sources,retention}.ts` | Return `no_consent` when not granted (see 2.3 table). |
@@ -99,7 +99,7 @@ Both forms disable buttons while `busy`.
 Behaviour added with the first-run UX changes:
 
 - **Not now** (`ConsentProvider.dismissLaunchPrompt`) sets a session-only `notNow` flag and closes the pop-up in place. It does not navigate and saves nothing. Overview then renders an inline blocked state (the shared `ConsentNotice` banner: `Grant consent`, which calls `requestGrant`, and an `Open Data & privacy` link shown by its `showMoreInfo` flag). The pop-up returns only on the next launch without consent.
-- **Quit app** is passed only when `status === 'not_granted'` and `grantedAt === null`. It calls `app:quit` (`handleAppQuit` in `ipc/consent.ts`), which main refuses unless consent has never been given, and then runs `app.quit()` so the normal shutdown runs.
+- **Quit app** is passed only when `status === 'not_granted'` and `grantedAt === null`. It calls `app:quit` (`quitBeforeConsent` in `domains/settings/consent.ts`), which main refuses unless consent has never been given, and then runs `app.quit()` so the normal shutdown runs.
 - **Step indicator:** `Step 1 of 2 · Consent` on the first-run pop-up, `Step 2 of 2 · Choose your Claude folder` on setup. The setup hint says choosing Continue starts reading history, which may take a few minutes. While the first sync runs (`running` and no `lastSyncedAt`), Overview shows "Reading your history now..." and the sync continues if the user leaves the page.
 - **Resume:** once, when the consent state first loads at launch, `Shell` calls `sources:list`. If consent is `granted` and there are zero sources, it opens the setup step directly (`ConsentModal initialStep="setup"`). This is not done after a Grant from the pop-up, so a policy re-consent never shows setup.
 - **Re-grant:** `finishGrant` on a state that already had `grantedAt` sets `regranted`, and Shell shows "Consent restored. Your data is visible again." until dismissed. The Sources & sync prompt reads "Sync now to read your history. Last synced <age>." (or "Never synced.") with a `Sync now` button.
@@ -254,7 +254,7 @@ sequenceDiagram
 ```mermaid
 flowchart TD
     A["status = revoked, sources exist"] --> B["Overview modal or Settings 'Re-grant consent'"]
-    B --> C["consent:grant<br/>(handleConsentGrant: previous = revoked)"]
+    B --> C["consent:grant<br/>(grantConsent: previous = revoked)"]
     C --> D{"previous is revoked or outdated<br/>AND sources.length > 0?"}
     D -->|yes| E["setSourcesChangedSinceSync(true)"]
     D -->|no| F[leave flag alone]
@@ -281,7 +281,7 @@ flowchart TD
     B --> C["runner.start() refused: consentOk() needs 'granted'"]
     B --> D["Overview: non-dismissible modal with skipSetup = true"]
     D -->|Grant consent| E["consent:grant<br/>policyVersion = current, grantedAt = now"]
-    E --> F["handleConsentGrant: previous outdated + sources exist => Sync now prompt"]
+    E --> F["grantConsent: previous outdated + sources exist => Sync now prompt"]
     F --> G["needsSetup() = false (skipSetup), onFinish"]
     G --> H["Modal closes; no sync started"]
 ```
@@ -353,7 +353,7 @@ All three use `assertTrusted` and log only the status code. No consent channel r
 | Topic | File |
 |---|---|
 | State, storage, derivation | `src/main/domains/settings/settings-store.ts` |
-| Handlers | `src/main/ipc/consent.ts`, registration in `src/main/ipc/index.ts` |
+| Handlers | `src/main/domains/settings/consent.ts`, registration in `src/main/ipc/index.ts` |
 | Startup sync | `src/main/app/index.ts` (`runner.start()`), `src/main/worker/runner.ts` |
 | Gated handlers | `src/main/ipc/{dashboard,sources,retention}.ts` |
 | Types and channels | `src/shared/contract/consent.ts`, `src/preload/index.ts` |

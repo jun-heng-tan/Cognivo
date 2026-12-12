@@ -27,13 +27,13 @@ Scope: what the code in this repo does today. Every statement is backed by a fil
 
 - Defaults: `{ days: null }`.
 - On read (`parse`): `retention` missing, not an object, or `days` not `null`/positive integer (e.g. `0`, `-3`, `2.5`, `"30"`) becomes `null`. The rest of the file is kept (only an invalid `consent` block resets the whole file).
-- `setRetention` throws `RangeError('invalid_retention_days')` for anything not `null`/positive integer. Note the store has **no upper bound**; the 36500 limit lives in `ipc/retention.ts` (and the renderer).
+- `setRetention` throws `RangeError('invalid_retention_days')` for anything not `null`/positive integer. Note the store has **no upper bound**; the 36500 limit lives in `domains/retention/operations.ts` (and the renderer).
 - `revokeConsent` keeps retention (unit test `settings-store.test.ts`). Deleting the database keeps the setting (`DeleteDatabase` copy and its test: "Keeps consent, sources, the retention setting and logs").
 - Writes go through the store's atomic temp-file-then-rename update.
 
 ### 2.2 Direction (derived per request)
 
-`directionOf(current, next)` in `src/main/ipc/retention.ts`. `null` is the longest period.
+`directionOf(current, next)` in `src/main/domains/retention/operations.ts`. `null` is the longest period.
 
 | current | next | direction |
 |---|---|---|
@@ -57,7 +57,7 @@ Scope: what the code in this repo does today. Every statement is backed by a fil
 |---|---|---|
 | Main | `SettingsStore` (`getRetention`, `setRetention`, `getSources`, `setSourcesChangedSinceSync`) | Persist and validate the value; hold the "Sync now" prompt flag. |
 | Main | `src/main/domains/retention/index.ts` | Pure Node + better-sqlite3 (no Electron): `cutoffFor`, `previewRetention`, `deleteSessions`, `applyRetention`. |
-| Main | `src/main/ipc/retention.ts` | Handlers `handleRetentionGet/Preview/Save`, `parseDays`, `directionOf`, `MAX_RETENTION_DAYS = 36500`. |
+| Main | `src/main/domains/retention/operations.ts` | Handlers `getRetentionSetting/Preview/Save`, `parseDays`, `directionOf`, `MAX_RETENTION_DAYS = 36500`. |
 | Main | `src/main/ipc/index.ts` | Registers `retention:get/preview/save` (each `assertTrusted`); preview and save wrapped in `withDb(isResetting, ...)`; logs `retention.save` with `ok`, `sessionsDeleted` or the error code. |
 | Main | `src/main/app/index.ts` | Passes `getRetentionDays: () => settings.getRetention().days` to the import runner. |
 | Main | `worker/runner.ts` | Reads `getRetentionDays` at every `start()` (a snapshot for that run; falls back to `null` if the getter throws). `shutdown()` is used by save. |
@@ -122,7 +122,7 @@ Dialog details:
 ```mermaid
 sequenceDiagram
     participant R as Renderer
-    participant H as handleRetentionSave
+    participant H as saveRetentionChange
     participant RN as ImportRunner
     participant S as SettingsStore
     participant DB as SQLite (write conn)
@@ -320,7 +320,7 @@ Kept: consent, sources, the retention setting, logs, recent sessions (in full), 
 |---|---|
 | Settings store | `src/main/domains/settings/settings-store.ts` |
 | Core delete logic | `src/main/domains/retention/index.ts` |
-| IPC handlers | `src/main/ipc/retention.ts` |
+| IPC handlers | `src/main/domains/retention/operations.ts` |
 | IPC registration/logging | `src/main/ipc/index.ts` |
 | Runner wiring | `src/main/app/index.ts` (`getRetentionDays`), `src/main/worker/runner.ts` |
 | Worker sweep | `src/main/worker/import-worker.ts`, `src/main/worker/messages.ts` |

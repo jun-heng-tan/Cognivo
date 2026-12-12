@@ -13,12 +13,13 @@ import {
   parseLabelDelete,
   parseLabelRename,
   renameLabel
-} from '@main/domains/sessions/label-names'
+} from './label-names'
 import type { SettingsStore } from '@main/domains/settings/settings-store'
-import { granted, isBusy } from './guard'
+import { isBusy } from '@main/store/errors'
+import { granted } from '@main/domains/settings/consent'
 
 /** Every label name with its session count, from the read connection. */
-export function handleLabelsList(db: Database.Database, settings: SettingsStore): LabelsListResult {
+export function getLabelList(db: Database.Database, settings: SettingsStore): LabelsListResult {
   if (!granted(settings)) return { ok: false, error: 'no_consent' }
   return { ok: true, data: listLabels(db) }
 }
@@ -39,19 +40,19 @@ function change<Request, R>(
   }
 }
 
-export const handleLabelsAdd = (
+export const addLabelName = (
   input: unknown,
   db: Database.Database,
   settings: SettingsStore
 ): LabelAddResult => change(settings, parseLabelAdd(input), (r) => addLabel(db, r))
 
-export const handleLabelsRename = (
+export const renameLabelName = (
   input: unknown,
   db: Database.Database,
   settings: SettingsStore
 ): LabelRenameResult => change(settings, parseLabelRename(input), (r) => renameLabel(db, r))
 
-export const handleLabelsDelete = (
+export const deleteLabelName = (
   input: unknown,
   db: Database.Database,
   settings: SettingsStore

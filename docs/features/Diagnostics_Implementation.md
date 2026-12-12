@@ -18,7 +18,7 @@ Scope: what the code in this repo does today. Every statement is backed by a fil
 | Shared | `src/shared/log-types.ts` | `LogLevel`, `LogArea`, `CODE_PATTERN`, `isCode`, `SafeString`, `code()`, `LogFields`. No imports, usable in main, worker and renderer. |
 | Main | `src/main/logging/logger.ts` | Pure logger (no Electron import): `createLogger`, level filter, field validation, rotation, `redactMessage`, `redactFileErrorMessage`, `getLogDir`, `resolveLogLevel`. |
 | Main | `src/main/logging/main-logger.ts` | Electron-aware setup: `getLogSettings`, `getRootLogger`, `getLogger(area)`, `codeOr`. |
-| Main | `src/main/ipc/diagnostics.ts` | Pure handlers `handleDiagnosticsInfo`, `handleDiagnosticsReveal`. |
+| Main | `src/main/domains/diagnostics/index.ts` | Pure handlers `getDiagnosticsInfo`, `revealLogFolder`. |
 | Main | `src/main/ipc/log.ts` | `handleLogWrite`: validates untrusted renderer log requests. |
 | Main | `src/main/ipc/index.ts` | Registers `diagnostics:info`, `diagnostics:reveal`, `log:write` in `registerCommonIpc` (each `assertTrusted`). |
 | Main | `src/main/domains/importer/skip-log.ts` | `logLinesSkipped`: per-sync skipped-line counts. |
@@ -71,7 +71,7 @@ The page copy is: "Logs and version information for troubleshooting. Always avai
 
 ## 4. Reveal behaviour
 
-- `diagnostics:reveal` takes **no argument**. `handleDiagnosticsReveal(logFolder, openPath)` has arity 2 (unit test asserts `.length === 2`), and the IPC wrapper passes only the main-resolved `logFolder` and `(p) => shell.openPath(p)`.
+- `diagnostics:reveal` takes **no argument**. `revealLogFolder(logFolder, openPath)` has arity 2 (unit test asserts `.length === 2`), and the IPC wrapper passes only the main-resolved `logFolder` and `(p) => shell.openPath(p)`.
 - A compromised renderer therefore cannot choose what is opened.
 - `shell.openPath` resolves to an error **string** (empty on success). The handler awaits it and **discards it**: it is never forwarded to the renderer. Consequence: if the folder does not exist or cannot be opened and `openPath` resolves with an error string, Reveal still resolves and the page shows **no error**. The "could not be opened" banner appears only if the IPC call itself rejects (untrusted sender, or `openPath` throwing).
 - Reveal does not create the folder. It is not wrapped in `withDb`, so it works during a database reset (info does not, see 6).
@@ -108,7 +108,7 @@ flowchart TD
 | Dev run, file logging off | `<userData>/logs` is still displayed. The folder may not exist. Reveal then resolves silently without opening anything useful. File logging is on only when packaged or `COGNIVO_LOG_TO_FILE=1`. |
 | Database reset in progress | `diagnostics:info` is wrapped in `withDb(isResetting)`, which throws `database_unavailable`; the page shows "Diagnostics could not be loaded." if it loads at that moment. Reveal is unaffected. |
 | `PRAGMA user_version` not a number | `dbSchemaVersion` is `null` and the UI shows `Unavailable`. |
-| `pragma` throws | Not caught in `handleDiagnosticsInfo`; the IPC call rejects and the page shows the load banner. |
+| `pragma` throws | Not caught in `getDiagnosticsInfo`; the IPC call rejects and the page shows the load banner. |
 | Log folder unwritable or deleted while running | The logger never throws. A failed append sets `fileBroken`, writes one `log.file_unwritable` warn to the console, and stops writing to the file for the rest of that logger's life. If only the directory is missing (ENOENT), it is recreated and the write retried. |
 | Log folder unreadable by the user | Not detected by the page; Reveal behaves as in section 4. |
 | Packaged app console | `console` sink is on only when `!app.isPackaged`. A packaged app with an unwritable log file has the one warning dropped (no console output visible). |
@@ -268,7 +268,7 @@ flowchart TD
 
 | Topic | File |
 |---|---|
-| Handlers | `src/main/ipc/diagnostics.ts`, `src/main/ipc/log.ts` |
+| Handlers | `src/main/domains/diagnostics/index.ts`, `src/main/ipc/log.ts` |
 | Registration, `assertTrusted`, recovery set | `src/main/ipc/index.ts` (`registerCommonIpc`, `registerRecoveryIpc`), `src/main/ipc/guard.ts` (`withDb`) |
 | Logger, redaction, rotation | `src/main/logging/logger.ts`, `src/main/logging/main-logger.ts` |
 | Shared types | `src/shared/log-types.ts`, `src/shared/contract/app.ts` (`DiagnosticsInfo`, channels), `src/shared/contract/log.ts` (`LogWriteRequest`) |
@@ -292,7 +292,7 @@ flowchart TD
 
 ## 12. Rules for changing this feature
 
-1. Never add a way for the renderer to pass a path or folder to Reveal. Keep `handleDiagnosticsReveal` free of request arguments.
+1. Never add a way for the renderer to pass a path or folder to Reveal. Keep `revealLogFolder` free of request arguments.
 2. Never log free text. New fields must be numbers, booleans, `null` or `code(...)`/`codeOr(...)` values. Keep the runtime filter in `emit` and `handleLogWrite`.
 3. Any new error message that could contain file content or paths must use `redactFileErrorMessage` (or not be logged). Do not widen `errorFields` to log messages of generic errors.
 4. Do not add a "safe to share" claim to the page without a redaction audit and a leak test like `tests/e2e/logging.spec.ts`.

@@ -18,7 +18,7 @@ Scope: what the code in this repo does today. Every statement is backed by a fil
 |---|---|---|
 | Main | `src/main/store/reset.ts` | `deleteDatabaseFiles(dbPath)` (rm the three files, `force: true`, not recursive). `resetDatabase(deps)`: pure, fully injected orchestration (mark, shut down runner, close handles, delete, relaunch). |
 | Main | `src/main/ipc/database.ts` | `handleDatabaseDelete(input, reset)`: validates `confirm === 'DELETE'`, else `confirmation_required`; otherwise returns `reset()`. |
-| Main | `src/main/ipc/recovery.ts` | `handleRecoveryReset(recoveryCode, reset)`: refuses when not in recovery state; collapses the result to `{ ok }`. `handleRecoveryQuit` (related escape hatch). |
+| Main | `src/main/app/recovery.ts` | `handleRecoveryReset(recoveryCode, reset)`: refuses when not in recovery state; collapses the result to `{ ok }`. `handleRecoveryQuit` (related escape hatch). |
 | Main | `src/main/ipc/guard.ts` | `withDb(isResetting, handler)`: throws `Error('database_unavailable')` while a reset is in progress. |
 | Main | `src/main/app/index.ts` | Owns `resetting`, `store`, `readStore`, `runner`. Builds the real `reset` closure: `markResetting`, `clearResetting`, `closeHandles`, `deleteFiles`, `relaunch`, `log`. |
 | Main | `src/main/ipc/index.ts` | Registers `database:delete` (normal state) and `recovery:reset` / `recovery:quit` (recovery state). Wraps database-touching channels in `withDb`. |
@@ -333,7 +333,7 @@ The recovery reset relaunches into the same startup path.
 |---|---|
 | Delete files, `resetDatabase`, `ResetResult`, `ResetDeps` | `src/main/store/reset.ts` |
 | `database:delete` handler (typed confirm) | `src/main/ipc/database.ts` |
-| Recovery handlers (`bootInfoFrom`, reset, quit) | `src/main/ipc/recovery.ts` |
+| Recovery handlers (`bootInfoFrom`, reset, quit) | `src/main/app/recovery.ts` |
 | `withDb` guard | `src/main/ipc/guard.ts` |
 | Channel registration, `registerRecoveryIpc`, `registerIpc`, guarded channels, `database.delete` log | `src/main/ipc/index.ts` |
 | `resetting`, handle ownership, real reset closure, relaunch, `before-quit`, startup `runner.start()` | `src/main/app/index.ts` |

@@ -51,7 +51,7 @@ The sync runner (start gating, worker pipeline, progress, cancel, stamping inter
 | Main | `src/main/domains/sources/paths.ts` | `normalisePath`, `resolveSourceRoot`, `defaultSourcePath` |
 | Main | `src/main/domains/sources/validate.ts` | `validateSource` (codes and levels) |
 | Main | `src/main/domains/sources/status.ts` | `sourceStatus`: one-time recursive `.jsonl` count, names only |
-| Main | `src/main/ipc/sources.ts` | Pure handlers for the `sources:*` channels, `parsePathInput` |
+| Main | `src/main/domains/sources/operations.ts` | Pure handlers for the `sources:*` channels, `parsePathInput` |
 | Main | `src/main/ipc/index.ts` | Registers channels, `assertTrusted` on each, builds `sourcesDeps` (home dir, `process.env`, `showFolderDialog`), wraps `sources:completeSetup` in `withDb(isResetting, ...)` |
 | Main | `src/main/domains/settings/settings-store.ts` | Persistence and parsing of `sources` and the flag |
 | Main | `src/main/app/index.ts` | `getSources` for the runner: `resolveSourceRoot(s.path).root` per saved source (dev override `COGNIVO_HISTORY_DIR`, unpackaged only, replaces the list) |
@@ -277,7 +277,7 @@ flowchart LR
     end
 ```
 
-- `import:status` adds the stored flag to every status poll (`handleImportStatus`).
+- `import:status` adds the stored flag to every status poll (`getImportStatus`).
 - Prompt on the Sources page: `showPrompt = granted && !running && status?.sourcesChangedSinceSync === true`. Text "Sync now to read your history. Last synced <age>." with a `Sync now` button in an info banner. When no listed source has `sessionFiles > 0` (including an empty list) the text is "No history found yet. Use Claude, then sync." and the button stays. Hidden while a run is in progress; it returns after the run if the flag is still `true`.
 - A cancelled or failed run leaves the flag as it was. A done run that began before an add or remove leaves it `true` (the list changed during the run). Details of the clear condition: [Sync_Implementation.md](Sync_Implementation.md).
 - The prompt is only on the Sources & sync page (Overview does not use the flag). It does not start a sync, and startup sync does not read it.
@@ -406,14 +406,14 @@ All channels call `assertTrusted(event, channel)` first.
 | Normalise, read root, default | `src/main/domains/sources/paths.ts` |
 | Validation | `src/main/domains/sources/validate.ts` |
 | One-time status and count | `src/main/domains/sources/status.ts` |
-| Source IPC handlers | `src/main/ipc/sources.ts` |
+| Source IPC handlers | `src/main/domains/sources/operations.ts` |
 | Registration, `withDb`, folder dialog | `src/main/ipc/index.ts` |
 | Settings fields and parsing | `src/main/domains/settings/settings-store.ts` |
 | Resolved roots to the runner | `src/main/app/index.ts` |
 | Stamping and flag clear | `src/main/worker/runner.ts` (`stampSources`) |
-| Flag from status | `src/main/ipc/import.ts` |
-| Re-grant flag | `src/main/ipc/consent.ts` |
-| Longer-retention flag | `src/main/ipc/retention.ts` |
+| Flag from status | `src/main/domains/importer/status.ts` |
+| Re-grant flag | `src/main/domains/settings/consent.ts` |
+| Longer-retention flag | `src/main/domains/retention/operations.ts` |
 | Types and channels | `src/shared/contract/sources.ts`, `src/preload/index.ts` |
 | Page, add form, remove dialog | `src/renderer/src/features/settings/sources-sync/SourcesSync.tsx` |
 | Field and messages | `.../SourcePathField.tsx`, `.../sourceMessages.ts` |

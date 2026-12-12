@@ -1,24 +1,18 @@
 import type Database from 'better-sqlite3'
-import type { DashboardResult } from '@shared/ipc-contract'
-import { getDashboardData, parseDashboardRequest } from '@main/domains/dashboard/dashboard'
+import { IPC_CHANNELS } from '@shared/ipc-contract'
+import { getDashboard } from '@main/domains/dashboard/dashboard'
 import type { PricingService } from '@main/domains/pricing/service'
 import type { SettingsStore } from '@main/domains/settings/settings-store'
-import { hasMessages } from '@main/store/repositories/api-messages'
+import type { Handle } from './guard'
 
-/**
- * Refuses unless consent is granted (typed result, not a throw). Validates the untrusted
- * request and aggregates on the read connection. Still throws on a bad range. Adds whether
- * stored costs are out of date with the current prices, so the Overview can say so.
- */
-export function handleDashboardGet(
-  input: unknown,
-  db: Database.Database,
-  settings: SettingsStore,
+export interface DashboardIpcDeps {
+  settings: SettingsStore
+  readDb: Database.Database
   pricing: Pick<PricingService, 'costState'>
-): DashboardResult {
-  if (settings.getConsentState().status !== 'granted') return { ok: false, error: 'no_consent' }
-  const selection = parseDashboardRequest(input)
-  if (selection === null) throw new Error('Invalid dashboard range')
-  const data = getDashboardData(db, selection)
-  return { ok: true, data: { ...data, costsStale: pricing.costState(hasMessages(db)) === 'stale' } }
+}
+
+export function registerDashboardHandlers(handle: Handle, deps: DashboardIpcDeps): void {
+  handle(IPC_CHANNELS.dashboardGet, { db: true }, (input: unknown) =>
+    getDashboard(input, deps.readDb, deps.settings, deps.pricing)
+  )
 }

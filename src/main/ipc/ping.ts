@@ -1,6 +1,7 @@
 import { pingRequestSchema } from '@shared/contract/app.schema'
 import type { PingResponse } from '@shared/ipc-contract'
-import { parseOrThrow } from './guard'
+import { IPC_CHANNELS } from '@shared/ipc-contract'
+import { parseOrThrow, type Handle } from './guard'
 
 /** Pure handler logic: validates untrusted input and builds the reply. */
 export function handlePing(input: unknown, now: () => number = Date.now): PingResponse {
@@ -17,4 +18,8 @@ export function isTrustedSenderUrl(url: string, devOrigin?: string): boolean {
   } catch {
     return false
   }
+}
+
+export function registerPingHandler(handle: Handle): void {
+  handle(IPC_CHANNELS.ping, { db: false }, (input: unknown) => handlePing(input))
 }

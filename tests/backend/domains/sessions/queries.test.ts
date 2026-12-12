@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import type Database from 'better-sqlite3'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { listSessions, parseSessionListQuery } from '../../../../src/main/domains/sessions/queries'
-import { handleSessionsList } from '../../../../src/main/ipc/sessions'
+import { getSessionList } from '../../../../src/main/domains/sessions/operations'
 import type {
   ConsentState,
   SessionLabels,
@@ -351,28 +351,28 @@ describe('parseSessionListQuery', () => {
   })
 })
 
-describe('handleSessionsList', () => {
+describe('getSessionList', () => {
   const withStatus = (status: ConsentState['status']) =>
     ({
       getConsentState: () => ({ status, grantedAt: null, policyVersion: 1 })
     }) as unknown as SettingsStore
 
   it('refuses without consent', () => {
-    expect(handleSessionsList(Q, db, withStatus('revoked'))).toEqual({
+    expect(getSessionList(Q, db, withStatus('revoked'))).toEqual({
       ok: false,
       error: 'no_consent'
     })
   })
 
   it('throws on an invalid query', () => {
-    expect(() => handleSessionsList({ ...Q, page: -1 }, db, withStatus('granted'))).toThrow(
+    expect(() => getSessionList({ ...Q, page: -1 }, db, withStatus('granted'))).toThrow(
       'Invalid sessions query'
     )
   })
 
   it('returns the page when consent is granted', () => {
     session('a')
-    const r = handleSessionsList(Q, db, withStatus('granted'))
+    const r = getSessionList(Q, db, withStatus('granted'))
     expect(r.ok && r.data.items.map((c) => c.sessionId)).toEqual(['a'])
   })
 })

@@ -1,6 +1,3 @@
-import { sessionIdSchema } from '@shared/contract/common.schema'
-import type { SettingsStore } from '@main/domains/settings/settings-store'
-
 /** Wraps a database-touching handler: while a reset is in progress it rejects before any handle is used. */
 export function withDb<A extends unknown[], R>(
   isResetting: () => boolean,
@@ -12,19 +9,26 @@ export function withDb<A extends unknown[], R>(
   }
 }
 
+export interface HandleOptions<T, R> {
+  /**
+   * Validates the raw renderer input before the handler runs. Leave it out when the handler checks
+   * consent first (a missing consent must answer 'no_consent', not an invalid-input error).
+   */
+  parse?: (input: unknown) => T
+  /** True when the handler uses a database handle: it then rejects while a reset is in progress. */
+  db: boolean
+  /** Runs with the settled result, for logging. */
+  after?: (result: Awaited<R>) => void
+}
+
+/**
+ * Registers one channel. The sender check always runs first; registrars cannot skip it
+ * because they only receive this function, never `ipcMain`.
+ */
+export type Handle = <T, R>(
+  channel: string,
+  options: HandleOptions<T, R>,
+  handler: (input: T) => R
+) => void
+
 export { parseInput, parseOrThrow } from '@shared/parse-input'
-
-/** A non-empty session id of sane length. */
-export const isSessionId = (v: unknown): v is string => sessionIdSchema.safeParse(v).success
-
-/** True while consent is granted. */
-export const granted = (settings: SettingsStore): boolean =>
-  settings.getConsentState().status === 'granted'
-
-/** True when SQLite gave up waiting for another writer (busy_timeout). */
-export const isBusy = (e: unknown): boolean =>
-  typeof e === 'object' &&
-  e !== null &&
-  'code' in e &&
-  ((e as { code: unknown }).code === 'SQLITE_BUSY' ||
-    (e as { code: unknown }).code === 'SQLITE_LOCKED')

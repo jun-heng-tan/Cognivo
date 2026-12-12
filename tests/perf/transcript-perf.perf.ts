@@ -6,11 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { importHistory } from '../../src/main/domains/importer'
-import {
-  handleTranscriptFind,
-  handleTranscriptTurn,
-  handleTranscriptTurns
-} from '../../src/main/ipc/transcript'
+import { findInSession, getTurn, getTurns } from '../../src/main/domains/transcript/operations'
 import { openStore } from '../../src/main/store/connection'
 import { clearTranscripts } from '../../src/main/domains/transcript/cache'
 import type { SettingsStore } from '../../src/main/domains/settings/settings-store'
@@ -39,18 +35,12 @@ it('builds 600 turns, pages and finds within budget', async () => {
     const d = { db, settings, sourceRoots: () => [root], log: quiet }
     clearTranscripts()
 
-    const [first, cold] = await timed(() =>
-      handleTranscriptTurns({ sessionId: 's1', offset: 0, limit: 100 }, d)
-    )
+    const [first, cold] = await timed(() => getTurns({ sessionId: 's1', offset: 0, limit: 100 }, d))
     const [page, warm] = await timed(() =>
-      handleTranscriptTurns({ sessionId: 's1', offset: 100, limit: 100 }, d)
+      getTurns({ sessionId: 's1', offset: 100, limit: 100 }, d)
     )
-    const [one, turn] = await timed(() =>
-      handleTranscriptTurn({ sessionId: 's1', turnId: 's1_p300' }, d)
-    )
-    const [found, find] = await timed(() =>
-      handleTranscriptFind({ sessionId: 's1', query: 'findme3' }, d)
-    )
+    const [one, turn] = await timed(() => getTurn({ sessionId: 's1', turnId: 's1_p300' }, d))
+    const [found, find] = await timed(() => findInSession({ sessionId: 's1', query: 'findme3' }, d))
     console.log(
       `PERF transcript ${(bytes / 1048576).toFixed(1)} MB: cold build+page ${cold.toFixed(0)} ms, warm page ${warm.toFixed(1)} ms, turn ${turn.toFixed(1)} ms, find ${find.toFixed(1)} ms`
     )

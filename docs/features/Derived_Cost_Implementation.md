@@ -31,7 +31,7 @@ Scope: what the code in this repo does today. Every statement is backed by a fil
 | Engine | `src/analysis-engine/usage-rollup.ts` | Rebuilds rollup rows per session; cost = `sumNullable` of priced/fallback costs; `unpriced_count`, `incomplete_count`. |
 | Worker | `src/main/worker/import-worker.ts` | `import` job: import, then `recomputeStale(pricing)`, then retention (on every path). `reprice` job: `repriceAll`, posts progress and `reprice_done`. |
 | Main | `src/main/domains/dashboard/dashboard.ts` `getDashboardData` | All spend figures, `costReason`, unpriced and incomplete counts, from `usage_rollup`. Returns `costsStale: false`. |
-| Main | `src/main/ipc/dashboard.ts` `handleDashboardGet` | Consent gate, range validation, then sets `costsStale` from `pricingService.costState(hasMessages(db))`. |
+| Main | `src/main/domains/dashboard/dashboard.ts` `getDashboard` | Consent gate, range validation, then sets `costsStale` from `pricingService.costState(hasMessages(db))`. |
 | Main | `src/main/store/repositories/stored-data-summary.ts` | `sessionsWithUnpricedUsage`: sessions with any `unpriced` row. |
 | Renderer | `features/dashboard/Dashboard.tsx` | Out-of-date banner with "Open Pricing" when `costsStale`. |
 | Renderer | `features/dashboard/sections/KpiRow.tsx`, `SpendPerDay.tsx`, `SpendByProject.tsx`, `SpendByModel.tsx`, `Money.tsx` | Display. `Money` shows "Not available" + reason for NULL, and a Derived certainty mark. `SpendByModel` holds the estimate wording, per-row reasons, the unpriced notice with the Pricing link, and the incomplete notice. |
@@ -81,7 +81,7 @@ Examples with the bundled list: `claude-opus-5-5-20260101` → exact `claude-opu
 
 ### 3.3 Custom prices and detected models
 
-- `detectedModels` (`ipc/pricing.ts`) groups `unpriced` and `fallback` rows by normalised model id and hides ids that already have a custom price.
+- `detectedModels` (`domains/pricing/operations.ts`) groups `unpriced` and `fallback` rows by normalised model id and hides ids that already have a custom price.
 - The Pricing page saves that normalised id. `setRates` normalises again, so a raw dated id from an older renderer is stored under the same key.
 - `sanitizeOverrides` normalises keys in the loaded view (`getPricingSettings`); two keys that collide keep the later one and log a drop. `settings.json` keeps the keys as stored. Only a save or reset of a model rewrites its keys (every stored key that normalises to it), so an unrelated write never removes an entry.
 
@@ -89,7 +89,7 @@ Examples with the bundled list: `claude-opus-5-5-20260101` → exact `claude-opu
 
 See [Pricing_Implementation.md](Pricing_Implementation.md) section 3.1. `repriceAll` reads stored tokens only, never source files. Each session's message costs and rollup change in one transaction, so a cancel or error leaves each session wholly old or wholly new. `session_metrics` is not touched (it holds no cost).
 
-### 3.5 Overview (`getDashboardData` + `handleDashboardGet`)
+### 3.5 Overview (`getDashboardData` + `getDashboard`)
 
 | Figure | Source | NULL rule |
 |---|---|---|
@@ -151,10 +151,10 @@ Pricing happens only inside an `import` or `reprice` worker job, and both are re
 | Engine | `src/analysis-engine/price-messages.ts`, `recompute-stale.ts`, `reprice.ts`, `usage-rollup.ts` |
 | Worker | `src/main/worker/import-worker.ts`, `messages.ts` |
 | Schema | `src/main/store/schema.ts`, `src/main/store/migrations/0000_init.sql` |
-| Read side | `src/main/domains/dashboard/dashboard.ts`, `src/main/ipc/dashboard.ts`, `src/main/store/repositories/stored-data-summary.ts`, `src/main/ipc/pricing.ts` (`detectedModels`, `hasMessages`) |
+| Read side | `src/main/domains/dashboard/dashboard.ts`, `src/main/domains/dashboard/dashboard.ts`, `src/main/store/repositories/stored-data-summary.ts`, `src/main/domains/pricing/operations.ts` (`detectedModels`, `hasMessages`) |
 | Contract | `src/shared/contract/dashboard.ts` (`DashboardData`, `DashboardSpend`, `DashboardModelRow`), `common.ts` (`NullReason`), `pricing.ts` (`DetectedModel`) |
 | Renderer | `src/renderer/src/features/dashboard/Dashboard.tsx`, `sections/*`, `src/renderer/src/lib/format.ts`, `features/settings/data-privacy/StoredData.tsx` |
-| Tests | `tests/backend/domains/pricing/`, `tests/backend/ipc/pricing.test.ts`, `tests/backend/analysis-engine/` (`reprice`, `usage-rollup`, `recompute-stale`), `tests/backend/domains/importer/`, `tests/backend/domains/dashboard/dashboard.test.ts`, `tests/backend/store/repositories/stored-data-summary.test.ts`, `tests/backend/integration/import-worker.test.ts`, `tests/frontend/features/dashboard/`, `tests/e2e/data/pricing.spec.ts` |
+| Tests | `tests/backend/domains/pricing/`, `tests/backend/domains/pricing/operations.test.ts`, `tests/backend/analysis-engine/` (`reprice`, `usage-rollup`, `recompute-stale`), `tests/backend/domains/importer/`, `tests/backend/domains/dashboard/dashboard.test.ts`, `tests/backend/store/repositories/stored-data-summary.test.ts`, `tests/backend/integration/import-worker.test.ts`, `tests/frontend/features/dashboard/`, `tests/e2e/data/pricing.spec.ts` |
 
 ## 10. Rules for changing it
 

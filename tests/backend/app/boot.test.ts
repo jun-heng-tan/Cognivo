@@ -9,7 +9,7 @@ import {
   bootInfoFrom,
   handleRecoveryQuit,
   handleRecoveryReset
-} from '../../../src/main/ipc/recovery'
+} from '../../../src/main/app/recovery'
 import { deleteDatabaseFiles } from '../../../src/main/store/reset'
 import type { ScopedLogger } from '../../../src/main/logging/logger'
 
