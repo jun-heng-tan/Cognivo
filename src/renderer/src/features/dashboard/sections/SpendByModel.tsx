@@ -1,4 +1,5 @@
-import type { DashboardData, DashboardModelRow } from '@shared/ipc-contract'
+import type { DashboardData } from '@shared/ipc-contract'
+import { OTHER_MODELS, modelSeries } from '@renderer/components/charts/modelSeries'
 import { DataTable } from '@renderer/components/ui/DataTable'
 import { EmptyState } from '@renderer/components/ui/EmptyState'
 import { Panel } from '@renderer/components/ui/Panel'
@@ -7,19 +8,6 @@ import { SeriesSwatch, type Series } from '@renderer/components/ui/SeriesSwatch'
 import { StackedBar } from '@renderer/components/ui/StackedBar'
 import { formatCount, reasonText } from '@renderer/lib/format'
 import { Money } from '@renderer/components/ui/Money'
-
-/** The three costliest models get their own colour; the rest share the fourth. */
-export function modelSeries(models: readonly DashboardModelRow[]): Map<string, Series> {
-  const ranked = [...models]
-    .filter((m) => m.microUsd !== null)
-    .sort((a, b) => (b.microUsd ?? 0) - (a.microUsd ?? 0))
-  const out = new Map<string, Series>()
-  for (const m of models) {
-    const i = ranked.indexOf(m)
-    out.set(m.model, i >= 0 && i < 3 ? ((i + 1) as Series) : 4)
-  }
-  return out
-}
 
 export function SpendByModel({
   data,
@@ -45,7 +33,7 @@ export function SpendByModel({
     .filter((m) => series.get(m.model) === 4)
     .reduce((a, m) => a + (m.microUsd ?? 0), 0)
   if (otherValue > 0)
-    segments.push({ id: 'other', label: 'Other models', value: otherValue, series: 4 })
+    segments.push({ id: 'other', label: OTHER_MODELS, value: otherValue, series: 4 })
 
   return (
     <Panel title="Spend by model">

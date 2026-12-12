@@ -2,7 +2,7 @@
 
 Scope: what the code in this repo does today. Every statement is backed by a file listed in [Source map](#6-source-map). The spec ([Projects_Spec.md](Projects_Spec.md)) states intent and the plan ([Projects_Plan.md](Projects_Plan.md)) the build order; where the code differs, the code is described.
 
-Status: **Phase 3** (list backend, list UI, detail backend). The detail UI (Phase 4) and CSV export (Phase 5) are not built yet; a list row opens a placeholder.
+Status: **Phase 4** (list backend, list UI, detail backend, detail UI). CSV export (Phase 5) is not built yet.
 
 ## 1. Summary
 
@@ -87,8 +87,23 @@ Sessions: the project's sessions **with usage in the range** feed every section,
   - Avg rating: "4.2 / 5" with "3 of 5 sessions rated" in the tooltip; "—" with "None of the n sessions is rated".
   - No usage in the range: "—" with the screen-reader text "No usage in this period", never 0.
   - Tooltips use the shared `Tooltip` (focusable trigger), so the reasons are reachable by keyboard.
-- **Opening a row.** Click or Enter opens the project (by name). Until Phase 4 it shows a placeholder with **← Back to Projects**; Back returns focus to the list `h1` with sort and search unchanged.
+- **Opening a row.** Click or Enter opens the project's detail (by name, section 4a). **← Back to Projects** returns focus to the list `h1` with range, sort and search unchanged.
 - **States.** Before consent: header only, nothing requested. No consent from main: info banner. Failure: error banner with Try again (data kept on a failed refresh). `hasSessions` false: "No sessions yet" with **Open Sources & sync**. No row with usage: info banner "No usage in this period." with **Widen to All history** (sets the shared range to All history), or "No usage recorded yet." when the range is already All history. Search with no match: "No project matches …" with **Clear search**.
+- **No Export button** until Phase 5.
+
+## 4a. Detail UI
+
+- **Route and state.** The detail is a sub-view of Projects (`openProject` in `useProjectsState`). The store also keeps the **detail tab** (`overview`, `breakdowns`, `sessions`, `tooling`), kept when opening another project and when leaving the page, as in Sessions (PD16). The sidebar item closes an open project.
+- **Fetch.** `useProjectDetail(range, name, refreshKey)` calls `projects:detail` and refetches on a range change, after a sync, on Try again and on every return to the page. The last figures stay on screen while the next load; another project's figures are never shown (a late answer for the previous project is ignored).
+- **Header.** **← Back to Projects**, the name as `h1` (focused on open), a meta line ("Unknown folder · First activity Oct 3, 2026 · Last activity Oct 30, 2026", absolute dates), the SyncButton and the shared `PeriodControl`.
+- **KPI strip** (`KpiGrid columns={5}`): Cost (Estimated; footnote "▲ 23% vs previous period · was $10.03", or "Not compared." and the reason), Tokens (total, footnote split by kind), Sessions (footnote active days), Avg rating ("4.2 / 5", "3 of 5 sessions rated"; "None of the n sessions is rated" when none), Cache hit rate. A partial cost adds a line under the strip naming the responses left out ("Partial cost: … The real cost is higher.").
+- **Tabs.**
+  - **Overview:** *Cost per day* (hour, week by granularity): `StackedBarChart` by model, the three costliest models in their own colour and the rest folded into "Other models" (`modelSeries`, as Spend by model); each bar's tooltip and accessible name give the split; a table view carries every value. *Cost by model*: cost (with a **partial** tag), share, tokens, cache hit, cost per million tokens. *Efficiency*: avg cost per session, error rate, cost per active hour, cost per 100 lines changed (with "a rough signal, not a score"), active days, each with its rule and missing reason.
+  - **Breakdowns:** *By task*, *By task type*, *By tag* (sessions, cost, tokens, avg rating). Notes: tasks add up to the project total; task types and tags can add up to more. **None** rows are shown last and cannot be opened (Sessions cannot filter on a missing value).
+  - **Sessions:** *Most expensive sessions* (top 5) and *Sessions* (newest first, the first 10 with **Show all n sessions**). Title falls back to "Untitled session · date, time".
+  - **Skills & subagents:** *Skills* (top 5 by uses, attributed cost or "Not available · No responses attributed"), read-only (PD8). *Subagents*: type ("Unknown type" when null) and runs.
+- **To Sessions (PD9).** A task, task type or tag row (click or Enter) calls Shell's `openSessionsFiltered`, which closes the project and sets **every** Sessions filter: `projects: [name]`, the value in `tasks` / `taskTypes` / `tags`, the others empty, no model or rating filter, an empty search (sort kept), and `from`/`to` = the range's first and last local day in main's time zone (`rangeDays`; none for All history). Sessions filters by start date, so its counts can differ slightly at the range edges (the page says so). A project name over 200 characters cannot be used as a Sessions filter, so its rows do not open and a note says why. A top-session or session row calls `openSessionFromProject`, which closes the project and opens that session; its Back goes to the Sessions list.
+- **States.** Loading ("Loading the project"); error with Try again (figures kept on a failed refresh); no consent (info banner). **`not_found`**: "This project no longer exists" / "It was renamed or deleted in Settings → Labels." with **Back to Projects**. **Unused** (OD28): "No sessions use this project yet" with how to use it. **No usage in the range**: "No usage in this period." with **Widen to All history** ("No usage recorded yet." for All history); no KPI or tabs.
 - **No Export button** until Phase 5.
 
 ## 5. Notes
@@ -121,7 +136,11 @@ Sessions: the project's sessions **with usage in the range** feed every section,
 | `src/renderer/src/app/nav.ts`, `app/Shell.tsx`, `app/ranges.ts` (`selectionKey`) | Route, shared range and `PeriodControl`, `onRangeLoaded`, state owner. |
 | `src/renderer/src/features/projects/useProjectsState.ts`, `useProjectList.ts` | Page state; fetch. |
 | `src/renderer/src/features/projects/rows.ts` | `filterProjects`, `sortProjects`, `hasUsage`, `isPartial`. |
-| `src/renderer/src/features/projects/Projects.tsx`, `ProjectList.tsx`, `ProjectDetailPlaceholder.tsx` | Page, table cells, detail placeholder. |
+| `src/renderer/src/features/projects/Projects.tsx`, `ProjectList.tsx`, `cells.tsx` | Page, list table, cells shared with the detail. |
+| `src/renderer/src/features/projects/useProjectDetail.ts` | Detail fetch. |
+| `src/renderer/src/features/projects/detail/ProjectDetail.tsx`, `KpiStrip.tsx`, `OverviewTab.tsx`, `CostOverTime.tsx`, `BreakdownsTab.tsx`, `SessionsTab.tsx`, `ToolingTab.tsx`, `sessionRow.ts` | Detail page, KPI strip, tabs. |
+| `src/renderer/src/features/projects/detail/sessionsFilter.ts`; `app/ranges.ts` (`rangeDays`), `lib/dates.ts` (`ymdInZone`); `app/Shell.tsx` (`openSessionsFiltered`, `openSessionFromProject`) | Navigation to Sessions (PD9). |
+| `src/renderer/src/components/charts/StackedBarChart.tsx`, `modelSeries.ts`; `components/ui/KpiCard.tsx` (`KpiGrid columns`), `Figure.tsx` (`format="rating"`) | Stacked cost chart, model colours, five-up strip, rating format. |
 | `src/renderer/src/components/ui/DataTable.tsx`, `Tooltip.tsx`, `Money.tsx`; `lib/format.ts` (`formatChange`, `formatRating`) | Row click and `canOpen`; tooltips; cost cell; formats. |
 
 ## 7. Tests
@@ -139,5 +158,9 @@ Sessions: the project's sessions **with usage in the range** feed every section,
 | `tests/frontend/features/projects/Projects.test.tsx` | Fetch and range, consent gate, default and every-column sort, search, badges, dashes, partial and missing cost, change and reasons, rating, empty states, errors, refetch after sync, open and Back. |
 | `tests/frontend/features/projects/rows.test.tsx`, `tests/frontend/lib/format.test.tsx` | Search rule, sort tiers, `formatChange`, `formatRating`. |
 | `tests/frontend/components/ui/DataTable.test.tsx`, `Tooltip.test.tsx` | Row click, nested controls, Enter on the row only, `canOpen`; tooltip semantics. |
-| `tests/frontend/app/Shell.test.tsx` | Sidebar item, shared range, state kept across pages. |
+| `tests/frontend/app/Shell.test.tsx` | Sidebar item, shared range, state kept across pages, a breakdown row opens Sessions with its chips, a session row opens the session. |
+| `tests/frontend/features/projects/ProjectDetail.test.tsx` | Request and focus, meta line, KPI cards and footnotes, hidden change reasons, partial and missing cost reasons, not found, unused, no usage and Widen, loading, errors, consent, refetch, late answers, tabs (keys, kept after Back), chart legend and split, Other models fold, model table, efficiency reasons, multi-label notes, None rows not openable, breakdown filters (task, type, tag, 30 days, All history, custom), long names, session rows, Show all, skills read-only, subagents. |
+| `tests/frontend/components/charts/StackedBarChart.test.tsx`, `tests/frontend/app/rangeDays.test.tsx`, `tests/frontend/components/ui/Figure.test.tsx`, `KpiCard.test.tsx` | Chart marks, tooltip, keyboard, legend, table; days in main's zone; rating format; five-up grid. |
+| `tests/e2e/projects/projects-detail.spec.ts` | Real history: set a task, open the project, every tab, None not openable, task → Sessions with Project, Task and Date chips and one session, sort and search kept after Sessions and after Back, a session row opens it, no console errors, no `SECRET_`. |
+| `tests/e2e/accessibility/keyboard.spec.ts` | Keyboard only: open a project, reach and switch tabs (Arrow, Home, End), open a session with Enter. |
 | `tests/e2e/projects/projects-list.spec.ts` | Rows from real history, cost equals Overview's Spend by project, empty range and Widen, search, open and Back, keyboard Enter, no console errors, no `SECRET_`. |

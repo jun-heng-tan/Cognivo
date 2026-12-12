@@ -3,7 +3,13 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event'
 import type { DashboardSelection, ProjectListPage, ProjectRow } from '@shared/ipc-contract'
 import { Projects, useProjectsState } from '@renderer/features/projects'
-import { idleProjectRow, installApi, projectPage, projectRow } from '../../helpers/test-api'
+import {
+  idleProjectRow,
+  installApi,
+  projectDetail,
+  projectPage,
+  projectRow
+} from '../../helpers/test-api'
 
 let api: ReturnType<typeof installApi>
 beforeEach(() => {
@@ -41,6 +47,8 @@ function Harness(props: HarnessProps): React.JSX.Element {
         enabled={props.enabled ?? true}
         onRangeLoaded={props.onRangeLoaded ?? (() => undefined)}
         onOpenSources={props.onOpenSources ?? (() => undefined)}
+        onOpenSessions={() => undefined}
+        onOpenSession={() => undefined}
         onNoConsent={props.onNoConsent}
       />
     </main>
@@ -338,13 +346,18 @@ describe('Projects refresh and detail', () => {
 
   it('opens a project by click or Enter, and Back keeps sort and search', async () => {
     serve(projectPage({ rows: ROWS }))
+    api.projects.detail.mockResolvedValue({ ok: true, data: projectDetail({ name: 'web' }) })
     const user = await loaded()
     await user.click(screen.getByRole('button', { name: /^Tokens/ }))
     await user.type(screen.getByRole('searchbox', { name: 'Search projects' }), 'e')
     await user.click(within(rowOf('web')).getAllByRole('cell')[4])
     const h1 = screen.getByRole('heading', { level: 1, name: 'web' })
     expect(document.activeElement).toBe(h1)
-    expect(screen.getByText('Project detail is not built yet')).toBeTruthy()
+    expect(api.projects.detail).toHaveBeenCalledWith({
+      selection: { range: '30d' },
+      project: 'web'
+    })
+    expect(await screen.findByRole('tablist', { name: 'Project views' })).toBeTruthy()
 
     await user.click(screen.getByRole('button', { name: '← Back to Projects' }))
     await screen.findByRole('table')

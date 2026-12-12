@@ -1,4 +1,10 @@
-import { formatDuration, formatPercent, formatTokens, formatUsd } from '../../lib/format'
+import {
+  formatDuration,
+  formatPercent,
+  formatRating,
+  formatTokens,
+  formatUsd
+} from '../../lib/format'
 import { CertaintyMark, type Certainty } from './CertaintyMark'
 
 export interface FigureProps {
@@ -6,8 +12,8 @@ export interface FigureProps {
   /** Number to show. For `usd` it is integer micro-dollars; for `percent` a fraction; for `duration` milliseconds. `null` means not available, never 0. */
   value: number | null
   unit?: string
-  /** `tokens` abbreviates (2.6M, 41k). */
-  format?: 'number' | 'usd' | 'percent' | 'tokens' | 'duration'
+  /** `tokens` abbreviates (2.6M, 41k). `rating` is a mean rating with one decimal (pair it with unit "/ 5"). */
+  format?: 'number' | 'usd' | 'percent' | 'tokens' | 'duration' | 'rating'
   certainty: Certainty
   rule?: string
   unavailableReason?: string
@@ -36,7 +42,9 @@ export function Figure({
             ? formatTokens(value, true)
             : format === 'duration'
               ? formatDuration(value)
-              : new Intl.NumberFormat('en-US').format(value)
+              : format === 'rating'
+                ? formatRating(value)
+                : new Intl.NumberFormat('en-US').format(value)
   return (
     <div className="flex flex-col items-start gap-1">
       {label ? <div className="text-xs text-ink-muted">{label}</div> : null}

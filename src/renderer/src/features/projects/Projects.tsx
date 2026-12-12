@@ -4,7 +4,8 @@ import { PageHeader } from '../../components/layout/PageHeader'
 import { Banner } from '../../components/ui/Banner'
 import { Button } from '../../components/ui/Button'
 import { EmptyState } from '../../components/ui/EmptyState'
-import { ProjectDetailPlaceholder } from './ProjectDetailPlaceholder'
+import { ProjectDetail } from './detail/ProjectDetail'
+import type { ProjectSessionsFilter } from './detail/sessionsFilter'
 import { ProjectList } from './ProjectList'
 import { filterProjects, hasUsage, sortProjects } from './rows'
 import { useProjectList } from './useProjectList'
@@ -27,6 +28,10 @@ export interface ProjectsProps {
   /** The span main resolved, for the PeriodControl and the calendar's first day. */
   onRangeLoaded: (range: DashboardRangeInfo) => void
   onOpenSources: () => void
+  /** Opens the Sessions list filtered to a project and a task, task type or tag (PD9). */
+  onOpenSessions: (filter: ProjectSessionsFilter) => void
+  /** Opens one session's detail. */
+  onOpenSession: (sessionId: string) => void
   /** Called when main reports that consent is missing. */
   onNoConsent?: () => void
 }
@@ -43,9 +48,21 @@ export function Projects({
   enabled,
   onRangeLoaded,
   onOpenSources,
+  onOpenSessions,
+  onOpenSession,
   onNoConsent
 }: ProjectsProps): React.JSX.Element {
-  const { sort, setSort, search, setSearch, openProject, openProjectByName, closeProject } = store
+  const {
+    sort,
+    setSort,
+    search,
+    setSearch,
+    openProject,
+    openProjectByName,
+    closeProject,
+    detailTab,
+    setDetailTab
+  } = store
   const { data, loading, failed, noConsent, retry } = useProjectList(range, refreshKey, enabled)
 
   useEffect(() => {
@@ -70,7 +87,22 @@ export function Projects({
   )
 
   if (enabled && openProject !== null)
-    return <ProjectDetailPlaceholder name={openProject} period={period} onBack={closeProject} />
+    return (
+      <ProjectDetail
+        name={openProject}
+        range={range}
+        onRangeChange={onRangeChange}
+        period={period}
+        refreshKey={refreshKey}
+        actions={actions}
+        tab={detailTab}
+        onTab={setDetailTab}
+        onBack={closeProject}
+        onOpenSessions={onOpenSessions}
+        onOpenSession={onOpenSession}
+        onNoConsent={onNoConsent}
+      />
+    )
 
   const header = (
     <PageHeader

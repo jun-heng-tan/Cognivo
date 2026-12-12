@@ -24,7 +24,7 @@ Rules for every subagent prompt: run `graphify query "<question>"` before greppi
 | 1. List backend + Overview on labels | done | [phase-1-plan.md](phase-1-plan.md) | (see git log: "feat: Projects list backend") | typecheck, lint, 1183 tests green. Deviations noted in plan. |
 | 2. List UI | done | [phase-2-plan.md](phase-2-plan.md) | (git log: "feat: Projects list UI") | typecheck, lint, 1230 unit tests, projects + keyboard e2e green. |
 | 3. Detail backend | done | [phase-3-plan.md](phase-3-plan.md) | (git log: "feat: Projects detail backend") | typecheck, lint, 1277 tests green; perf All history ~258 ms (budget 1 s), 30 d ~100 ms (budget 200 ms). |
-| 4. Detail UI | implementing | [phase-4-plan.md](phase-4-plan.md) | | |
+| 4. Detail UI | done | [phase-4-plan.md](phase-4-plan.md) | (git log: "feat: Projects detail UI") | typecheck, lint, 1323 unit tests, 18 e2e (projects, accessibility, sessions, dashboard) green. |
 | 5. CSV export | not started | phase-5-plan.md | | |
 | 6. Docs close-out | not started | phase-6-plan.md | | |
 | Final review | not started | | | |
@@ -79,3 +79,5 @@ Statuses: `not started` → `planning` → `plan approved` → `implementing` �
 
 - **OI1 (pre-existing, not fixed):** the frontend vitest project only matches `tests/frontend/**/*.test.tsx`, so `tests/frontend/lib/dates.test.ts` and `tests/frontend/app/ranges.test.ts` never run. Projects tests use `.test.tsx` to avoid this. Raise with the user; fix outside this feature.
 - **OI2:** `tests/e2e/accessibility/keyboard.spec.ts` flaked during Phase 2 (consent-modal focus, Custom… focus); passed 2/2 when re-run by the orchestrator. Watch in later phases.
+- **OI3 (pre-existing, not fixed):** `npm run test` exits 1 because of one unhandled error in `tests/frontend/features/recovery/Recovery.test.tsx` ("renders the normal app when ok": `window.api.leaveGuard` is undefined in its stub, `lib/ipc.ts:144`). Reproduced at the branch base `502b852`; all tests pass. Fix outside this feature (add `leaveGuard` to that test's API stub).
+- **OI4:** the Phase 4 subagent saw one non-repeating failure in `tests/frontend/features/projects`; the orchestrator ran it 4 more times, all green. Watch.

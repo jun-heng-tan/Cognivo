@@ -40,4 +40,10 @@ describe('KpiCard and TokenTile', () => {
     expect(screen.getByText('1,200')).toBeTruthy()
     expect(screen.getByText('≈ $4')).toBeTruthy()
   })
+  it('KpiGrid is four-up by default and five-up on request', () => {
+    const { container, rerender } = render(<KpiGrid>x</KpiGrid>)
+    expect(container.querySelector('.grid')?.className).toContain('grid-cols-4')
+    rerender(<KpiGrid columns={5}>x</KpiGrid>)
+    expect(container.querySelector('.grid')?.className).toContain('grid-cols-5')
+  })
 })

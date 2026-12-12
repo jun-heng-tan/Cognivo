@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { installApi } from '../helpers/test-api'
+import { installApi, projectDetail } from '../helpers/test-api'
 import { Shell } from '@renderer/app/Shell'
 
 beforeEach(() => {
@@ -92,6 +92,49 @@ describe('Shell navigation', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'payments-api' })).toBeTruthy()
     await user.click(navButton('Projects'))
     expect(screen.getByRole('heading', { level: 1, name: 'Projects' })).toBeTruthy()
+  })
+
+  it('opens Sessions filtered from a project breakdown, and a session from the project', async () => {
+    const user = userEvent.setup()
+    const api = installApi('granted')
+    api.projects.detail.mockResolvedValue({ ok: true, data: projectDetail() })
+    render(<Shell />)
+    await user.click(navButton('Projects'))
+    await screen.findByRole('table')
+    await user.click(screen.getByRole('cell', { name: /^payments-api/ }))
+    await user.click(await screen.findByRole('tab', { name: 'Breakdowns' }))
+    const byTask = within(screen.getByRole('region', { name: 'By task' })).getByRole('table')
+    await user.click(within(byTask).getByText('JIRA-1'))
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Sessions' })).toBeTruthy()
+    expect(navButton('Sessions').getAttribute('aria-current')).toBe('page')
+    const applied = await screen.findByRole('list', { name: 'Applied filters' })
+    expect(
+      within(applied).getByRole('button', { name: 'Remove project payments-api' })
+    ).toBeTruthy()
+    expect(within(applied).getByRole('button', { name: 'Remove task JIRA-1' })).toBeTruthy()
+    expect(within(applied).getByRole('button', { name: /^Remove date/ })).toBeTruthy()
+    await waitFor(() =>
+      expect(api.sessions.list.mock.calls.at(-1)?.[0]).toMatchObject({
+        projects: ['payments-api'],
+        tasks: ['JIRA-1'],
+        from: '2026-10-01',
+        to: '2026-10-31',
+        page: 1
+      })
+    )
+
+    // The project was closed; open it again, then a session from its Sessions tab.
+    await user.click(navButton('Projects'))
+    await screen.findByRole('table')
+    await user.click(screen.getByRole('cell', { name: /^payments-api/ }))
+    await user.click(await screen.findByRole('tab', { name: /^Sessions/ }))
+    const top = within(screen.getByRole('region', { name: 'Most expensive sessions' })).getByRole(
+      'table'
+    )
+    await user.click(within(top).getAllByRole('row')[1]!)
+    await waitFor(() => expect(api.sessions.get).toHaveBeenCalledWith('ps-1'))
+    expect(navButton('Sessions').getAttribute('aria-current')).toBe('page')
   })
 
   it('opens Sessions and keeps its filters when leaving and coming back', async () => {

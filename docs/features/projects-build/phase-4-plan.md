@@ -2,7 +2,7 @@
 
 Scope: [Projects_Plan.md](../Projects_Plan.md) §3 Phase 4 (PD8, PD9, PD15, PD16) on top of the Phase 3 contract (`projects:detail`, [Projects_Implementation.md](../Projects_Implementation.md) §2, §3a). Binding orchestrator decisions: OD1–OD30 in [PROGRESS.md](PROGRESS.md). UI reference: `prototype/projects_page.html` (detail: `metrics` L330-342, `chart` L344-360, sections L361-402, `detailB` L410-420, not-found L421-425); its range `<select>`, Export button, total rows and clickable skill rows are not copied.
 
-Status: **planning** (2026-12-12). No code changed yet.
+Status: **implementing** (2026-12-12). Approved with OD31–OD39; OD36 sets a 5-card KPI strip.
 
 ## 1. What exists (reused)
 
@@ -191,7 +191,7 @@ export interface StackedBarChartProps {
 - `BackButton` "← Back to Projects".
 - `PageHeader` title = project name; description (meta line, `·` separated): `Unknown folder` (kind unknown) · `First activity Oct 3, 2026` · `Last activity Oct 30, 2026` (`formatDate`; absolute, since `description` is a string and relative times need a title). Omitted parts when null. Actions: SyncButton. Children: the shared `PeriodControl`.
 
-### 3.3 KPI strip (`KpiGrid`, 4 cards; the rest is on the Overview tab, Q6)
+### 3.3 KPI strip (`KpiGrid columns={5}`, 5 cards as the prototype's `kstrip`; OD36 overrides Q6)
 
 | Card | Value | Certainty / rule | Footnote |
 |---|---|---|---|
@@ -199,6 +199,9 @@ export interface StackedBarChartProps {
 | Tokens | `tokens.total`, tokens | measured; "Input, output, cache read and cache write tokens in this period." ; null → "Missing token counts" | "Input 1.2M · output 300k · cache read 900k · cache write 200k" ("not available" for a null kind) |
 | Sessions | `sessions` | measured; "Sessions with usage in this period." | "3 active days" |
 | Avg rating | `rating.avg`, rating ("4.2 / 5") | measured; "The mean of rated sessions only. Unrated sessions are not counted as 0." ; null → "None of the 5 sessions is rated" | "3 of 5 sessions rated" |
+| Cache hit rate | `cacheHitRate`, percent | measured; "Cache read ÷ (input + cache read + cache write) tokens. Cached tokens cost far less than uncached ones." ; null → "Missing token counts" | "Cache read ÷ all input tokens" |
+
+`KpiGrid` gains `columns?: 4 | 5` (default 4): 5 → `narrow:@min-[900px]:grid-cols-5` (two-up on narrow windows, as today). Registered in `components.md`.
 
 **Partial cost note** (under the strip, only when `isPartial(cost)`): `<p class="text-sm text-ink-muted">` with `partialText(cost)`, e.g. "Partial cost: 2 responses use a model with no price and are left out. The real cost is higher."
 
@@ -212,7 +215,6 @@ Labels: **Overview**, **Breakdowns**, **Sessions** (count = `headline.sessions`)
 3. Panel **"Efficiency"**: `StatRow label="Efficiency"` of `Figure`s:
    - Avg cost per session (usd, `cost.label`, rule "Cost ÷ sessions in this period."; partial adds the same rule sentence "Partial, like the cost.")
    - Error rate (percent, measured, rule "n of m tool calls with a known outcome failed in this period."; null → `reasonText('no_tool_calls')`)
-   - Cache hit rate (percent, measured, rule "Cache read ÷ (input + cache read + cache write) tokens. Cached tokens cost far less."; null → "Missing token counts")
    - Cost per active hour (usd, estimated, rule "Whole-session cost ÷ measured API time, over the n sessions started in this period that have both."; null → "No session in this period has a measured time")
    - Cost per 100 lines changed (usd, estimated, rule "Whole-session cost ÷ lines added and removed, over the n sessions started in this period. A rough signal, not a score: AI can inflate line counts."; null → "No session in this period has line counts")
    - Active days (number, measured, rule "Days with usage in this period, in your time zone.")
@@ -249,7 +251,7 @@ Layout: Panels stacked with the page's 16 px gap; Breakdowns and Skills put thei
 
 ## 5. Docs changes
 
-- `.claude/skills/frontend-design/references/components.md`: Charts table row **`StackedBarChart`** (built, path, props and rules above); note `modelSeries` in `components/charts/modelSeries.ts`; `Figure`/`KpiCard` `format="rating"`.
+- `.claude/skills/frontend-design/references/components.md`: Charts table row **`StackedBarChart`** (built, path, props and rules above); note `modelSeries` in `components/charts/modelSeries.ts`; `Figure`/`KpiCard` `format="rating"`; `KpiGrid columns={5}`.
 - `docs/features/Projects_Implementation.md`: Status → Phase 4; new **§4a Detail UI** (route and state incl. `detailTab`, fetch, header, KPI strip, tabs and sections, None and skill rows, Sessions navigation with the exact filter set and `rangeDays`, the start-date note, states: not found, unused, no usage, errors); §4 "Opening a row" no longer mentions the placeholder; source map (`useProjectDetail`, `cells.tsx`, `detail/*`, `StackedBarChart`, `modelSeries`, `rangeDays`, `ymdInZone`, Shell callbacks); tests table.
 - `PROGRESS.md` is the orchestrator's; nothing else.
 
@@ -257,23 +259,25 @@ Layout: Panels stacked with the page's 16 px gap; Breakdowns and Skills put thei
 
 Each step ends with `npm run typecheck` passing.
 
-- [ ] 1. Move the list cells to `features/projects/cells.tsx` (`RatingCell` takes `ProjectRating | null`); `ProjectList.tsx` imports them. Run `Projects.test.tsx`.
-- [ ] 2. Move `modelSeries` to `components/charts/modelSeries.ts` (generalised, `OTHER_MODELS`); `SpendByModel` imports it. Run dashboard tests.
-- [ ] 3. Add `Figure` `format: 'rating'` (with unit) and its test.
-- [ ] 4. Add `ymdInZone` (`lib/dates.ts`) and `rangeDays` (`app/ranges.ts`).
-- [ ] 5. Build `StackedBarChart.tsx` and `StackedBarChart.test.tsx`; register it in `components.md`.
-- [ ] 6. `useProjectsState`: `detailTab`, `setDetailTab`.
-- [ ] 7. `useProjectDetail.ts`; `projectDetail()` (+ `unusedProjectDetail`, `idleProjectDetail`) factories in `tests/frontend/helpers/test-api.ts`.
-- [ ] 8. `detail/sessionsFilter.ts` (`ProjectSessionsFilter`, `sessionsFilterFor`) and `detail/sessionRow.ts`.
-- [ ] 9. `detail/ProjectDetail.tsx` with header, states (§3.1) and `KpiStrip.tsx` + partial note; tab row with empty panels. Wire it in `Projects.tsx` (new props `onOpenSessions`, `onOpenSession`), delete `ProjectDetailPlaceholder.tsx`, update `Projects.test.tsx:339-361`.
-- [ ] 10. Shell: `openSessionsFiltered`, `openSessionFromProject`, passed to `Projects`.
-- [ ] 11. `CostOverTime.tsx` + `OverviewTab.tsx` (chart, Cost by model, Efficiency).
-- [ ] 12. `BreakdownsTab.tsx` (three tables, notes, None rows, `canOpen`).
-- [ ] 13. `SessionsTab.tsx` (top 5, all sessions, Show all).
-- [ ] 14. `ToolingTab.tsx` (skills, subagents).
-- [ ] 15. `ProjectDetail.test.tsx` (every case in §4); extend `Shell.test.tsx`. `npm run lint`, `npm run test`.
-- [ ] 16. e2e `projects-detail.spec.ts` and the keyboard test; `npm run build` then run both specs (plus `projects-list.spec.ts`); re-run the keyboard spec once on a failure (OI2).
-- [ ] 17. Docs (§5); `graphify update .`; final typecheck, lint, tests. Walk the `frontend-design` checklist (conventions §9) in light and dark and at a narrow width.
+- [x] 1. Move the list cells to `features/projects/cells.tsx` (`RatingCell` takes `ProjectRating | null`); `ProjectList.tsx` imports them. Run `Projects.test.tsx`.
+- [x] 2. Move `modelSeries` to `components/charts/modelSeries.ts` (generalised, `OTHER_MODELS`); `SpendByModel` imports it. Run dashboard tests.
+- [x] 3. Add `Figure` `format: 'rating'` (with unit) and `KpiGrid columns?: 4 | 5` (OD36), with tests.
+- [x] 4. Add `ymdInZone` (`lib/dates.ts`) and `rangeDays` (`app/ranges.ts`).
+- [x] 5. Build `StackedBarChart.tsx` and `StackedBarChart.test.tsx`; register it in `components.md`.
+- [x] 6. `useProjectsState`: `detailTab`, `setDetailTab`.
+- [x] 7. `useProjectDetail.ts`; `projectDetail()` (+ `unusedProjectDetail`, `idleProjectDetail`) factories in `tests/frontend/helpers/test-api.ts`.
+- [x] 8. `detail/sessionsFilter.ts` (`ProjectSessionsFilter`, `sessionsFilterFor`) and `detail/sessionRow.ts`.
+- [x] 9. `detail/ProjectDetail.tsx` with header, states (§3.1) and `KpiStrip.tsx` + partial note; tab row with empty panels. Wire it in `Projects.tsx` (new props `onOpenSessions`, `onOpenSession`), delete `ProjectDetailPlaceholder.tsx`, update `Projects.test.tsx:339-361`.
+- [x] 10. Shell: `openSessionsFiltered`, `openSessionFromProject`, passed to `Projects`.
+  - Deviation: done together with step 9, because the new required `Projects` props fail typecheck in Shell until it passes them. Tab files were created as stubs in step 9 and filled in steps 11-14.
+- [x] 11. `CostOverTime.tsx` + `OverviewTab.tsx` (chart, Cost by model, Efficiency).
+- [x] 12. `BreakdownsTab.tsx` (three tables, notes, None rows, `canOpen`).
+- [x] 13. `SessionsTab.tsx` (top 5, all sessions, Show all).
+- [x] 14. `ToolingTab.tsx` (skills, subagents).
+- [x] 15. `ProjectDetail.test.tsx` (every case in §4); extend `Shell.test.tsx`. `npm run lint`, `npm run test`.
+- [x] 16. e2e `projects-detail.spec.ts` and the keyboard test; `npm run build` then run both specs (plus `projects-list.spec.ts`); re-run the keyboard spec once on a failure (OI2).
+- [x] 17. Docs (§5); `graphify update .`; final typecheck, lint, tests. Walk the `frontend-design` checklist (conventions §9) in light and dark and at a narrow width.
+  - Deviation notes: deep imports in `detail/` use the `@renderer/...` alias (lint rule). `npm run test` exits 1 on an unhandled `onLeaveRequested` error from `tests/frontend/features/recovery/Recovery.test.tsx` that also happens on a clean `b745f28` checkout (pre-existing, not Phases 1-4); every test passes. One run of `tests/frontend/features/projects` saw one failure that did not repeat in 3 re-runs.
 
 ## 7. Open questions (recommended option first; proceeding with it unless told otherwise)
 
@@ -282,7 +286,7 @@ Each step ends with `npm run typecheck` passing.
 3. **Project names over 200 characters** (folder names can be up to 1000; Sessions accepts 200). **Recommend:** breakdown rows of such a project are not openable (`canOpen` false) with the note "This project's name is too long to filter Sessions by."; rare, no Sessions change. Alternative: raise the Sessions limit (out of scope).
 4. **All sessions table size.** **Recommend:** first 10 rows with "Show all n sessions" (prototype), no paging. Alternative: `Pagination` at 50 per page; revisit if a project has thousands of sessions in range.
 5. **StackedBarChart as a new component vs extending BarChart.** **Recommend:** new component; BarChart stays a simple `role="img"` single series used by Overview, and the stacked one needs focusable buckets, a tooltip, a legend and a table toggle. Alternative: a `series` prop on BarChart.
-6. **KPI strip size.** The prototype has 5 cards; `KpiGrid` is 4-up. **Recommend:** 4 cards (Cost, Tokens, Sessions, Avg rating); cache hit rate, error rate, averages, unit costs and active days in the Overview tab's Efficiency panel; first and last activity in the header meta line. Alternative: two KPI rows of 4.
+6. **KPI strip size.** **Decided (OD36):** 5 cards (Cost, Tokens, Sessions, Avg rating, Cache hit rate) as the prototype; `KpiGrid` gets a `columns` prop. Error rate, averages, unit costs and active days stay in the Overview tab's Efficiency panel; first and last activity in the header meta line.
 7. **No usage in the range.** **Recommend:** a banner with Widen to All history and no KPI or tabs (matches the list's empty-range pattern). Alternative: KPI strip of dashes and empty tabs.
 8. **After opening a session from the detail, the project is closed**, so the session's Back goes to the Sessions list, not the project. **Recommend:** accept for v1 (Sessions has no "back to caller"); note it in the implementation doc.
 9. **"Other models" sum in the chart** is a renderer sum of main's per-model values, as `SpendByModel` already does. **Recommend:** accept (display grouping, not a metric). Alternative: main returns at most 3 models + other (contract change).

@@ -117,3 +117,71 @@ test('keyboard walk: pick a custom period with the calendar, then Esc returns fo
     await app.close()
   }
 })
+
+test('keyboard walk: open a project, switch its tabs and open a session', async () => {
+  const app = await launchApp(env, sourcesEnv(env))
+  try {
+    const page = await app.firstWindow()
+    await page.getByRole('button', { name: 'Grant consent' }).focus()
+    await page.keyboard.press('Enter')
+    await page.getByRole('button', { name: 'Continue' }).focus()
+    await expect(page.getByRole('button', { name: 'Continue' })).toBeEnabled()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.getByText(/Last synced/)).toBeVisible({ timeout: 20_000 })
+
+    await page.getByRole('button', { name: 'Projects', exact: true }).focus()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('heading', { level: 1, name: 'Projects' })).toBeFocused()
+    await page.getByRole('radio', { name: 'All history' }).focus()
+    await page.keyboard.press('Space')
+    const first = page.getByRole('main').getByRole('table').locator('tr[data-openable]').first()
+    await expect(first).toBeVisible({ timeout: 20_000 })
+    await first.focus()
+    await page.keyboard.press('Enter')
+    const tablist = page.getByRole('tablist', { name: 'Project views' })
+    await expect(tablist).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByRole('main').locator('h1')).toBeFocused()
+
+    // Tab reaches the selected tab; arrows, End and Home switch tabs and move focus.
+    let onTab = false
+    for (let i = 0; i < 80 && !onTab; i++) {
+      await page.keyboard.press('Tab')
+      onTab = await page.evaluate(() => document.activeElement?.getAttribute('role') === 'tab')
+    }
+    expect(onTab).toBe(true)
+    await expect(page.getByRole('tab', { name: 'Overview' })).toBeFocused()
+    await page.keyboard.press('ArrowRight')
+    await expect(page.getByRole('tab', { name: 'Breakdowns' })).toBeFocused()
+    await expect(page.getByRole('tab', { name: 'Breakdowns' })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    )
+    await page.keyboard.press('End')
+    await expect(page.getByRole('tab', { name: 'Skills & subagents' })).toBeFocused()
+    await page.keyboard.press('Home')
+    await expect(page.getByRole('tab', { name: 'Overview' })).toBeFocused()
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowRight')
+    await expect(page.getByRole('tab', { name: /^Sessions/ })).toBeFocused()
+
+    // Tab into the panel and open the first session with Enter.
+    let onRow = false
+    for (let i = 0; i < 40 && !onRow; i++) {
+      await page.keyboard.press('Tab')
+      onRow = await page.evaluate(
+        () =>
+          document.activeElement?.tagName === 'TR' &&
+          document.activeElement.hasAttribute('data-openable')
+      )
+    }
+    expect(onRow).toBe(true)
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('button', { name: '← Back to Sessions' })).toBeVisible({
+      timeout: 20_000
+    })
+    await expect(page.getByRole('main').locator('h1')).toBeFocused()
+  } finally {
+    await app.close()
+  }
+})

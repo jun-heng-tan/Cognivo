@@ -5,8 +5,11 @@ import type {
   ConsentState,
   LabelSummary,
   LeaveKind,
+  ProjectCost,
+  ProjectDetail,
   ProjectListPage,
   ProjectRow,
+  ProjectSessionRow,
   SessionCard,
   SessionDetail,
   SessionListPage,
@@ -108,6 +111,204 @@ export const projectPage = (extra: Partial<ProjectListPage> = {}): ProjectListPa
   rows: [projectRow()],
   ...extra
 })
+
+const cost = (microUsd: number | null, extra: Partial<ProjectCost> = {}): ProjectCost => ({
+  microUsd,
+  label: 'estimated',
+  unpricedCount: 0,
+  incompleteCount: 0,
+  ...extra
+})
+
+export const projectSessionRow = (extra: Partial<ProjectSessionRow> = {}): ProjectSessionRow => ({
+  sessionId: 'ps-1',
+  title: 'Fix the payment retry',
+  startedAt: '2026-10-30T10:00:00.000Z',
+  task: 'JIRA-1',
+  taskTypes: ['Bug fix'],
+  tags: ['urgent'],
+  rating: 4,
+  cost: cost(5_000_000),
+  tokens: 1_000_000,
+  ...extra
+})
+
+/** The detail of "payments-api" for 30 days (range from fullDashboard: UTC, Oct 1 to Oct 31). */
+export const projectDetail = (extra: Partial<ProjectDetail> = {}): ProjectDetail => ({
+  name: 'payments-api',
+  kind: 'normal',
+  range: fullDashboard().range,
+  firstActivity: '2026-09-03T09:00:00.000Z',
+  lastActivity: '2026-10-30T15:00:00.000Z',
+  headline: {
+    cost: cost(12_340_000),
+    change: { value: 0.23, previousMicroUsd: 10_030_000 },
+    tokens: {
+      input: 1_200_000,
+      output: 300_000,
+      cacheRead: 900_000,
+      cacheWrite: 200_000,
+      total: 2_600_000
+    },
+    sessions: 5,
+    activeDays: 3,
+    avgCostPerSession: 2_468_000,
+    rating: { avg: 4.2, rated: 3, of: 5 },
+    errorRate: { value: 0.05, toolCalls: 40, errored: 2 },
+    cacheHitRate: 0.391,
+    costPerActiveHour: { microUsd: 6_000_000, sessions: 4 },
+    costPer100Lines: { microUsd: 1_500_000, sessions: 3 }
+  },
+  costSeries: {
+    models: ['claude-opus-4', 'claude-sonnet-4'],
+    buckets: [
+      {
+        bucketStart: '2026-10-29T00:00:00.000Z',
+        microUsd: 7_000_000,
+        byModel: [6_000_000, 1_000_000]
+      },
+      { bucketStart: '2026-10-30T00:00:00.000Z', microUsd: null, byModel: [null, null] },
+      {
+        bucketStart: '2026-10-31T00:00:00.000Z',
+        microUsd: 5_340_000,
+        byModel: [4_000_000, 1_340_000]
+      }
+    ]
+  },
+  byModel: [
+    {
+      model: 'claude-opus-4',
+      cost: cost(10_000_000),
+      share: 0.81,
+      tokens: {
+        input: 900_000,
+        output: 200_000,
+        cacheRead: 600_000,
+        cacheWrite: 100_000,
+        total: 1_800_000
+      },
+      cacheHitRate: 0.375,
+      microUsdPerMTokens: 5_555_556
+    },
+    {
+      model: 'claude-sonnet-4',
+      cost: cost(2_340_000),
+      share: 0.19,
+      tokens: {
+        input: 300_000,
+        output: 100_000,
+        cacheRead: 300_000,
+        cacheWrite: 100_000,
+        total: 800_000
+      },
+      cacheHitRate: 0.429,
+      microUsdPerMTokens: 2_925_000
+    }
+  ],
+  byTask: [
+    {
+      name: 'JIRA-1',
+      sessions: 3,
+      cost: cost(9_000_000),
+      tokens: 1_900_000,
+      rating: { avg: 4, rated: 2, of: 3 }
+    },
+    {
+      name: null,
+      sessions: 2,
+      cost: cost(3_340_000),
+      tokens: 700_000,
+      rating: { avg: null, rated: 0, of: 2 }
+    }
+  ],
+  byTaskType: [
+    {
+      name: 'Bug fix',
+      sessions: 4,
+      cost: cost(10_000_000),
+      tokens: 2_000_000,
+      rating: { avg: 4.5, rated: 2, of: 4 }
+    },
+    {
+      name: 'Feature',
+      sessions: 2,
+      cost: cost(5_000_000),
+      tokens: 1_000_000,
+      rating: { avg: null, rated: 0, of: 2 }
+    },
+    {
+      name: null,
+      sessions: 1,
+      cost: cost(1_000_000),
+      tokens: 200_000,
+      rating: { avg: null, rated: 0, of: 1 }
+    }
+  ],
+  byTag: [
+    {
+      name: 'urgent',
+      sessions: 2,
+      cost: cost(6_000_000),
+      tokens: 1_200_000,
+      rating: { avg: 4, rated: 1, of: 2 }
+    },
+    {
+      name: null,
+      sessions: 3,
+      cost: cost(6_340_000),
+      tokens: 1_400_000,
+      rating: { avg: 4.5, rated: 2, of: 3 }
+    }
+  ],
+  topSessions: [
+    projectSessionRow(),
+    projectSessionRow({ sessionId: 'ps-2', title: null, cost: cost(3_000_000) })
+  ],
+  skills: [
+    { skill: 'testing', uses: 4, sessions: 2, cost: { value: 1_200_000, label: 'estimated' } },
+    {
+      skill: 'frontend-design',
+      uses: 1,
+      sessions: 1,
+      cost: { value: null, label: 'estimated', reason: 'no_responses' }
+    }
+  ],
+  subagents: [
+    { type: 'Explore', runs: 3 },
+    { type: null, runs: 1 }
+  ],
+  sessions: [
+    projectSessionRow(),
+    projectSessionRow({ sessionId: 'ps-2', title: null, cost: cost(3_000_000) })
+  ],
+  ...extra
+})
+
+/** A project kept in Labels with no sessions (OD28): ok, headline null, empty sections. */
+export const unusedProjectDetail = (extra: Partial<ProjectDetail> = {}): ProjectDetail =>
+  idleProjectDetail({
+    name: 'scratch',
+    kind: 'unused',
+    firstActivity: null,
+    lastActivity: null,
+    ...extra
+  })
+
+/** A project with sessions but no usage in the range. */
+export const idleProjectDetail = (extra: Partial<ProjectDetail> = {}): ProjectDetail =>
+  projectDetail({
+    headline: null,
+    costSeries: { models: [], buckets: [] },
+    byModel: [],
+    byTask: [],
+    byTaskType: [],
+    byTag: [],
+    topSessions: [],
+    skills: [],
+    subagents: [],
+    sessions: [],
+    ...extra
+  })
 
 export const labelSummary = (extra: Partial<LabelSummary> = {}): LabelSummary => ({
   project: [

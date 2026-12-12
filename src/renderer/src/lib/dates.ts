@@ -15,6 +15,18 @@ export function toYmd(d: Date): Ymd {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
 
+/** The calendar day of an instant in an IANA time zone, 'YYYY-MM-DD' (main's zone, not the renderer's). */
+export function ymdInZone(iso: string, timeZone: string): Ymd {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).formatToParts(new Date(iso))
+  const get = (type: string): string => parts.find((p) => p.type === type)?.value ?? ''
+  return `${get('year')}-${get('month')}-${get('day')}`
+}
+
 /** Local midnight of the day. */
 export function fromYmd(s: Ymd): Date {
   const [y, m, d] = s.split('-').map(Number)

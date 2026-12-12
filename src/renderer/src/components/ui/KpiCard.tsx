@@ -27,11 +27,25 @@ export function KpiCard({
   )
 }
 
-/** The standard four-up row of KpiCards (two-up on narrow windows and in a column too narrow for four). */
-export function KpiGrid({ children }: { children: ReactNode }): React.JSX.Element {
+const GRID_COLUMNS = {
+  4: 'narrow:@min-[700px]:grid-cols-4',
+  5: 'narrow:@min-[900px]:grid-cols-5'
+} as const
+
+/**
+ * The standard row of KpiCards: four-up by default, or five-up (a detail page's headline strip).
+ * Two-up on narrow windows and in a column too narrow for the full row.
+ */
+export function KpiGrid({
+  children,
+  columns = 4
+}: {
+  children: ReactNode
+  columns?: 4 | 5
+}): React.JSX.Element {
   return (
     <div className="@container">
-      <div className="grid grid-cols-2 gap-4 narrow:@min-[700px]:grid-cols-4">{children}</div>
+      <div className={`grid grid-cols-2 gap-4 ${GRID_COLUMNS[columns]}`}>{children}</div>
     </div>
   )
 }

@@ -6,7 +6,7 @@ import { SeriesSwatch, type Series } from '@renderer/components/ui/SeriesSwatch'
 import { StackedBar } from '@renderer/components/ui/StackedBar'
 import { TokenTile } from '@renderer/components/ui/TokenTile'
 import { NOT_AVAILABLE, formatPercent, formatTokens } from '@renderer/lib/format'
-import { modelSeries } from './SpendByModel'
+import { modelSeries } from '@renderer/components/charts/modelSeries'
 
 type Kind = DashboardTokenSlice['kind']
 

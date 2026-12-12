@@ -9,7 +9,7 @@ import { Button } from '../components/ui/Button'
 import { SyncButton } from '../components/ui/SyncButton'
 import { ConsentModal, ConsentNotice, ConsentProvider, useConsent } from '../features/consent'
 import { Dashboard } from '../features/dashboard'
-import { Projects, useProjectsState } from '../features/projects'
+import { Projects, useProjectsState, type ProjectSessionsFilter } from '../features/projects'
 import { Sessions, useSessionsState } from '../features/sessions'
 import { DataPrivacy } from '../features/settings/data-privacy'
 import { Diagnostics } from '../features/settings/diagnostics'
@@ -55,7 +55,7 @@ function ShellFrame(): React.JSX.Element {
   // Every page change asks first, so unsaved edits on a session are never lost silently.
   // Going to any page from the sidebar closes an open session detail.
   const { requestLeave } = useLeaveGuard()
-  const { closeSession, setSelected } = sessions
+  const { closeSession, setSelected, update: updateSessions, openSession } = sessions
   const { closeProject } = projects
   const navigate = useCallback(
     (to: Route) =>
@@ -66,6 +66,28 @@ function ShellFrame(): React.JSX.Element {
         setRoute(to)
       }),
     [requestLeave, closeSession, closeProject, setSelected]
+  )
+  // From a project's breakdown row: Sessions filtered to that project and value (PD9).
+  const openSessionsFiltered = useCallback(
+    (filter: ProjectSessionsFilter) =>
+      requestLeave(() => {
+        closeSession()
+        closeProject()
+        updateSessions(filter)
+        setRoute('sessions')
+      }),
+    [requestLeave, closeSession, closeProject, updateSessions]
+  )
+  // From a project's session row: that session's detail. Not navigate(), which closes the session.
+  const openSessionFromProject = useCallback(
+    (sessionId: string) =>
+      requestLeave(() => {
+        closeProject()
+        setSelected([])
+        openSession(sessionId)
+        setRoute('sessions')
+      }),
+    [requestLeave, closeProject, setSelected, openSession]
   )
   // Overview and Projects share the range: either page reports the span main resolved for it.
   const onRangeLoaded = useCallback((r: DashboardRangeInfo) => {
@@ -211,6 +233,8 @@ function ShellFrame(): React.JSX.Element {
               enabled={consent.granted}
               onRangeLoaded={onRangeLoaded}
               onOpenSources={() => navigate('sources-sync')}
+              onOpenSessions={openSessionsFiltered}
+              onOpenSession={openSessionFromProject}
               onNoConsent={onNoConsent}
             />
           ) : null}

@@ -1,6 +1,6 @@
-import type { DashboardRangeId, DashboardSelection } from '@shared/ipc-contract'
+import type { DashboardRangeId, DashboardRangeInfo, DashboardSelection } from '@shared/ipc-contract'
 import { DASHBOARD_RANGES } from '@shared/ipc-contract'
-import { isYmd } from '../lib/dates'
+import { isYmd, ymdInZone, type Ymd } from '../lib/dates'
 
 export const RANGE_OPTIONS: readonly { value: DashboardRangeId; label: string }[] = [
   { value: 'today', label: 'Today' },
@@ -49,4 +49,13 @@ export function saveRange(selection: DashboardSelection): void {
 /** A stable key for a selection, for refetching when it changes. */
 export function selectionKey(s: DashboardSelection): string {
   return s.range === 'custom' ? `custom:${s.from}:${s.to}` : s.range
+}
+
+/**
+ * The whole local days a resolved range covers, in main's time zone, for the Sessions date filter
+ * (start date, inclusive). All history has none, so an old date filter is cleared.
+ */
+export function rangeDays(r: DashboardRangeInfo): { from: Ymd | null; to: Ymd | null } {
+  if (r.id === 'all' || r.fromIso === null) return { from: null, to: null }
+  return { from: ymdInZone(r.fromIso, r.timeZone), to: ymdInZone(r.toIso, r.timeZone) }
 }

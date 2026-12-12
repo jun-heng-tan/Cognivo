@@ -34,4 +34,9 @@ describe('Figure mark placement', () => {
     expect(screen.queryByText('estimated')).toBeNull()
     expect(screen.getByText('5')).toBeTruthy()
   })
+  it('formats a mean rating with one decimal', () => {
+    render(<Figure value={4.333} format="rating" unit="/ 5" certainty="measured" />)
+    expect(screen.getByText('4.3')).toBeTruthy()
+    expect(screen.getByText('/ 5')).toBeTruthy()
+  })
 })
