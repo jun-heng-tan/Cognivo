@@ -6,7 +6,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { getDefaultDbPath, openDrizzle, openStore } from '../../../src/main/store/connection'
 import { sessions as sessionsTable } from '../../../src/main/store/schema'
 import Database from 'better-sqlite3'
-import { loadMigrations, migrate, NewerSchemaError } from '../../../src/main/store/migrate'
+import {
+  loadMigrations,
+  migrate,
+  NewerSchemaError,
+  stripForeignKeyPragmas
+} from '../../../src/main/store/migrate'
 
 let dir: string
 beforeEach(() => {
@@ -268,6 +273,92 @@ describe('store', () => {
     const db = openStore(join(dir, 'h.db'))
     expect(openDrizzle(db).select().from(sessionsTable).all()).toEqual([])
     db.close()
+  })
+
+  describe('foreign keys during migrations', () => {
+    const SESSION_COLS =
+      'session_id, cwd, git_branch, entrypoint, claude_version, title, started_at, ended_at, measured_api_duration_ms, measured_lines_added, measured_lines_removed, source_path'
+    // The shape drizzle-kit emits for a table rebuild: the pragmas inside it are no-ops in a transaction.
+    const REBUILD_SESSIONS = [
+      'PRAGMA foreign_keys=OFF;',
+      'CREATE TABLE `__new_sessions` (`session_id` text PRIMARY KEY NOT NULL, `cwd` text, `git_branch` text, `entrypoint` text, `claude_version` text, `title` text, `started_at` text, `ended_at` text, `measured_api_duration_ms` integer, `measured_lines_added` integer, `measured_lines_removed` integer, `source_path` text NOT NULL, `extra` text);',
+      `INSERT INTO \`__new_sessions\`(${SESSION_COLS}) SELECT ${SESSION_COLS} FROM \`sessions\`;`,
+      'DROP TABLE `sessions`;',
+      'ALTER TABLE `__new_sessions` RENAME TO `sessions`;',
+      'PRAGMA foreign_keys=ON;'
+    ].join('\n--> statement-breakpoint\n')
+    const count = (db: Database.Database, table: string) =>
+      (db.prepare(`SELECT count(*) c FROM ${table}`).get() as { c: number }).c
+
+    function seedWithLabels(db: Database.Database) {
+      seed(db)
+      db.exec(`INSERT INTO api_messages (message_id, session_id, occurred_at) VALUES ('m1', 's1', 't');
+        INSERT INTO projects (project_id, name) VALUES (1, 'p');
+        INSERT INTO tags (tag_id, name) VALUES (1, 'g');
+        INSERT INTO session_labels (session_id, project_id, rating, rating_note) VALUES ('s1', 1, 4, 'keep me');
+        INSERT INTO session_tags (session_id, tag_id) VALUES ('s1', 1);`)
+    }
+
+    it('keeps child rows and user labels through a table rebuild', () => {
+      const db = openStore(join(dir, 'rebuild.db'))
+      seedWithLabels(db)
+      const v = (db.pragma('user_version', { simple: true }) as number) + 1
+      expect(
+        migrate(db, [...loadMigrations(), { version: v, name: 'rebuild', sql: REBUILD_SESSIONS }])
+      ).toBe(v)
+      expect(count(db, 'sessions')).toBe(1)
+      expect(count(db, 'api_messages')).toBe(1)
+      expect(count(db, 'session_tags')).toBe(1)
+      expect(db.prepare('SELECT rating, rating_note FROM session_labels').get()).toEqual({
+        rating: 4,
+        rating_note: 'keep me'
+      })
+      expect(db.pragma('foreign_key_check')).toEqual([])
+      expect(db.pragma('foreign_keys', { simple: true })).toBe(1)
+      db.close()
+    })
+
+    it('rolls back and restores foreign keys when a migration leaves orphan rows', () => {
+      const db = openStore(join(dir, 'orphan.db'))
+      seedWithLabels(db)
+      const before = db.pragma('user_version', { simple: true }) as number
+      const orphan = {
+        version: before + 1,
+        name: 'orphan',
+        sql: "INSERT INTO api_messages (message_id, session_id, occurred_at) VALUES ('o', 'missing', 't');"
+      }
+      expect(() => migrate(db, [...loadMigrations(), orphan])).toThrow(/foreign key/i)
+      expect(db.pragma('user_version', { simple: true })).toBe(before)
+      expect(count(db, 'api_messages')).toBe(1)
+      expect(db.pragma('foreign_keys', { simple: true })).toBe(1)
+      db.close()
+    })
+
+    it('leaves foreign keys as it found them', () => {
+      const db = new Database(join(dir, 'prior.db'))
+      db.pragma('foreign_keys = OFF')
+      migrate(db, [{ version: 1, name: 'a', sql: 'CREATE TABLE a(x);' }])
+      expect(db.pragma('foreign_keys', { simple: true })).toBe(0)
+      db.pragma('foreign_keys = ON')
+      expect(() =>
+        migrate(db, [
+          { version: 1, name: 'a', sql: 'CREATE TABLE a(x);' },
+          { version: 2, name: 'b', sql: 'SELECT * FROM missing;' }
+        ])
+      ).toThrow()
+      expect(db.pragma('foreign_keys', { simple: true })).toBe(1)
+      db.close()
+    })
+
+    it('strips only the foreign_keys pragmas from a statement', () => {
+      expect(stripForeignKeyPragmas('PRAGMA foreign_keys=OFF;').trim()).toBe('')
+      expect(stripForeignKeyPragmas('pragma  Foreign_Keys = on ;').trim()).toBe('')
+      expect(
+        stripForeignKeyPragmas(
+          'PRAGMA foreign_keys=OFF;\nCREATE TABLE t(x);\nPRAGMA user_version=3;'
+        ).trim()
+      ).toBe('CREATE TABLE t(x);\nPRAGMA user_version=3;')
+    })
   })
 
   it('committed migration matches what drizzle-kit generates from schema.ts', () => {

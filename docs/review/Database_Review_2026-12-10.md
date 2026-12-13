@@ -16,20 +16,20 @@ The risks are in a few specific places:
 
 Index coverage is also misaligned: about eight indexes no query uses, while two real query paths scan the whole table.
 
-| # | Finding | Impact | Effort |
-|---|---------|--------|--------|
-| 1 | Migration runner: `PRAGMA foreign_keys=OFF` is a no-op inside its transaction, so a table rebuild cascade-deletes child rows | High | S |
-| 2 | Timestamps stored verbatim; text-order comparisons and rollup bucketing assume one canonical format | High | S |
-| 3 | Full recompute holds one write transaction over all sessions; the three derived steps commit separately | High | S–M |
-| 4 | "Project" has two sources of truth: the dashboard groups by `cwd`, the Sessions list by `session_labels.project_id` | Medium–High | S |
-| 5 | About eight unused or redundant indexes, four of them on the two highest-volume tables | Medium | S |
-| 6 | Missing indexes on real query paths: `tool_events.occurred_at`, the retention `COALESCE` and per-session ordered reads | Medium | S |
-| 7 | File never shrinks after retention; no `auto_vacuum`, `optimize` or WAL size limit | Medium | S |
-| 8 | Migration version is the file's position, not its number | Medium | S |
-| 9 | Session metrics are aggregated in JS by loading every message row | Low–Medium | S |
-| 10 | Integrity gaps: no range checks, unchecked `*_reason` enums, unenforced cross-column rules | Low | S |
-| 11 | Reserved `session_metrics` signal columns (8 columns, always NULL) | Low | S |
-| 12 | Sessions list sorts with a temp B-tree and pages with `OFFSET` | Low (opportunity) | S |
+| # | Finding | Impact | Effort | Status |
+|---|---------|--------|--------|--------|
+| 1 | Migration runner: `PRAGMA foreign_keys=OFF` is a no-op inside its transaction, so a table rebuild cascade-deletes child rows | High | S | Done |
+| 2 | Timestamps stored verbatim; text-order comparisons and rollup bucketing assume one canonical format | High | S | — |
+| 3 | Full recompute holds one write transaction over all sessions; the three derived steps commit separately | High | S–M | — |
+| 4 | "Project" has two sources of truth: the dashboard groups by `cwd`, the Sessions list by `session_labels.project_id` | Medium–High | S | — |
+| 5 | About eight unused or redundant indexes, four of them on the two highest-volume tables | Medium | S | — |
+| 6 | Missing indexes on real query paths: `tool_events.occurred_at`, the retention `COALESCE` and per-session ordered reads | Medium | S | — |
+| 7 | File never shrinks after retention; no `auto_vacuum`, `optimize` or WAL size limit | Medium | S | — |
+| 8 | Migration version is the file's position, not its number | Medium | S | — |
+| 9 | Session metrics are aggregated in JS by loading every message row | Low–Medium | S | — |
+| 10 | Integrity gaps: no range checks, unchecked `*_reason` enums, unenforced cross-column rules | Low | S | — |
+| 11 | Reserved `session_metrics` signal columns (8 columns, always NULL) | Low | S | — |
+| 12 | Sessions list sorts with a temp B-tree and pages with `OFFSET` | Low (opportunity) | S | — |
 
 Several of the fixes (items 5, 6, 7, 10, 11) are cheapest **now**. The pre-release policy regenerates `0000_init.sql` and developers delete local databases. After release, each one needs a migration, and some (such as `auto_vacuum`) need a full `VACUUM`.
 
@@ -45,7 +45,14 @@ Several of the fixes (items 5, 6, 7, 10, 11) are cheapest **now**. The pre-relea
 **Recommendation.**
 - In `migrate()`, turn FKs off **outside** the transaction: `PRAGMA foreign_keys=OFF` → `BEGIN` → statements → `PRAGMA foreign_key_check` (throw if it returns any rows) → set `user_version` → `COMMIT` → `PRAGMA foreign_keys=ON`.
 - Strip or ignore the `PRAGMA foreign_keys` lines drizzle emits.
-- Add a test to `tests/backend/store/db.test.ts`: apply a synthetic migration that rebuilds `sessions` on a populated database, and assert that the child rows and `session_labels` survive.
+- Add a test to `tests/backend/store/connection.test.ts`: apply a synthetic migration that rebuilds `sessions` on a populated database, and assert that the child rows and `session_labels` survive.
+
+**Status: done (2026-12-13).** Notes:
+- **Runner.** `migrate()` now reads the current `foreign_keys` setting, turns it off **outside** the transaction, runs the statements, runs `PRAGMA foreign_key_check` (any row throws and rolls back, naming only the tables and the count), sets `user_version`, commits, and restores the setting in a `finally`. The restore happens on failure too, and an already-off connection stays off.
+- **drizzle pragmas.** `stripForeignKeyPragmas` removes the `PRAGMA foreign_keys=OFF/ON` lines drizzle-kit emits around a rebuild, because the runner owns that setting.
+- **Tests** (`tests/backend/store/connection.test.ts`, "foreign keys during migrations"): a drizzle-shaped rebuild of `sessions` on a populated database keeps `api_messages`, `session_tags` and the `session_labels` rating and note (confirmed to fail before the fix, with the children deleted); a migration that leaves an orphan row throws, rolls back and restores `foreign_keys`; the prior setting is kept on success and on failure; and the pragma stripping leaves other SQL alone.
+- **Docs.** `docs/architecture/Database.md` "Migrations" describes the new sequence.
+- **Not done.** Finding 8 (version from the file prefix, migration ledger) touches the same function and is still open.
 
 ### 2. Timestamps are stored verbatim but compared as text
 **Issue.** The parser passes `rec.timestamp` through unchanged (`importer/parser/index.ts:20`, `str()`). The stored columns are `api_messages.occurred_at`, `tool_events.occurred_at`, `turns.prompted_at`, `compactions.occurred_at` and `sessions.started_at`/`ended_at`. All the following rely on one exact format (`YYYY-MM-DDTHH:MM:SS.sssZ`):

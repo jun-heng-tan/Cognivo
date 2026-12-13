@@ -306,7 +306,14 @@ Versioning lives in SQLite's `PRAGMA user_version`. On every `openStore`, `migra
 
 1. Loads all `migrations/*.sql` (bundled into the build by Vite's `import.meta.glob`).
 2. Sorts by the numeric filename prefix; the 1-based position is the version.
-3. For each migration newer than `user_version`, runs it **in a transaction** (statements split on drizzle-kit's `--> statement-breakpoint` marker) and bumps `user_version`.
+3. For each migration newer than `user_version`:
+   1. Turns `foreign_keys` **off**, outside the transaction. SQLite ignores this pragma once a transaction is open, so it cannot be done inside one.
+   2. Runs the statements **in a transaction** (split on drizzle-kit's `--> statement-breakpoint` marker). The `PRAGMA foreign_keys` lines drizzle-kit wraps around a table rebuild are stripped (`stripForeignKeyPragmas`), because the runner owns that setting.
+   3. Runs `PRAGMA foreign_key_check`. Any violation throws, and the transaction rolls back.
+   4. Bumps `user_version` and commits.
+   5. Restores `foreign_keys` to what it was, on success and on failure.
+
+Foreign keys must be off because drizzle-kit changes constraints and column types by rebuilding the table (create `__new_x`, copy, `DROP TABLE x`, rename). With foreign keys on, the `DROP TABLE sessions` would fire every `ON DELETE CASCADE` and silently delete all messages, tool events, metrics and the user's labels, ratings and notes.
 
 If a migration fails, the transaction rolls back and the app shows the recovery screen (`migration_failed`) rather than run on a half-migrated database. A database whose `user_version` is greater than the newest bundled migration is refused (`newer_version`). Migrations are **forward-only**; there is no down migration.
 
@@ -326,7 +333,7 @@ After the first official release this must change: stop regenerating, and add ne
 
 ### After release: adding a migration
 
-Once real users have databases, never edit an applied migration. Add a new one with the next number (for example `0001_add_x.sql`), written or generated so it upgrades an existing database in place. Keep each migration small, and ensure it works on a database that already has data. Update `schema.ts` to match, and the drift test in `tests/backend/store/connection.test.ts` will tell you if the two disagree.
+Once real users have databases, never edit an applied migration. Add a new one with the next number (for example `0001_add_x.sql`), written or generated so it upgrades an existing database in place. Keep each migration small, and ensure it works on a database that already has data. A table rebuild is safe: the runner switches foreign keys off for you and refuses to commit if the rebuild leaves orphaned rows. `tests/backend/store/connection.test.ts` covers this with a rebuild of `sessions` on a populated database. Update `schema.ts` to match, and the drift test in `tests/backend/store/connection.test.ts` will tell you if the two disagree.
 
 ## How data gets in (the importer)
 

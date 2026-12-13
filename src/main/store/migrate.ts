@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
-// Versioned migration runner. Version lives in PRAGMA user_version. Forward-only; each migration runs in a transaction.
+// Versioned migration runner. Version lives in PRAGMA user_version. Forward-only; each migration runs in a transaction
+// with foreign keys off (so table rebuilds cannot cascade-delete) and a foreign_key_check before commit.
 import type Database from 'better-sqlite3'
 
 export interface Migration {
@@ -61,15 +62,46 @@ export function assertNotNewer(
   if (userVersion > appSchemaVersion) throw new NewerSchemaError(userVersion, appSchemaVersion)
 }
 
-/** Applies pending migrations in order. Returns the resulting version. Safe to call repeatedly. */
+/**
+ * Removes the `PRAGMA foreign_keys` lines drizzle-kit wraps around a table rebuild. Inside a transaction
+ * SQLite ignores them, so `migrate` switches foreign keys off and on itself, outside the transaction.
+ */
+export function stripForeignKeyPragmas(sql: string): string {
+  return sql.replace(/^[ \t]*PRAGMA\s+foreign_keys\s*=\s*\w+\s*;?[ \t]*$/gim, '')
+}
+
+/**
+ * Applies pending migrations in order. Returns the resulting version. Safe to call repeatedly.
+ *
+ * Foreign keys are off while a migration runs, so a table rebuild (drop and rename) cannot fire ON DELETE
+ * CASCADE on child rows. Before committing, `foreign_key_check` must find no violations. The previous
+ * setting is restored afterwards, whether the migration succeeded or not.
+ */
 export function migrate(db: Database.Database, migrations: Migration[] = loadMigrations()): number {
   assertNotNewer(db, migrations)
   for (const m of migrations) {
     if (m.version <= getVersion(db)) continue
-    db.transaction(() => {
-      for (const stmt of m.sql.split(BREAKPOINT)) if (stmt.trim()) db.exec(stmt)
-      db.pragma(`user_version = ${m.version}`)
-    })()
+    const foreignKeys = db.pragma('foreign_keys', { simple: true }) as number
+    // Outside the transaction: SQLite ignores this pragma once one is open.
+    db.pragma('foreign_keys = OFF')
+    try {
+      db.transaction(() => {
+        for (const stmt of m.sql.split(BREAKPOINT)) {
+          const sql = stripForeignKeyPragmas(stmt)
+          if (sql.trim()) db.exec(sql)
+        }
+        const broken = db.pragma('foreign_key_check') as { table: string }[]
+        if (broken.length > 0) {
+          const tables = [...new Set(broken.map((r) => r.table))].join(', ')
+          throw new Error(
+            `Migration ${m.name} left ${broken.length} foreign key violation(s) in: ${tables}`
+          )
+        }
+        db.pragma(`user_version = ${m.version}`)
+      })()
+    } finally {
+      db.pragma(`foreign_keys = ${foreignKeys ? 'ON' : 'OFF'}`)
+    }
   }
   return getVersion(db)
 }
