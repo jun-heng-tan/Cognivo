@@ -4,8 +4,16 @@ import { closeSync, openSync, readdirSync, readFileSync, readSync, statSync } fr
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type Database from 'better-sqlite3'
-import { isDriftReason, isTestedVersion, parseAgentMeta, parseLine } from './parser'
-import { cutoffFor, deleteSessions } from '@main/domains/retention'
+import {
+  MAX_AGENT_META_BYTES,
+  agentMetaPath,
+  isDriftReason,
+  isTestedVersion,
+  parseAgentMeta,
+  parseLine
+} from './parser'
+import { cutoffFor } from '@main/common/retention-cutoff'
+import { deleteSessions } from '@main/store/repositories/session-delete'
 import { transactional } from '@main/store/transaction'
 import { createImportWriter } from '@main/store/repositories/import-writer'
 import type { AgentMeta, CostStateRecord, FileKind, ParseContext, ParsedRecord } from './parser'
@@ -67,11 +75,6 @@ export interface ImportSummary {
 }
 
 const ERROR_CAP = 100
-export const MAX_AGENT_META_BYTES = 256 * 1024
-
-/** agent-<id>.jsonl → agent-<id>.meta.json in the same folder. */
-export const agentMetaPath = (historyPath: string): string =>
-  `${historyPath.slice(0, -'.jsonl'.length)}.meta.json`
 
 export const TOUCHED_SESSIONS_CAP = 5000
 

@@ -9,9 +9,9 @@ import type {
 } from '@shared/ipc-contract'
 import { parseInput } from '@shared/parse-input'
 import type { SettingsStore } from '@main/domains/settings/settings-store'
-import { clearTranscripts } from '@main/domains/transcript/cache'
 import { getStoredDataSummary } from '@main/store/repositories/stored-data-summary'
-import { applyRetention, cutoffFor, previewRetention } from './index'
+import { cutoffFor } from '@main/common/retention-cutoff'
+import { applyRetention, previewRetention } from './index'
 
 export interface RetentionDeps {
   settings: SettingsStore
@@ -24,6 +24,8 @@ export interface RetentionDeps {
   /** Write connection, used for the delete. */
   db: Database.Database
   now?: () => number
+  /** Called after a save settles: held transcript text may belong to sessions retention removed. */
+  onDataRemoved: () => void
 }
 
 /** Nothing here returns paths or titles. */
@@ -83,7 +85,7 @@ export async function saveRetentionChange(
   d: RetentionDeps
 ): Promise<RetentionSaveResult> {
   const result = await applyRetentionChange(input, d)
-  clearTranscripts()
+  d.onDataRemoved()
   return result
 }
 

@@ -5,11 +5,11 @@ import type Database from 'better-sqlite3'
 import { labelUpdateSchema } from '@shared/contract/labels.schema'
 import type { LabelUpdate } from '@shared/ipc-contract'
 import { parseInput } from '@shared/parse-input'
-import { projectName } from '@main/domains/projects/name'
+import { projectName } from '@main/common/project-name'
 import {
-  deleteUnusedNames,
   ID_OF as STORE_ID_OF,
   idForName,
+  pruneUnusedNames,
   type NameTable as StoreNameTable
 } from '@main/store/repositories/labels'
 import {
@@ -51,16 +51,7 @@ export function ensureDefaultLabels(db: Database.Database): number {
  * Deletes projects, tasks, tags and task types that no session uses, except names the user
  * added in Labels (kept = 1, plan D15). Returns the number removed.
  */
-export function pruneUnusedLabels(db: Database.Database): number {
-  return inTransaction(
-    db,
-    () =>
-      deleteUnusedNames(db, 'projects') +
-      deleteUnusedNames(db, 'tasks') +
-      deleteUnusedNames(db, 'tags') +
-      deleteUnusedNames(db, 'task_types')
-  )
-}
+export const pruneUnusedLabels = (db: Database.Database): number => pruneUnusedNames(db)
 
 /** Default labels, then pruning. Run after every import and retention pass. */
 export function syncLabels(db: Database.Database): { created: number; pruned: number } {

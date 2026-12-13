@@ -8,6 +8,7 @@ import {
   revokeConsent
 } from '@main/domains/settings/consent'
 import type { SettingsStore } from '@main/domains/settings/settings-store'
+import { clearTranscripts } from '@main/domains/transcript/cache'
 import type { Handle } from './guard'
 
 /** Reading consent is allowed in every boot state, recovery included. */
@@ -39,7 +40,7 @@ export function registerConsentHandlers(
   handle(
     IPC_CHANNELS.consentRevoke,
     { db: false, after: (state) => log.info('consent.revoke', { status: code(state.status) }) },
-    () => revokeConsent(settings, runner)
+    () => revokeConsent(settings, runner, clearTranscripts)
   )
   handle(IPC_CHANNELS.appQuit, { db: false }, () => quitBeforeConsent(settings, quit))
 }

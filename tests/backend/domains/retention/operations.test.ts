@@ -27,6 +27,7 @@ let settings: SettingsStore
 let state: 'idle' | 'running'
 let deps: RetentionDeps
 const shutdown = vi.fn(async () => {})
+const onDataRemoved = vi.fn()
 
 function session(id: string, daysAgo: number): void {
   db.prepare(
@@ -43,13 +44,15 @@ beforeEach(() => {
   settings = createSettingsStore(join(dir, 'settings.json'))
   state = 'idle'
   shutdown.mockReset()
+  onDataRemoved.mockReset()
   shutdown.mockImplementation(async () => {})
   deps = {
     settings,
     runner: { status: () => ({ state }) as never, shutdown },
     readDb: db,
     db,
-    now: () => NOW
+    now: () => NOW,
+    onDataRemoved
   }
   session('old', 100)
   session('mid', 40)
@@ -193,6 +196,17 @@ describe('retention:save', () => {
     settings.setRetention({ days: 30 })
     await saveRetentionChange({ days: 'bad' }, deps)
     expect(settings.getSourcesChangedSinceSync()).toBe(false)
+  })
+  it('drops held transcript text after every settled save, refused or not', async () => {
+    await saveRetentionChange({ days: 'bad' }, deps)
+    expect(onDataRemoved).toHaveBeenCalledTimes(1)
+    await saveRetentionChange({ days: 30, confirm: 'DELETE' }, deps)
+    expect(onDataRemoved).toHaveBeenCalledTimes(2)
+  })
+  it('does not drop it when the save throws', async () => {
+    shutdown.mockRejectedValueOnce(new Error('boom'))
+    await expect(saveRetentionChange({ days: 30, confirm: 'DELETE' }, deps)).rejects.toThrow('boom')
+    expect(onDataRemoved).not.toHaveBeenCalled()
   })
   it('same is a no-op', async () => {
     expect(await saveRetentionChange({ days: null }, deps)).toEqual({

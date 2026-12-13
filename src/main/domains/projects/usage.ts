@@ -2,7 +2,7 @@
 // A project is the session's Project label; a session with no labels row yet is named after its
 // folder (as in Sessions). Names merge ignoring case and keep the label's spelling.
 import type Database from 'better-sqlite3'
-import { costReason } from '@main/domains/dashboard/range'
+import { costReason } from '@main/common/cost-reason'
 import {
   projectCatalog,
   projectUsage,
@@ -11,7 +11,7 @@ import {
 } from '@main/store/repositories/projects'
 import { unlabelledCwds } from '@main/store/repositories/session-list'
 import type { NullReason, ProjectChange, ProjectCost, ProjectKind } from '@shared/ipc-contract'
-import { UNKNOWN_PROJECT, projectName } from './name'
+import { UNKNOWN_PROJECT, projectName } from '@main/common/project-name'
 
 /** The project a row belongs to: its label, else its folder name. */
 export const nameOf = (r: ProjectKeyRow): string => r.project ?? projectName(r.cwd)

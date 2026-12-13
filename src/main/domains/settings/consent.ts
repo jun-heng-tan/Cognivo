@@ -1,5 +1,4 @@
 import type { ConsentState } from '@shared/ipc-contract'
-import { clearTranscripts } from '@main/domains/transcript/cache'
 import type { SettingsStore } from './settings-store'
 
 /** True while consent is granted. */
@@ -33,14 +32,15 @@ export function quitBeforeConsent(settings: SettingsStore, quit: () => void): { 
 
 /**
  * Cancels a running sync and flips consent; stored data is not deleted. Message text held in
- * memory must not outlive the consent, so the transcript cache is dropped too.
+ * memory must not outlive the consent, so `onDataRemoved` drops the transcript cache.
  */
 export function revokeConsent(
   settings: SettingsStore,
-  runner: { cancel: () => void }
+  runner: { cancel: () => void },
+  onDataRemoved: () => void
 ): ConsentState {
   const state = settings.revokeConsent()
   runner.cancel()
-  clearTranscripts()
+  onDataRemoved()
   return { ...state }
 }

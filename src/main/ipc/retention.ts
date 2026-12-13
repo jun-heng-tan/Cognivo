@@ -8,11 +8,12 @@ import {
   summarizeStoredData,
   type RetentionDeps
 } from '@main/domains/retention/operations'
+import { clearTranscripts } from '@main/domains/transcript/cache'
 import type { Handle } from './guard'
 
 export function registerRetentionHandlers(
   handle: Handle,
-  deps: RetentionDeps & { dbPath: string },
+  deps: Omit<RetentionDeps, 'onDataRemoved'> & { dbPath: string },
   log: ScopedLogger
 ): void {
   handle(IPC_CHANNELS.dataSummary, { db: true }, () =>
@@ -34,6 +35,6 @@ export function registerRetentionHandlers(
             : { ok: false, code: code(result.code) }
         )
     },
-    (input: unknown) => saveRetentionChange(input, deps)
+    (input: unknown) => saveRetentionChange(input, { ...deps, onDataRemoved: clearTranscripts })
   )
 }

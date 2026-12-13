@@ -5,20 +5,11 @@ import type Database from 'better-sqlite3'
 import { constants } from 'node:fs'
 import { open, realpath } from 'node:fs/promises'
 import type { FileHandle } from 'node:fs/promises'
-import { basename, sep } from 'node:path'
+import { basename } from 'node:path'
+import { inside, resolveRoots } from '@main/common/source-roots'
 import type { TranscriptMissingReason } from '@shared/ipc-contract'
 import { sessionSourcePath } from '@main/store/repositories/sessions'
 import { subagentSourcePaths } from '@main/store/repositories/source-files'
-
-export const inside = (path: string, root: string): boolean =>
-  path.startsWith(root.endsWith(sep) ? root : root + sep)
-
-/** The source folders with symlinks resolved; a folder that cannot be resolved is dropped. */
-export async function resolveRoots(sourceRoots: string[]): Promise<string[]> {
-  return (await Promise.all(sourceRoots.map((r) => realpath(r).catch(() => null)))).filter(
-    (r): r is string => r !== null
-  )
-}
 
 export type Located =
   | { ok: true; handle: FileHandle; path: string; size: number; mtimeMs: number }

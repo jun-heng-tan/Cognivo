@@ -59,7 +59,7 @@ Because the whole session is rewritten, an active session that has run for five 
 
 ## 5. Where it is used
 
-`src/main/domains/dashboard/dashboard.ts` (with `dashboard/range.ts`) reads `usage_rollup` for:
+`src/main/domains/dashboard/dashboard.ts` (with `period/range.ts`) reads `usage_rollup` for:
 
 - the first-activity date (`MIN(hour_start)`)
 - the cost-over-time series (`SUM(cost_micro_usd)` by hour)
@@ -93,7 +93,7 @@ The renderer never calculates money from it; it only formats micro-dollars.
 | `src/analysis-engine/reprice.ts` | Rebuilds a session's rollup after repricing. |
 | `src/main/worker/import-worker.ts` | Calls `recomputeStale` after import and for the repair pass. |
 | `src/main/domains/dashboard/dashboard.ts` | Reads the table for the dashboard. |
-| `src/main/domains/dashboard/range.ts` | Range bounds, buckets, cost reasons and the previous period. |
+| `src/main/domains/period/range.ts` | Range bounds, buckets and the previous period. `costReason` is in `src/main/common/cost-reason.ts`. |
 | `src/main/store/repositories/projects.ts` | Per-project rollup queries (by Project label). |
 | `src/main/domains/projects/usage.ts` | `usageByProject`, shared by the Overview and the Projects list. |
 | `src/shared/model-id.ts` | `normalizeModelId` used for `model_key`. |

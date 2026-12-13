@@ -2,7 +2,7 @@
 
 Where every folder is, what it is for, and where a new file goes. For how the parts work together, read [Architecture.md](Architecture.md). For the database, read [Database.md](Database.md).
 
-Last updated after the `src/main` layout move (finding 10 of `docs/review/Architecture_Review_2026-12-10.md`) and the Projects feature (2026-12-12).
+Last updated after the `src/main` layout move (finding 10 of `docs/review/Architecture_Review_2026-12-10.md`), the Projects feature (2026-12-12) and the removal of sideways coupling between domains (finding 4, 2026-12-13).
 
 ## The repository at a glance
 
@@ -29,8 +29,9 @@ The top level of `src/main` is organised by **layer**. Inside a layer, files are
 
 ```
 app  ->  ipc  ->  domains  ->  store
-          \                      ^
-           \-> worker -----------/
+          \           |           ^
+           \          v           |
+            \-> worker --> common (pure helpers, imported by any layer)
 ```
 
 ```
@@ -44,10 +45,12 @@ src/main/
     index.ts           `createHandle` (sender check, parse, reset guard) and `registerIpc`: a list of registrar calls (the only file that may import electron here)
     guard.ts           The `Handle` type, `withDb`, `parseInput` / `parseOrThrow`
     <group>.ts         One registrar per channel group (`registerSessionsHandlers`, `registerPricingHandlers`, ...): parse, call a domain, return
+  common/              Pure helpers shared by several domains (no DB, no electron, no other main layer): time.ts (time zones, calendar days), cost-reason.ts (`costReason`, `iso`), project-name.ts, retention-cutoff.ts (`cutoffFor`), source-roots.ts (`inside`, `resolveRoots`)
   domains/             Business logic. No electron, no ipc/app/worker imports.
-    dashboard/         Read-only queries behind the Overview; range.ts (ranges, buckets, previous period) is shared
+    dashboard/         Read-only queries behind the Overview
     importer/          Finds history files and imports them in batches
       parser/          The only code that knows the Claude Code file format
+    period/            Range bounds, buckets, previous period and `parseDashboardRequest`: shared by dashboard and projects
     pricing/           Bundled price list plus custom prices from settings
     projects/          Projects list, detail and CSV export (read-only figures)
     retention/         Session-level retention: cutoff, preview, delete pass
@@ -77,10 +80,27 @@ src/main/
 | --- | --- | --- |
 | `app/` | everything in `main/`, `electron` | - |
 | `ipc/` | `domains/`, `worker/` types, `app/` types, `ipc/guard` | `electron` (except `ipc/index.ts`), other `ipc/*` files, `store/repositories/` |
-| `domains/` | other domains, `store/`, `@engine`, `@shared` | `electron`, `ipc/`, `app/`, `worker/` |
+| `domains/` | `store/`, `common/`, `@engine`, `@shared`, and the few domains each folder is listed to use (see below) | `electron`, `ipc/`, `app/`, `worker/`, and the sideways edges below |
+| `common/` | `@shared`, Node built-ins | `electron`, `store/`, `domains/`, `ipc/`, `app/`, `worker/` |
 | `store/` | `logging/`, `@shared`, `better-sqlite3`, `drizzle-orm` | domains, ipc |
 | `worker/` | `domains/`, `store/`, `@engine` | `electron` |
 | SQL calls (`prepare`, `transaction`, `exec`) | allowed in `store/` | elsewhere in `main/` and `analysis-engine/` (the 5 analysis-engine files that still hold SQL are exempt until finding 6) |
+
+### Dependencies between domains (finding 4)
+
+A domain may import only the domains below it in this table, plus `store/` and `common/`. `settings` and `pricing` are leaves that any domain may use for `SettingsStore`, `granted` and the price list. `eslint.config.js` (`sidewaysForbidden`) fails on any other edge, so a new shared helper goes in `common/` (pure) or `period/` (reads the database), not into a neighbour's folder.
+
+| Domain | Imports from |
+| --- | --- |
+| `dashboard` | `period`, `projects/usage`, `pricing`, `settings` |
+| `projects` | `period`, `sessions/figures`, `settings` |
+| `period` | nothing (`common`, `store` only) |
+| `sessions` | `importer/parser`, `settings` |
+| `transcript` | `sessions`, `importer/parser`, `settings` |
+| `importer` | `parser` (its own), `store` only |
+| `retention`, `sources`, `pricing`, `diagnostics` | `settings`; `pricing` also reads the `RunnerStatus` type from `importer/status` |
+
+Two things the domains no longer do: `importer` does not call `retention` (the inline delete uses `store/repositories/session-delete.ts`), and `settings` and `retention` do not import the transcript cache (the IPC registrar passes `clearTranscripts` in as `onDataRemoved`). The worker still sequences import, retention and labels; that is its job (finding 15 will make it a pipeline).
 
 ## Other `src` folders
 
@@ -126,6 +146,7 @@ Tests mirror `src/`. Find a module's tests by following the same path.
 tests/
   backend/             Vitest (node). Mirrors src/main and src/analysis-engine.
     app/               src/main/app
+    common/            src/main/common
     domains/<domain>/  src/main/domains/<domain>   (fixture.ts helpers sit beside the tests)
     ipc/               src/main/ipc (register.test.ts: every channel is trusted and guarded)
     store/             src/main/store (repositories/ for store/repositories)
@@ -163,6 +184,7 @@ docs/
 | An IPC channel | Logic in `src/main/domains/<domain>/`; registrar in `src/main/ipc/<group>.ts` (called from `registerIpc` in `ipc/index.ts`); contract in `src/shared/contract/<domain>.ts` |
 | Business logic for an existing feature | `src/main/domains/<domain>/` |
 | A new domain | `src/main/domains/<name>/` (one folder, 1 to 10 files), tests in `tests/backend/domains/<name>/` |
+| A pure helper that two or more domains need | `src/main/common/` (no DB, no electron). Range logic that reads the database goes in `domains/period/`. |
 | A SQL query | `src/main/store/repositories/` (all SQL in `main/`; transactions via `store/transaction.ts`) |
 | A table or column | `src/main/store/schema.ts`, then `npm run db:generate` |
 | App start, window or shutdown code | `src/main/app/` |
@@ -177,5 +199,4 @@ docs/
 
 - SQL still lives in 5 analysis-engine files (`price-messages`, `recompute-stale`, `reprice`, `session-metrics`, `usage-rollup`); they move behind `store/repositories/` with finding 6.
 - Domains have no `index.ts` public API yet (finding 10's convention); cross-domain imports reach into files.
-- `domains/sessions` and `domains/projects` import helpers from `domains/dashboard` (`range.ts`, `time.ts`, `parseDashboardRequest`) (finding 4).
 - About 135 files still import `@shared/ipc-contract` (the barrel) rather than `@shared/contract`; migrating them is optional and can be done gradually.

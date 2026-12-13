@@ -198,12 +198,12 @@ Project-level figures that are not per session (error rate, cost per active hour
 | `src/main/store/repositories/api-messages.ts` (`responsesOfSessions`), `activity.ts` (`toolEventsOfSessions`, `subagentRunsOfSessions`, `toolErrorCounts` with session ids), `labels.ts` (`taskTypeNamesFor`, `tagNamesFor`) | Batched detail reads. |
 | `src/analysis-engine/usage-rollup.ts` (`hourOf`), `skill-attribution.ts` | Rollup hour rule; skill attribution. |
 | `src/main/store/repositories/sessions.ts` (`anySessions`), `session-list.ts` (`unlabelledCwds`) | Empty state and folder fallbacks. |
-| `src/main/domains/projects/name.ts` | `projectName`, `UNKNOWN_PROJECT`. |
+| `src/main/common/project-name.ts` | `projectName`, `UNKNOWN_PROJECT` (was `domains/projects/name.ts`; moved by finding 4). |
 | `src/main/domains/projects/usage.ts` | `nameOf`, `foldByName`, `addNullable`, `emptyTotals`, `addUsage`, `usageByProject` (shared with the Overview), `costOf`, `changeOf`, `tokensOf`, `isPartial`, `projectIndex`, `noteProject`, `kindOf`. |
 | `src/main/domains/projects/list.ts` | `parseProjectListRequest`, `listProjects`, `getProjectList`. |
 | `src/main/domains/projects/detail.ts` | `parseProjectDetailRequest`, `projectDetail`, `getProjectDetail`, and the pure figures (`cacheHitRate`, `unitCost`, `breakdown`, `topSessions`). |
-| `src/main/domains/dashboard/range.ts` | `resolveBounds`, `rangeInfo`, `previousPeriod`, `costReason`, buckets. |
-| `src/main/domains/dashboard/dashboard.ts`, `time.ts` | `parseDashboardRequest` (range rules) and the Overview's `byProject` (through `usageByProject`); `localYmd`, `ymdKey`, `defaultTimeZone`. |
+| `src/main/domains/period/range.ts` | `resolveBounds`, `rangeInfo`, `previousPeriod`, buckets. `costReason` and `iso` are in `src/main/common/cost-reason.ts`. |
+| `src/main/domains/period/request.ts`, `src/main/domains/dashboard/dashboard.ts`, `src/main/common/time.ts` | `parseDashboardRequest` (range rules); the Overview's `byProject` (through `usageByProject`); `localYmd`, `ymdKey`, `defaultTimeZone`. |
 | `src/main/domains/projects/csv.ts` | CSV columns, formats, quoting, injection guard, `listCsv`, `detailCsv` (pure). |
 | `src/main/domains/projects/export.ts` | `parseProjectExportRequest`, `exportFileName`, `exportProjects` (consent, figures, dialog, write). |
 | `src/main/ipc/projects.ts` | `registerProjectsHandlers` (list, detail, export). |
@@ -233,7 +233,7 @@ Project-level figures that are not per session (error rate, cost per active hour
 | `tests/backend/store/repositories/activity.test.ts` | Batched readers (40 000 ids), `toolErrorCounts` with session ids. |
 | `tests/perf/project-detail.perf.ts` | Detail timing on 2 000 sessions (perf config). |
 | `tests/backend/domains/projects/list.test.ts` | Previous period per preset and custom, hidden-change reasons, partial and missing cost, dashes, kinds, case merge, active days across DST and in Kolkata, tokens, rating, equality with the Overview (cost per project, sessions and tokens add up to its totals), sort, empty state, consent gate and validation. |
-| `tests/backend/domains/dashboard/range.test.ts` | `previousPeriod` bounds. |
+| `tests/backend/domains/period/range.test.ts` | `previousPeriod` bounds. |
 | `tests/backend/domains/dashboard/dashboard.test.ts` | Overview spend by project by label. |
 | `tests/backend/ipc/register.test.ts`, `tests/shared/contract*.test.ts` | Registration, trust, reset guard, channel count, schema and type agreement. |
 | `tests/frontend/features/projects/Projects.test.tsx` | Fetch and range, consent gate, default and every-column sort, search, badges, dashes, partial and missing cost, change and reasons, rating, empty states, errors, refetch after sync, open and Back. |
@@ -256,7 +256,7 @@ Project-level figures that are not per session (error rate, cost per active hour
 ## 8. Interactions with other features
 
 - **Overview.** One shared range and `PeriodControl`: changing it on either page changes both. Spend by project and the list both use `usageByProject`, so a project's cost is the same on both. The Overview's headline Projects count equals the list's rows with usage.
-- **Sessions.** A breakdown row sets every Sessions filter (project, value, range days; start-date rule) and opens the list. A session row opens that session. `projectName` lives in `domains/projects/name.ts` and Sessions imports it. Titles follow the Sessions rule (the user's, else Claude Code's `ai-title`).
+- **Sessions.** A breakdown row sets every Sessions filter (project, value, range days; start-date rule) and opens the list. A session row opens that session. `projectName` lives in `main/common/project-name.ts` and Sessions imports it. Titles follow the Sessions rule (the user's, else Claude Code's `ai-title`).
 - **Settings → Labels.** A rename or delete makes the old name `not_found`; the open detail shows "This project no longer exists" on its next fetch (sync, range change, Try again, or returning to the page). A kept label with no sessions is an Unused row.
 - **Sync.** The list and the detail refetch when `refreshKey` changes.
 - **Consent.** Every channel answers `no_consent` before parsing its input; the page requests nothing before consent.
@@ -329,7 +329,7 @@ Decisions taken while building, where the spec and plan were silent or a detail 
 | OD10 | 1 | Rating "n of m": m = sessions with usage in the range. | Matches the Sessions column. |
 | OD11 | 1 | A custom range's previous period across a DST change is equal length in ms, not whole local days. | Spec §2 defines it by length. |
 | OD12 | 1 | `projectHours` (one row per project × hour) accepted without a perf case for now. | Revisit if the list exceeds ~200 ms. |
-| OD13 | 1 | Helpers move to `dashboard/range.ts`; `projectName` moves to `domains/projects/name.ts`. | Avoids projects ↔ dashboard import cycle. |
+| OD13 | 1 | Helpers move to `dashboard/range.ts`; `projectName` moves to `domains/projects/name.ts`. | Avoids projects ↔ dashboard import cycle. **Superseded by finding 4:** the range helpers are now in `domains/period/`, and the pure helpers (`projectName`, time, `costReason`) are in `main/common/`; the cycle between `dashboard` and `projects` is gone. |
 | OD14 | 2 | No Export button until Phase 5 (rather than a disabled one). | Avoid a dead control. |
 | OD15 | 2 | New shared focusable `Tooltip` (extracted from `CertaintyMark`) for change reason, rating "n of m" and partial reason; badges use native `title`. | Keyboard-accessible tooltips; one look. |
 | OD16 | 2 | ▲/▼ change arrows in ink colour, not red/green; `conventions.md` §9 gets an exception for these arrows. | Green/amber/red are reserved for health/status; arrow + text means colour isn't the only signal. |

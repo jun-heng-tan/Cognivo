@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type Database from 'better-sqlite3'
-import { previousPeriod, resolveBounds } from '../../../../src/main/domains/dashboard/range'
+import { previousPeriod, resolveBounds } from '../../../../src/main/domains/period/range'
 import type { DashboardSelection } from '../../../../src/shared/ipc-contract'
 
 const LA = 'America/Los_Angeles'

@@ -13,6 +13,7 @@ import type {
 
 export * from './types'
 export * from './classify'
+export * from './agent-meta'
 
 type Obj = Record<string, unknown>
 

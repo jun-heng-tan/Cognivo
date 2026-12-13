@@ -5,10 +5,13 @@ import type Database from 'better-sqlite3'
 import { constants } from 'node:fs'
 import { open, realpath } from 'node:fs/promises'
 import { basename } from 'node:path'
-import { agentMetaPath, MAX_AGENT_META_BYTES } from '@main/domains/importer/import'
-import { parseAgentDescription } from '@main/domains/importer/parser'
+import {
+  MAX_AGENT_META_BYTES,
+  agentMetaPath,
+  parseAgentDescription
+} from '@main/domains/importer/parser'
 import { subagentSourcePaths } from '@main/store/repositories/source-files'
-import { inside, resolveRoots } from '@main/domains/transcript/locate'
+import { inside, resolveRoots } from '@main/common/source-roots'
 
 const MAX_DESCRIPTION = 300
 

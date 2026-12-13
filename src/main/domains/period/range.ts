@@ -1,8 +1,9 @@
-// Range resolution shared by the Overview and Projects: bounds, buckets and cost reasons.
+// Range resolution shared by the Overview and Projects: bounds and buckets.
 // Pure apart from the first-rollup-hour read. Money is integer micro-dollars; NULL means "not available".
 import type Database from 'better-sqlite3'
 import { firstRollupHour } from '@main/store/repositories/rollups'
-import type { DashboardRangeInfo, DashboardSelection, NullReason } from '@shared/ipc-contract'
+import type { DashboardRangeInfo, DashboardSelection } from '@shared/ipc-contract'
+import { iso } from '@main/common/cost-reason'
 import {
   HOUR_MS,
   addDays,
@@ -13,28 +14,9 @@ import {
   weekStart,
   ymdKey,
   type Ymd
-} from './time'
+} from '@main/common/time'
 
 export const MAX_DAILY_SPAN_DAYS = 120
-
-export const iso = (ms: number): string => new Date(ms).toISOString()
-
-/**
- * Why a summed cost is null: no rollup rows, an unpriced model, missing token counts, or rows not
- * priced at all (the price list did not load). Undefined when the cost has a value.
- */
-export function costReason(r: {
-  n: number
-  cost: number | null
-  unpriced: number
-  incomplete: number
-}): NullReason | undefined {
-  if (r.cost !== null) return undefined
-  if (r.n === 0) return 'no_usage'
-  if (r.unpriced > 0) return 'unpriced'
-  if (r.incomplete > 0) return 'incomplete'
-  return 'pricing_unavailable'
-}
 
 export interface Bounds {
   fromMs: number | null

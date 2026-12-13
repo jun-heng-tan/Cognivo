@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type Database from 'better-sqlite3'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { applyRetention, cutoffFor, previewRetention } from '../../../../src/main/domains/retention'
+import { cutoffFor } from '../../../../src/main/common/retention-cutoff'
+import { applyRetention, previewRetention } from '../../../../src/main/domains/retention'
 import { openStore } from '../../../../src/main/store/connection'
 import {
   ensureDefaultLabels,
@@ -47,16 +48,6 @@ beforeEach(() => {
 afterEach(() => {
   db.close()
   rmSync(dir, { recursive: true, force: true })
-})
-
-describe('cutoffFor', () => {
-  it('is null for Forever and now minus days otherwise', () => {
-    expect(cutoffFor(null, 0)).toBeNull()
-    const now = Date.parse('2026-11-15T00:00:00.000Z')
-    const c = cutoffFor(30, now)!
-    expect(c.ms).toBe(now - 30 * 86400000)
-    expect(c.iso).toBe('2026-10-16T00:00:00.000Z')
-  })
 })
 
 describe('applyRetention', () => {

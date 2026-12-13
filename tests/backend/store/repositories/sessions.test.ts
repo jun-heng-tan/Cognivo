@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type Database from 'better-sqlite3'
 import { openStore } from '../../../../src/main/store/connection'
-import { deleteSessions } from '../../../../src/main/domains/retention'
+import { deleteSessions } from '../../../../src/main/store/repositories/session-delete'
 import {
   countExpiredSessions,
   expiredSessionIds,

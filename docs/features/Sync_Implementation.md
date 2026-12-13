@@ -209,9 +209,9 @@ An exception while importing a file counts `filesFailed`, calls `onFileFailed` (
 
 ### 7.4 Retention cutoff during import
 
-- The worker passes `retentionDays` (snapshot at start); `cutoffFor(days, t0)` gives the cutoff, `null` for Forever.
+- The worker passes `retentionDays` (snapshot at start); `cutoffFor(days, t0)` (`main/common/retention-cutoff.ts`) gives the cutoff, `null` for Forever.
 - A file whose mtime is before the cutoff is not read, gets no `source_files` row, and counts as `filesExcluded`. Because it has no row, a later longer retention re-imports it if it is still on disk (unit test "skips an old-mtime file: no source_files row, counted as excluded").
-- A file that is recent but whose session's last activity (`ended_at`, else `started_at`) is before the cutoff has its session deleted right after import (`deleteSessions`), and the session is removed from the "sessions" count.
+- A file that is recent but whose session's last activity (`ended_at`, else `started_at`) is before the cutoff has its session deleted right after import (`deleteSessions`, in `store/repositories/session-delete.ts`; the importer does not import `retention`), and the session is removed from the "sessions" count.
 - After the import the worker also calls `applyRetention(db, cutoff.iso)` and logs `retention.applied` with `sessions_deleted` and `file_rows_deleted`.
 - Retention rules themselves are in [Retention_Implementation.md](Retention_Implementation.md).
 

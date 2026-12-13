@@ -279,6 +279,8 @@ Do not send huge payloads or class instances over IPC; arguments are copied with
 - `src/analysis-engine/` cannot import Electron, Node built-ins, `main/` or the renderer. It may import types from `better-sqlite3`, but not the module itself.
 - Only `main/app/index.ts`, `main/ipc/index.ts` and `main/logging/main-logger.ts` may import `electron`.
 - `main/domains/` is logic only: it cannot import `electron`, `main/ipc/`, `main/app/` or `main/worker/`.
+- Domains do not import each other sideways. Each folder has a list of domains it must not import (`sidewaysForbidden` in `eslint.config.js`): for example `sessions` cannot import `dashboard`, `projects` or `transcript`, `importer` cannot import `retention`, and `settings` cannot import `transcript`. Shared pure helpers go in `main/common/`; shared range logic that reads the database goes in `main/domains/period/`. The allowed edges are listed in [Directory_Structure.md](Directory_Structure.md).
+- `main/common/` holds pure helpers only: it cannot import `electron`, `main/store/`, `main/domains/`, `main/ipc/`, `main/app/` or `main/worker/`.
 - `main/ipc/` cannot import `main/store/repositories/`; it calls a domain. No file is exempt.
 - Files in `main/ipc/` cannot import each other. Shared handler helpers and the `Handle` type go in `ipc/guard.ts`. `ipc/index.ts` is the only file that composes them, and the only one that calls `ipcMain.handle`.
 - SQL (`prepare`, `transaction`, or `exec` with a string) belongs in `main/store/`. Only the 5 analysis-engine files listed in `eslint.config.js` (`sqlOutsideStore`) are still exempt, until finding 6 moves their queries behind `store/repositories/`.

@@ -166,7 +166,7 @@ erDiagram
 | `session_metrics` (+cols) | Derived | `health_group`/`health_reason` (existing), `ended_on_error`, `last_verification`, `committed`, efficiency figures, `max_context_pressure` | 6 |
 
 Rules:
-- **Pruning unused names.** `pruneUnusedLabels(db)` deletes projects, tasks, tags and task types that no session uses, except rows with `kept = 1` (added in Labels, D15). It runs in the same transaction as every label mutation, after retention, and after import.
+- **Pruning unused names.** `pruneUnusedLabels(db)` deletes projects, tasks, tags and task types that no session uses, except rows with `kept = 1` (added in Labels, D15). It delegates to `pruneUnusedNames` in `store/repositories/labels.ts` (finding 4), which retention calls directly. It runs in the same transaction as every label mutation, after retention, and after import.
 - **Default project on import.** After each import, `INSERT OR IGNORE` a `session_labels` row with the project found or created by the folder name (D1, D12). A later sync never updates an existing row.
 - **Not available.** NULL plus a reason column, never 0. Sort NULLs last (spec §11.3).
 - **No new columns for call and tool costs.** The Calls view, the Tools table and Spent on errors are computed on read from `tool_events` (outcome, tool name, `message_id`), `api_messages` (cost, time) and `subagent_runs`, like the Skills table (Phase 4). `tool_events_message_id_idx` already covers the join. If a call's own time is not stored, the response's time is used.

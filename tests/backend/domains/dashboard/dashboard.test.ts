@@ -3,12 +3,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type Database from 'better-sqlite3'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import {
-  getDashboard,
-  getDashboardData,
-  parseDashboardRequest
-} from '../../../../src/main/domains/dashboard/dashboard'
-import { projectName } from '../../../../src/main/domains/projects/name'
+import { getDashboard, getDashboardData } from '../../../../src/main/domains/dashboard/dashboard'
+import { parseDashboardRequest } from '../../../../src/main/domains/period/request'
+import { projectName } from '../../../../src/main/common/project-name'
 import type {
   ConsentState,
   DashboardRangeId,

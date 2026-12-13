@@ -1,4 +1,5 @@
 import type Database from 'better-sqlite3'
+import { inTransaction } from '../transaction'
 
 /** The label name tables. Identifiers are mapped here so domains never pass raw table names. */
 export type NameTable = 'projects' | 'tasks' | 'tags' | 'task_types'
@@ -175,3 +176,14 @@ const UNUSED_NAMES_SQL: Record<NameTable, string> = {
 /** Deletes the names of one table that no session uses and the user did not add (kept = 0). Returns the count. */
 export const deleteUnusedNames = (db: Database.Database, table: NameTable): number =>
   db.prepare(UNUSED_NAMES_SQL[table]).run().changes
+
+/** Deletes every name no session uses (and the user did not add) from the four name tables, in one transaction. */
+export const pruneUnusedNames = (db: Database.Database): number =>
+  inTransaction(
+    db,
+    () =>
+      deleteUnusedNames(db, 'projects') +
+      deleteUnusedNames(db, 'tasks') +
+      deleteUnusedNames(db, 'tags') +
+      deleteUnusedNames(db, 'task_types')
+  )

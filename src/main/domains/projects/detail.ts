@@ -26,17 +26,17 @@ import type {
   ProjectUnitCost
 } from '@shared/ipc-contract'
 import { parseInput } from '@shared/parse-input'
-import { parseDashboardRequest } from '@main/domains/dashboard/dashboard'
+import { parseDashboardRequest } from '@main/domains/period/request'
 import {
   bucketKeys,
   buildBuckets,
-  iso,
   previousPeriod,
   rangeInfo,
   resolveBounds,
   type Bounds
-} from '@main/domains/dashboard/range'
-import { HOUR_MS, defaultTimeZone, localYmd, ymdKey } from '@main/domains/dashboard/time'
+} from '@main/domains/period/range'
+import { iso } from '@main/common/cost-reason'
+import { HOUR_MS, defaultTimeZone, localYmd, ymdKey } from '@main/common/time'
 import { costFigure, distinct, group, type Response } from '@main/domains/sessions/figures'
 import { granted } from '@main/domains/settings/consent'
 import type { SettingsStore } from '@main/domains/settings/settings-store'
