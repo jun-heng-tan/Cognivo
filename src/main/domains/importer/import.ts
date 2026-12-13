@@ -157,6 +157,33 @@ interface SessionAgg {
   last: string | null
 }
 
+/** One batch's counts. Merged into the run summary only after the batch's transaction commits. */
+interface BatchCounts {
+  recordsParsed: number
+  errorLineCount: number
+  errors: ImportErrorEntry[]
+  linesSkipped: Record<string, number>
+  turnDurationsUnlinked: number
+  sessions: Set<string>
+  messages: Set<string>
+  tools: Set<string>
+  turns: Set<string>
+}
+
+function newBatchCounts(): BatchCounts {
+  return {
+    recordsParsed: 0,
+    errorLineCount: 0,
+    errors: [],
+    linesSkipped: {},
+    turnDurationsUnlinked: 0,
+    sessions: new Set(),
+    messages: new Set(),
+    tools: new Set(),
+    turns: new Set()
+  }
+}
+
 export function importHistory(db: Database.Database, opts: ImportOptions): ImportSummary {
   const t0 = Date.now()
   const batchSize = opts.batchSize ?? 500
@@ -334,6 +361,7 @@ export function importHistory(db: Database.Database, opts: ImportOptions): Impor
     let lineNo = 0
     const sessionAggs = new Map<string, SessionAgg>()
     const costs: CostStateRecord[] = []
+    let batchCounts = newBatchCounts()
 
     const aggFor = (sid: string): SessionAgg => {
       let a = sessionAggs.get(sid)
@@ -348,10 +376,7 @@ export function importHistory(db: Database.Database, opts: ImportOptions): Impor
           last: null
         }
         sessionAggs.set(sid, a)
-        if (!seenSessions.has(sid)) {
-          seenSessions.add(sid)
-          summary.sessionsUpserted++
-        }
+        if (!seenSessions.has(sid)) batchCounts.sessions.add(sid)
         writer.ensureSession({ sessionId: sid, path: f.path })
       }
       return a
@@ -406,7 +431,7 @@ export function importHistory(db: Database.Database, opts: ImportOptions): Impor
             inferenceGeo: r.inferenceGeo,
             claudeVersion: version
           })
-          seenMessages.add(r.messageId)
+          batchCounts.messages.add(r.messageId)
           break
         }
         case 'tool_use': {
@@ -425,7 +450,7 @@ export function importHistory(db: Database.Database, opts: ImportOptions): Impor
             hash: r.filePathHash,
             skillName: r.skillName
           })
-          seenTools.add(r.toolUseId)
+          batchCounts.tools.add(r.toolUseId)
           break
         }
         case 'tool_result':
@@ -460,12 +485,12 @@ export function importHistory(db: Database.Database, opts: ImportOptions): Impor
             len: r.promptLengthChars,
             gitBranch: r.gitBranch
           })
-          seenTurns.add(r.uuid)
+          batchCounts.turns.add(r.uuid)
           break
         case 'turn_duration':
           touch(aggFor(r.sessionId), r.timestamp)
           if (!r.timestamp) {
-            summary.turnDurationsUnlinked++
+            batchCounts.turnDurationsUnlinked++
             break
           }
           if (
@@ -476,7 +501,7 @@ export function importHistory(db: Database.Database, opts: ImportOptions): Impor
               messageCount: r.messageCount
             }) === 0
           )
-            summary.turnDurationsUnlinked++
+            batchCounts.turnDurationsUnlinked++
           break
         case 'compaction':
           touch(aggFor(r.sessionId), r.timestamp)
@@ -501,10 +526,11 @@ export function importHistory(db: Database.Database, opts: ImportOptions): Impor
       }
     }
     const bump = (reason: string): void => {
-      summary.linesSkipped[reason] = (summary.linesSkipped[reason] ?? 0) + 1
+      batchCounts.linesSkipped[reason] = (batchCounts.linesSkipped[reason] ?? 0) + 1
     }
 
     const processBatch = transactional(db, (batch: typeof pending) => {
+      batchCounts = newBatchCounts()
       for (const l of batch) {
         lineNo++
         if (l.text.trim() === '') continue
@@ -512,9 +538,9 @@ export function importHistory(db: Database.Database, opts: ImportOptions): Impor
         if (res.kind === 'error') {
           if (isDriftReason(res.reason)) drift = true
           errorCount++
-          summary.errorLineCount++
-          if (summary.errors.length < ERROR_CAP) {
-            summary.errors.push({
+          batchCounts.errorLineCount++
+          if (summary.errors.length + batchCounts.errors.length < ERROR_CAP) {
+            batchCounts.errors.push({
               file: f.path,
               line: lineNo,
               offset: l.offset,
@@ -528,7 +554,7 @@ export function importHistory(db: Database.Database, opts: ImportOptions): Impor
           bump(res.reason)
           continue
         }
-        summary.recordsParsed += res.records.length
+        batchCounts.recordsParsed += res.records.length
         if (res.version) {
           version = res.version
           if (!isTestedVersion(res.version)) untestedVersion = true
@@ -553,12 +579,34 @@ export function importHistory(db: Database.Database, opts: ImportOptions): Impor
       writer.checkpoint({ path: f.path, bytesRead: consumed, errorCount })
     })
 
+    /** Called only after `processBatch` returned, i.e. the batch committed. */
+    const mergeBatch = (): void => {
+      const b = batchCounts
+      summary.recordsParsed += b.recordsParsed
+      summary.errorLineCount += b.errorLineCount
+      summary.turnDurationsUnlinked += b.turnDurationsUnlinked
+      for (const [reason, n] of Object.entries(b.linesSkipped)) {
+        summary.linesSkipped[reason] = (summary.linesSkipped[reason] ?? 0) + n
+      }
+      summary.errors.push(...b.errors)
+      for (const sid of b.sessions) {
+        if (!seenSessions.has(sid)) {
+          seenSessions.add(sid)
+          summary.sessionsUpserted++
+        }
+      }
+      for (const id of b.messages) seenMessages.add(id)
+      for (const id of b.tools) seenTools.add(id)
+      for (const id of b.turns) seenTurns.add(id)
+    }
+
     const bytesBefore = bytesDone
     const flush = (): void => {
       if (pending.length === 0) return
       const batch = pending
       pending = []
       processBatch(batch)
+      mergeBatch()
       bytesDone = bytesBefore + (consumed - start)
       progress()
     }

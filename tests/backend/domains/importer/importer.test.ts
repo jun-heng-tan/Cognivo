@@ -355,6 +355,56 @@ describe('importHistory', () => {
     })
   })
 
+  it('leaves the run counts at the committed batches when a later batch rolls back', () => {
+    rmSync(subFile)
+    const ts = '2026-10-01T10:00:00.000Z'
+    const lines = [
+      assistantLine('msg_1', ts),
+      assistantLine('msg_2', ts),
+      // Batch 1 ends with a skipped line; batch 2 has an unparsable line, a failing write and a good line.
+      JSON.stringify({ type: 'brand-new-thing', sessionId: SESSION }),
+      '{not json',
+      assistantLine('msg_fail', ts),
+      assistantLine('msg_3', ts)
+    ]
+    writeFileSync(sessionFile, lines.join('\n') + '\n')
+    // Reference: the same file imported cleanly in one run, on a separate database.
+    const ref = openStore(join(dir, 'ref.db'))
+    const clean = importHistory(ref, { retentionDays: null, sources: [root], batchSize: 3 })
+    ref.close()
+    db.exec(
+      `CREATE TRIGGER fail_batch BEFORE INSERT ON api_messages WHEN NEW.message_id = 'msg_fail'
+       BEGIN SELECT RAISE(ABORT, 'boom'); END`
+    )
+
+    const failed = importHistory(db, { retentionDays: null, sources: [root], batchSize: 3 })
+    expect(failed.filesFailed).toBe(1)
+    // Only batch 1 (msg_1, msg_2 and the skipped line) counts; an assistant line yields two records.
+    expect(failed.recordsParsed).toBeGreaterThan(0)
+    expect(failed.recordsParsed).toBeLessThan(clean.recordsParsed)
+    expect(failed.errorLineCount).toBe(0)
+    expect(failed.errors).toEqual([])
+    expect(failed.linesSkipped).toEqual({ 'unknown_type:brand-new-thing': 1 })
+    expect(failed.apiMessagesUpserted).toBe(2)
+    expect(count('api_messages')).toBe(2)
+    const checkpoint = (
+      db.prepare('SELECT bytes_read b FROM source_files WHERE path=?').get(sessionFile) as {
+        b: number
+      }
+    ).b
+    expect(checkpoint).toBe(Buffer.byteLength(lines.slice(0, 3).join('\n') + '\n'))
+
+    // The failed batch is read again, once, and counted once.
+    db.exec('DROP TRIGGER fail_batch')
+    const retried = importHistory(db, { retentionDays: null, sources: [root], batchSize: 3 })
+    expect(retried.filesFailed).toBe(0)
+    expect(failed.recordsParsed + retried.recordsParsed).toBe(clean.recordsParsed)
+    expect(retried.errorLineCount).toBe(1)
+    expect(retried.linesSkipped).toEqual({})
+    expect(retried.apiMessagesUpserted).toBe(2)
+    expect(count('api_messages')).toBe(4)
+  })
+
   it('records a file-level failure as error and continues with other files', () => {
     chmodSync(subFile, 0o000)
     try {
