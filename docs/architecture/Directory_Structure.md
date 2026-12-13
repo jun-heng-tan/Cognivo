@@ -39,6 +39,7 @@ src/main/
   app/                 Composition root and lifecycle
     index.ts           App start: single-instance lock, security rules, window, shutdown. Wires everything.
     boot.ts            Opens the database or reports a recovery code
+    context.ts         App context: owns the database connections, runner and reset flag (no electron)
     quit.ts            Quit handling
     unsaved-guard.ts   Leave-guard for unsaved edits
   ipc/                 Transport only: check the sender, validate input, call a domain, return the result

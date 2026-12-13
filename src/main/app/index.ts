@@ -8,24 +8,22 @@ import { app, BrowserWindow, session } from 'electron'
 // Node.js built-in helpers for the home folder and for building file paths.
 import { join, sep } from 'node:path'
 import { resolveSourceRoot } from '@main/domains/sources'
-// Type only (no code is loaded from this line): the type of a SQLite database connection.
-import type Database from 'better-sqlite3'
 // Our own modules: the import runner, the worker file location, message handlers, settings, logging, database.
-import { createImportRunner, type ImportRunner } from '@main/worker/runner'
+import { createImportRunner } from '@main/worker/runner'
 import importWorkerPath from '@main/worker/import-worker?modulePath'
 import { registerIpc, registerRecoveryIpc } from '@main/ipc'
 import { openDatabaseOrRecover } from './boot'
+import { createAppContext, type AppContext } from './context'
 import { createSettingsStore, getSettingsPath } from '@main/domains/settings/settings-store'
 import { getLogger, getLogSettings, codeOr } from '@main/logging/main-logger'
 import { code, isCode } from '@shared/log-types'
 import { getDefaultDbPath } from '@main/store/connection'
-import { deleteDatabaseFiles, resetDatabase } from '@main/store/reset'
+import { deleteDatabaseFiles } from '@main/store/reset'
 import { clearTranscripts } from '@main/domains/transcript/cache'
 import { createQuitHandler } from './quit'
 import { createUnsavedGuard } from './unsaved-guard'
 import { IPC_CHANNELS } from '@shared/ipc-contract'
 import { loadBundledPriceList, pricingHash } from '@main/domains/pricing'
-import { createPricingService } from '@main/domains/pricing/service'
 import { effectivePricing, type PricingOverrides } from '@shared/pricing'
 
 // Dev/e2e only: never honoured in a packaged build.
@@ -47,25 +45,14 @@ process.on('uncaughtException', (err) => {
   if (crashing) return app.exit(1) // already cleaning up: leave immediately
   crashing = true
   void (async () => {
-    // Best effort, at most about 1 second in total. `runner` may still be undefined early in boot.
+    // Best effort, at most about 1 second in total. `ctx` may still be undefined early in boot.
     try {
-      await Promise.race([runner?.shutdown(1000), new Promise((r) => setTimeout(r, 1000))])
+      await Promise.race([ctx?.shutdownRunner(1000), new Promise((r) => setTimeout(r, 1000))])
     } catch {
       // ignore: we are exiting anyway
     }
     // Close the database handles and clear them so 'before-quit' does not close them twice.
-    try {
-      readStore?.close()
-    } catch {
-      // ignore
-    }
-    readStore = undefined
-    try {
-      store?.close()
-    } catch {
-      // ignore
-    }
-    store = undefined
+    ctx?.closeHandles({ ignoreErrors: true })
     app.exit(1)
   })()
 })
@@ -79,12 +66,10 @@ app.on('child-process-gone', (_e, d) =>
   })
 )
 
-// Database connections. They are opened in app.whenReady() and closed when the app quits.
-// `let` means the variable can be set later, and `undefined` means "not open yet".
-let store: Database.Database | undefined // main connection: read/write, applies migrations
-let runner: ImportRunner | undefined // controls the background import
-let readStore: Database.Database | undefined // second connection: read only, used by the dashboard
-let resetting = false // true from the start of a database delete; database channels then reject
+// The app context holds the database connections, the import runner and the reset flag.
+// It is created in app.whenReady() and closed when the app quits. `undefined` means "not created
+// yet": the crash handler above can fire before boot has finished.
+let ctx: AppContext | undefined
 
 // Packaged builds load the worker from the unpacked tree (see asarUnpack in electron-builder.yml).
 // Electron packs the app into one archive file (app.asar). Some files must sit outside it to run,
@@ -201,13 +186,8 @@ if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
   const quit = createQuitHandler({
-    shutdownRunner: (ms) => runner?.shutdown(ms) ?? Promise.resolve(),
-    closeHandles: () => {
-      readStore?.close()
-      readStore = undefined
-      store?.close()
-      store = undefined
-    },
+    shutdownRunner: (ms) => ctx?.shutdownRunner(ms) ?? Promise.resolve(),
+    closeHandles: () => ctx?.closeHandles(),
     exit: (c) => app.exit(c),
     log: (event) => log.info(event)
   })
@@ -242,8 +222,6 @@ if (!app.requestSingleInstanceLock()) {
       })
       return
     }
-    store = boot.store
-    readStore = boot.readStore
     // Read folders come from settings (resolved per run); a dev override replaces them entirely.
     const devHistoryDir = !app.isPackaged ? process.env['COGNIVO_HISTORY_DIR'] : undefined
     const getSources = (): string[] =>
@@ -269,62 +247,51 @@ if (!app.requestSingleInstanceLock()) {
       const pricing = effectivePricing(loaded.list, getOverrides())
       return { pricing, hash: pricingHash(pricing) }
     }
-    runner = createImportRunner({
-      getPricing,
-      // Usage priced while no hash is recorded (first run, after a reset) sets it; otherwise the
-      // banner decides. A recalculation writes the hash of the prices it applied.
-      onPricedImport: (hash) => {
-        if (settings.getPricingSettings().appliedHash === null) settings.setAppliedHash(hash)
-      },
-      onRecalculated: (hash, iso) => settings.setAppliedHash(hash, iso),
-      dbPath,
+    const resetLog = getLogger('store')
+    ctx = createAppContext({
+      boot,
       settings,
-      getSources,
-      getRetentionDays: () => settings.getRetention().days,
-      isResetting: () => resetting,
-      workerPath,
-      log: getLogger('import'),
-      logFilePath: logSettings.filePath,
-      logLevel: logSettings.level
+      createRunner: (isResetting) =>
+        createImportRunner({
+          getPricing,
+          // Usage priced while no hash is recorded (first run, after a reset) sets it; otherwise the
+          // banner decides. A recalculation writes the hash of the prices it applied.
+          onPricedImport: (hash) => {
+            if (settings.getPricingSettings().appliedHash === null) settings.setAppliedHash(hash)
+          },
+          onRecalculated: (hash, iso) => settings.setAppliedHash(hash, iso),
+          dbPath,
+          settings,
+          getSources,
+          getRetentionDays: () => settings.getRetention().days,
+          isResetting,
+          workerPath,
+          log: getLogger('import'),
+          logFilePath: logSettings.filePath,
+          logLevel: logSettings.level
+        }),
+      clearTranscripts,
+      deleteFiles: () => deleteDatabaseFiles(dbPath),
+      relaunch: () => {
+        app.relaunch()
+        app.exit(0)
+      },
+      log: (event, c) => resetLog.error(event, undefined, { code: code(c) })
     })
     // Register the message handlers that the UI can call (see src/main/ipc/).
-    const resetLog = getLogger('store')
     registerIpc({
       settings,
-      pricingService: createPricingService(settings),
-      runner,
-      readDb: readStore,
-      db: store,
+      pricingService: ctx.pricingService,
+      runner: ctx.runner,
+      readDb: ctx.readDb,
+      db: ctx.db,
       dbPath,
       getSources,
       unsavedGuard,
-      isResetting: () => resetting,
-      reset: () =>
-        resetDatabase({
-          runner,
-          markResetting: () => {
-            resetting = true
-          },
-          clearResetting: () => {
-            resetting = false
-          },
-          closeHandles: () => {
-            clearTranscripts()
-            readStore?.close()
-            readStore = undefined
-            store?.close()
-            store = undefined
-          },
-          deleteFiles: () => deleteDatabaseFiles(dbPath),
-          onDeleted: () => settings.clearAppliedHash(),
-          relaunch: () => {
-            app.relaunch()
-            app.exit(0)
-          },
-          log: (event, c) => resetLog.error(event, undefined, { code: code(c) })
-        })
+      isResetting: ctx.isResetting,
+      reset: ctx.reset
     })
-    runner.start() // refuses unless consent is already granted
+    ctx.runner.start() // refuses unless consent is already granted
     createWindow()
     // On macOS, clicking the dock icon with no window open should show one again.
     app.on('activate', () => {

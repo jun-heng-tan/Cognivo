@@ -16,7 +16,7 @@ The main weakness is in the main process. It has **no data-access or service lay
 | 4 | Sideways coupling between domains (`sessions → dashboard`, `importer → retention`) (**done**, see finding) | Medium | S |
 | 5 | Architectural boundaries enforced by convention only | Medium | S |
 | 6 | Analysis engine coupled to the SQLite connection | Medium | M |
-| 7 | Composition root holds module-level mutable state | Medium | S–M |
+| 7 | Composition root holds module-level mutable state (**done**, see finding) | Medium | S–M |
 | 8 | Hand-written input validation spread across files | Medium | M |
 | 9 | Renderer data access: no caching or invalidation, and the hook layer is not used everywhere | Medium | M |
 | 10 | Inconsistent folder conventions in `src/main` | Low–Med | S |
@@ -210,6 +210,14 @@ Each module takes a raw `better-sqlite3` `Database` and writes its own queries a
 - Add an `AppContext`/`createApp(deps)` factory, for example in `main/app.ts`. It owns the connections, services and runner, and exposes `reset()` and `dispose()`.
 - `index.ts` only wires Electron events to this object.
 - Handlers fetch the current connection from the context, so they don't hold their own references.
+
+**Status: done (2026-12-13).** No behaviour change. Notes:
+- **Context.** `app/context.ts` has `createAppContext(deps)`, with no `electron` import. It owns the two connections, the import runner, the `resetting` flag and the pricing service (`createPricingService(settings)`, pure construction with no side effects). It exposes `db`, `readDb`, `runner`, `pricingService`, `isResetting()`, `reset()` (wraps `resetDatabase` with the same steps in the same order), `shutdownRunner(ms)` and `closeHandles({ ignoreErrors? })`. One `closeHandles` replaces the three hand-written copies: it closes the read connection, then the main one, clears both references and does nothing if already closed. It throws by default (the quit and reset paths) and swallows each error with `ignoreErrors` (the crash path).
+- **`index.ts`.** The four module-level `let`s are now one `let ctx: AppContext | undefined` (the crash handler can fire before boot finishes). The crash, quit and reset code only call the context. `index.ts` still builds the runner dependencies and passes in `clearTranscripts`, `deleteDatabaseFiles`, the relaunch and the logger.
+- **Scope decision: no getters.** Registrars still receive `Database` values at registration. The app never reopens a connection while it runs (a reset relaunches the app), and `withDb` already rejects database calls during a reset, so a captured handle is only stale while it is guarded.
+- **Loggers kept.** `getLogger` stays a global singleton.
+- **Tests.** `tests/backend/app/context.test.ts` adds 11 tests with fake handles and a fake runner (no Electron): the reset flag, the reset happy path and order, a sync that will not stop, a failed delete, idempotent and error-tolerant `closeHandles`, and `shutdownRunner`. No existing test was edited.
+- **Checks.** Typecheck and lint (including prettier) pass. Unit: 1,386 passed (the earlier 1,375 plus 11 new), with the known `Recovery.test.tsx` unhandled error unchanged. Perf: 3 passed. E2E: 44 passed, matching the baseline.
 
 ### 8. Validation is hand-written and spread across files
 **Issue.** Each handler runs its own `parseX(input: unknown)` function. The parsers live in a mix of `ipc/` and domain folders, and they are separate from the contract types they guard.

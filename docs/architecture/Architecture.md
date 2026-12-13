@@ -98,7 +98,8 @@ src/
   shared/              Message contract, log types, model ids (used by every side)
   main/                Layers: app -> ipc -> domains -> store (see Directory_Structure.md)
     app/               index.ts (app start: single-instance lock, security rules, window, shutdown),
-                       boot.ts (opens the database or reports a recovery code), quit.ts, unsaved-guard.ts
+                       boot.ts (opens the database or reports a recovery code),
+                       context.ts (owns the connections, runner and reset flag), quit.ts, unsaved-guard.ts
     ipc/               Transport only: one registrar per channel group (check sender, parse, call a domain, return)
     domains/           Business logic, one folder per domain
       importer/        Finds history files and imports them in batches
