@@ -450,7 +450,7 @@ Where the flag is raised is described in the producers' docs (source add/remove:
 | Runner | `src/main/worker/runner.ts` |
 | Worker and messages | `src/main/worker/import-worker.ts`, `src/main/worker/messages.ts` |
 | Importer | `src/main/domains/importer/import.ts`, `src/main/domains/importer/skip-log.ts` |
-| Retention helpers | `src/main/domains/retention/index.ts` |
+| Retention helpers | `src/main/domains/retention/apply.ts` |
 | IPC handlers and registration | `src/main/domains/importer/status.ts`, `src/main/ipc/index.ts`, `src/main/ipc/guard.ts` |
 | Cancel on revoke | `src/main/domains/settings/consent.ts` |
 | Retention save shutdown | `src/main/domains/retention/operations.ts` |

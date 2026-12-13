@@ -47,14 +47,15 @@ src/main/
     guard.ts           The `Handle` type, `withDb`, `parseInput` / `parseOrThrow`
     <group>.ts         One registrar per channel group (`registerSessionsHandlers`, `registerPricingHandlers`, ...): parse, call a domain, return
   common/              Pure helpers shared by several domains (no DB, no electron, no other main layer): time.ts (time zones, calendar days), cost-reason.ts (`costReason`, `iso`), project-name.ts, retention-cutoff.ts (`cutoffFor`), source-roots.ts (`inside`, `resolveRoots`)
-  domains/             Business logic. No electron, no ipc/app/worker imports.
+  domains/             Business logic. No electron, no ipc/app/worker imports. Each domain has a pure-barrel `index.ts` (its public API); outside callers import only it, except `importer/parser`. Tests may deep-import.
     dashboard/         Read-only queries behind the Overview
+    diagnostics/       Log folder and app version for the Diagnostics screen (`info.ts`)
     importer/          Finds history files and imports them in batches
       parser/          The only code that knows the Claude Code file format
     period/            Range bounds, buckets, previous period and `parseDashboardRequest`: shared by dashboard and projects
-    pricing/           Bundled price list plus custom prices from settings
+    pricing/           Bundled price list (`bundled.ts`) plus custom prices from settings
     projects/          Projects list, detail and CSV export (read-only figures)
-    retention/         Session-level retention: cutoff, preview, delete pass
+    retention/         Session-level retention: cutoff, preview, delete pass (`apply.ts`)
     sessions/          List, detail, calls, turn figures, labels, bulk edit
     settings/          settings.json: consent, sources, retention, custom prices, last sync time
     sources/           Path rules, validation and status of each source
@@ -99,7 +100,7 @@ A domain may import only the domains below it in this table, plus `store/` and `
 | `sessions` | `importer/parser`, `settings` |
 | `transcript` | `sessions`, `importer/parser`, `settings` |
 | `importer` | `parser` (its own), `store` only |
-| `retention`, `sources`, `pricing`, `diagnostics` | `settings`; `pricing` also reads the `RunnerStatus` type from `importer/status` |
+| `retention`, `sources`, `pricing`, `diagnostics` | `settings`; `pricing` also reads the `RunnerStatus` type from `importer` |
 
 Two things the domains no longer do: `importer` does not call `retention` (the inline delete uses `store/repositories/session-delete.ts`), and `settings` and `retention` do not import the transcript cache (the IPC registrar passes `clearTranscripts` in as `onDataRemoved`). The worker still sequences import, retention and labels; that is its job (finding 15 will make it a pipeline).
 
@@ -200,5 +201,4 @@ docs/
 
 ## Known gaps (planned, not done)
 
-- Domains have no `index.ts` public API yet (finding 10's convention); cross-domain imports reach into files.
 - About 135 files still import `@shared/ipc-contract` (the barrel) rather than `@shared/contract`; migrating them is optional and can be done gradually.

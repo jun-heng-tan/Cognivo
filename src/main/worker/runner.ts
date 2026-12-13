@@ -9,7 +9,7 @@ import type { ScopedLogger } from '@main/logging/logger'
 import { code } from '@shared/log-types'
 import type { ImportSummary } from '@main/domains/importer'
 import type { EffectivePricing } from '@shared/pricing'
-import type { SettingsStore, SourceSetting } from '@main/domains/settings/settings-store'
+import type { SettingsStore, SourceSetting } from '@main/domains/settings'
 import { resolveSourceRoot } from '@main/domains/sources'
 import type { ImportWorkerData, ImportWorkerMessage } from './messages'
 

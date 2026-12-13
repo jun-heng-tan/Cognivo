@@ -16,7 +16,7 @@ Scope: what the code in this repo does today. Every statement is backed by a fil
 | Layer | Piece | Role |
 |---|---|---|
 | Main | `src/main/domains/pricing/service.ts` `createPricingService` | Rows, rules, `costState`, `setRates` validation (the renderer is not trusted), `resetModel`, `resetAll`. |
-| Main | `src/main/domains/pricing/index.ts` | Bundled list loader and `pricingHash`. |
+| Main | `src/main/domains/pricing/bundled.ts` | Bundled list loader and `pricingHash`. |
 | Main | `src/main/domains/pricing/operations.ts` | Handlers: consent gate, detected models, recalculate start. |
 | Main | `src/main/ipc/index.ts` | Registers the five channels: `assertTrusted`, then `withDb(isResetting, ...)` (not on reset channels). Logs `pricing.recalculate` with the result code. |
 | Main | `src/main/domains/settings/settings-store.ts` | `pricing: { overrides, appliedHash, lastRecalculatedAt }`, `setOverride`, `removeOverride`, `clearOverrides`, `setAppliedHash`, `clearAppliedHash`. `getPricingSettings().overrides` is a sanitised view: invalid entries are left out and logged `pricing.override_invalid`. The file keeps `pricing.overrides` exactly as stored. Unrelated writes copy it through, and only the three override setters change it. |
@@ -134,7 +134,7 @@ Consent is `granted` only (revoked or outdated count as no consent).
 |---|---|
 | Price list | `resources/pricing.json` |
 | Pure logic | `src/shared/pricing.ts` |
-| Loader, hash, service | `src/main/domains/pricing/index.ts`, `service.ts` |
+| Loader, hash, service | `src/main/domains/pricing/bundled.ts`, `service.ts` |
 | Handlers | `src/main/domains/pricing/operations.ts`, registration in `src/main/ipc/index.ts` |
 | Channels and types | `src/shared/contract/pricing.ts` (`pricing*`, `PricingGetResult`, `PricingRow`, `PricingRules`, `DetectedModel`, `PricingRecalculateResult`) |
 | Settings | `src/main/domains/settings/settings-store.ts` |

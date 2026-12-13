@@ -6,8 +6,8 @@ import type {
   PricingSetRatesResult
 } from '@shared/ipc-contract'
 import { normalizeModelId } from '@shared/model-id'
-import type { RunnerStatus } from '@main/domains/importer/status'
-import type { SettingsStore } from '@main/domains/settings/settings-store'
+import type { RunnerStatus } from '@main/domains/importer'
+import type { SettingsStore } from '@main/domains/settings'
 import { hasMessages, unpricedModelRows } from '@main/store/repositories/api-messages'
 import type { PricingService } from './service'
 

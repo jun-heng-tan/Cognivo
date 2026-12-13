@@ -1,10 +1,5 @@
 import { IPC_CHANNELS } from '@shared/ipc-contract'
-import {
-  findInSession,
-  getTurn,
-  getTurns,
-  type TranscriptDeps
-} from '@main/domains/transcript/operations'
+import { findInSession, getTurn, getTurns, type TranscriptDeps } from '@main/domains/transcript'
 import type { Handle } from './guard'
 
 export function registerTranscriptHandlers(handle: Handle, deps: TranscriptDeps): void {

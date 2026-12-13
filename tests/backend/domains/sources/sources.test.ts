@@ -13,10 +13,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   defaultSourcePath,
   normalisePath,
-  resolveSourceRoot,
-  sourceStatus,
-  validateSource
-} from '../../../../src/main/domains/sources'
+  resolveSourceRoot
+} from '../../../../src/main/domains/sources/paths'
+import { sourceStatus } from '../../../../src/main/domains/sources/status'
+import { validateSource } from '../../../../src/main/domains/sources/validate'
 
 let tmp: string
 let home: string

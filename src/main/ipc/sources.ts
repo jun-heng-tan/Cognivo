@@ -7,7 +7,7 @@ import {
   listSources,
   removeSource,
   type SourcesDeps
-} from '@main/domains/sources/operations'
+} from '@main/domains/sources'
 import type { ImportRunner } from '@main/worker/runner'
 import type { Handle } from './guard'
 

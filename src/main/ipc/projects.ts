@@ -1,9 +1,12 @@
 import type Database from 'better-sqlite3'
 import { IPC_CHANNELS } from '@shared/ipc-contract'
-import { getProjectDetail } from '@main/domains/projects/detail'
-import { exportProjects, type ProjectExportDeps } from '@main/domains/projects/export'
-import { getProjectList } from '@main/domains/projects/list'
-import type { SettingsStore } from '@main/domains/settings/settings-store'
+import {
+  getProjectDetail,
+  exportProjects,
+  type ProjectExportDeps,
+  getProjectList
+} from '@main/domains/projects'
+import type { SettingsStore } from '@main/domains/settings'
 import type { Handle } from './guard'
 
 export interface ProjectsIpcDeps {

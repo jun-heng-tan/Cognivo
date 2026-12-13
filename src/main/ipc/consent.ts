@@ -5,10 +5,10 @@ import {
   getConsent,
   grantConsent,
   quitBeforeConsent,
-  revokeConsent
-} from '@main/domains/settings/consent'
-import type { SettingsStore } from '@main/domains/settings/settings-store'
-import { clearTranscripts } from '@main/domains/transcript/cache'
+  revokeConsent,
+  type SettingsStore
+} from '@main/domains/settings'
+import { clearTranscripts } from '@main/domains/transcript'
 import type { Handle } from './guard'
 
 /** Reading consent is allowed in every boot state, recovery included. */

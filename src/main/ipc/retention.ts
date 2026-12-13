@@ -7,8 +7,8 @@ import {
   saveRetentionChange,
   summarizeStoredData,
   type RetentionDeps
-} from '@main/domains/retention/operations'
-import { clearTranscripts } from '@main/domains/transcript/cache'
+} from '@main/domains/retention'
+import { clearTranscripts } from '@main/domains/transcript'
 import type { Handle } from './guard'
 
 export function registerRetentionHandlers(

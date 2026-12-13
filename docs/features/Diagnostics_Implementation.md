@@ -18,7 +18,7 @@ Scope: what the code in this repo does today. Every statement is backed by a fil
 | Shared | `src/shared/log-types.ts` | `LogLevel`, `LogArea`, `CODE_PATTERN`, `isCode`, `SafeString`, `code()`, `LogFields`. No imports, usable in main, worker and renderer. |
 | Main | `src/main/logging/logger.ts` | Pure logger (no Electron import): `createLogger`, level filter, field validation, rotation, `redactMessage`, `redactFileErrorMessage`, `getLogDir`, `resolveLogLevel`. |
 | Main | `src/main/logging/main-logger.ts` | Electron-aware setup: `getLogSettings`, `getRootLogger`, `getLogger(area)`, `codeOr`. |
-| Main | `src/main/domains/diagnostics/index.ts` | Pure handlers `getDiagnosticsInfo`, `revealLogFolder`. |
+| Main | `src/main/domains/diagnostics/info.ts` | Pure handlers `getDiagnosticsInfo`, `revealLogFolder`. |
 | Main | `src/main/ipc/log.ts` | `handleLogWrite`: validates untrusted renderer log requests. |
 | Main | `src/main/ipc/index.ts` | Registers `diagnostics:info`, `diagnostics:reveal`, `log:write` in `registerCommonIpc` (each `assertTrusted`). |
 | Main | `src/main/domains/importer/skip-log.ts` | `logLinesSkipped`: per-sync skipped-line counts. |
@@ -268,7 +268,7 @@ flowchart TD
 
 | Topic | File |
 |---|---|
-| Handlers | `src/main/domains/diagnostics/index.ts`, `src/main/ipc/log.ts` |
+| Handlers | `src/main/domains/diagnostics/info.ts`, `src/main/ipc/log.ts` |
 | Registration, `assertTrusted`, recovery set | `src/main/ipc/index.ts` (`registerCommonIpc`, `registerRecoveryIpc`), `src/main/ipc/guard.ts` (`withDb`) |
 | Logger, redaction, rotation | `src/main/logging/logger.ts`, `src/main/logging/main-logger.ts` |
 | Shared types | `src/shared/log-types.ts`, `src/shared/contract/app.ts` (`DiagnosticsInfo`, channels), `src/shared/contract/log.ts` (`LogWriteRequest`) |

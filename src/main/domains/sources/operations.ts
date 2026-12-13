@@ -7,9 +7,10 @@ import type {
   SourceRemoveResult,
   SourcesListResult
 } from '@shared/ipc-contract'
-import type { SettingsStore } from '@main/domains/settings/settings-store'
-import { defaultSourcePath, sourceStatus, validateSource } from './index'
-import type { PathOptions } from './index'
+import type { SettingsStore } from '@main/domains/settings'
+import { defaultSourcePath, type PathOptions } from './paths'
+import { sourceStatus } from './status'
+import { validateSource } from './validate'
 import { parseInput } from '@shared/parse-input'
 
 export interface SourcesDeps {

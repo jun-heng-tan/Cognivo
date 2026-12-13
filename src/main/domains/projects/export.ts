@@ -9,10 +9,9 @@ import type {
   ProjectExportResult
 } from '@shared/ipc-contract'
 import { parseInput } from '@shared/parse-input'
-import { parseDashboardRequest } from '@main/domains/period/request'
+import { parseDashboardRequest } from '@main/domains/period'
 import { defaultTimeZone, formatYmd, localYmd } from '@main/common/time'
-import { granted } from '@main/domains/settings/consent'
-import type { SettingsStore } from '@main/domains/settings/settings-store'
+import { granted, type SettingsStore } from '@main/domains/settings'
 import { detailCsv, listCsv } from './csv'
 import { projectDetail } from './detail'
 import { listProjects, type ProjectListOptions } from './list'

@@ -16,11 +16,10 @@ import type {
 } from '@shared/ipc-contract'
 import { matchesTurn } from '@shared/turn-filter'
 import type { ScopedLogger } from '@main/logging/logger'
-import type { SettingsStore } from '@main/domains/settings/settings-store'
+import { type SettingsStore, granted } from '@main/domains/settings'
 import { findInTranscript, resolveSubagents } from './build'
 import { evictSession, getTranscript, sessionExists } from './cache'
 import { parseOrThrow } from '@shared/parse-input'
-import { granted } from '@main/domains/settings/consent'
 
 const INVALID = 'Invalid transcript query'
 

@@ -66,6 +66,11 @@ const ipcRepositories = {
   message: 'ipc/ calls domains; repositories are reached from domains (finding 2).'
 }
 
+const domainInternals = {
+  regex: '^@main/domains/(?!importer/parser$)[\\w-]+/',
+  message: 'Import a domain through its index.ts (finding 10).'
+}
+
 const zone = ({ paths = [], patterns = [] }) => ['error', { paths, patterns }]
 
 // Domains depend downward only (finding 4): store/, common/, @shared, and the few folders each one
@@ -81,12 +86,15 @@ const sidewaysForbidden = {
     'settings',
     'transcript'
   ],
+  diagnostics: [],
   dashboard: ['transcript', 'retention', 'importer', 'sessions'],
   importer: ['dashboard', 'retention', 'sessions', 'projects', 'transcript', 'period'],
+  pricing: [],
   period: ['dashboard', 'projects', 'sessions', 'transcript', 'retention', 'importer'],
   projects: ['dashboard', 'transcript', 'retention', 'importer'],
   retention: ['dashboard', 'sessions', 'projects', 'transcript', 'importer', 'period'],
   sessions: ['dashboard', 'projects', 'transcript', 'period'],
+  sources: [],
   settings: ['dashboard', 'transcript', 'sessions', 'projects', 'retention', 'importer', 'period'],
   transcript: ['dashboard', 'projects', 'retention', 'period']
 }
@@ -98,9 +106,17 @@ const sidewaysZone = (folder, names) => ({
       patterns: [
         sharedAlias,
         domainUpward,
+        ...(names.length
+          ? [
+              {
+                regex: `^@main/domains/(${names.join('|')})(/|$)`,
+                message: `domains/${folder} must not import ${names.join(', ')}. Share pure helpers through main/common/ or domains/period/ (finding 4).`
+              }
+            ]
+          : []),
         {
-          regex: `^@main/domains/(${names.join('|')})(/|$)`,
-          message: `domains/${folder} must not import ${names.join(', ')}. Share pure helpers through main/common/ or domains/period/ (finding 4).`
+          regex: `^@main/domains/(?!${folder}(/|$))(?!importer/parser$)[\\w-]+/`,
+          message: 'Import a domain through its index.ts (finding 10).'
         }
       ]
     })
@@ -204,7 +220,17 @@ export default tseslint.config(
       'src/main/logging/main-logger.ts',
       'src/main/domains/**'
     ],
-    rules: { 'no-restricted-imports': zone({ paths: [electronPath], patterns: [sharedAlias] }) }
+    rules: {
+      'no-restricted-imports': zone({
+        paths: [electronPath],
+        patterns: [sharedAlias, domainInternals]
+      })
+    }
+  },
+  {
+    // The allowlisted electron importers keep the electron path open but still go through barrels.
+    files: ['src/main/app/index.ts', 'src/main/ipc/index.ts'],
+    rules: { 'no-restricted-imports': zone({ patterns: [sharedAlias, domainInternals] }) }
   },
   {
     files: ['src/main/domains/**/*.ts'],
@@ -231,7 +257,7 @@ export default tseslint.config(
     rules: {
       'no-restricted-imports': zone({
         paths: [electronPath],
-        patterns: [sharedAlias, ipcSibling, ipcRepositories]
+        patterns: [sharedAlias, ipcSibling, ipcRepositories, domainInternals]
       })
     }
   },

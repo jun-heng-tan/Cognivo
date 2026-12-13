@@ -1,7 +1,7 @@
 import type { ImportStartResult } from '@shared/ipc-contract'
 import { IPC_CHANNELS } from '@shared/ipc-contract'
-import { getImportStatus } from '@main/domains/importer/status'
-import type { SettingsStore } from '@main/domains/settings/settings-store'
+import { getImportStatus } from '@main/domains/importer'
+import type { SettingsStore } from '@main/domains/settings'
 import type { ImportRunner } from '@main/worker/runner'
 import type { Handle } from './guard'
 

@@ -13,8 +13,8 @@ import {
 } from '@shared/pricing'
 import { normalizeModelId } from '@shared/model-id'
 import type { PricingFieldError, PricingRow, PricingRules } from '@shared/ipc-contract'
-import type { SettingsStore } from '@main/domains/settings/settings-store'
-import { loadBundledPriceList, pricingHash } from './index'
+import type { SettingsStore } from '@main/domains/settings'
+import { loadBundledPriceList, pricingHash } from './bundled'
 
 export type SetRatesResult = { ok: true } | { ok: false; errors: PricingFieldError[] }
 

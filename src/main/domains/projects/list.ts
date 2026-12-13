@@ -12,12 +12,16 @@ import type {
   DashboardSelection
 } from '@shared/ipc-contract'
 import { parseInput } from '@shared/parse-input'
-import { parseDashboardRequest, type DashboardOptions } from '@main/domains/period/request'
-import { previousPeriod, rangeInfo, resolveBounds } from '@main/domains/period/range'
+import {
+  parseDashboardRequest,
+  type DashboardOptions,
+  previousPeriod,
+  rangeInfo,
+  resolveBounds
+} from '@main/domains/period'
 import { iso } from '@main/common/cost-reason'
 import { defaultTimeZone, localYmd, ymdKey } from '@main/common/time'
-import { granted } from '@main/domains/settings/consent'
-import type { SettingsStore } from '@main/domains/settings/settings-store'
+import { granted, type SettingsStore } from '@main/domains/settings'
 import {
   projectHours,
   projectLastActivity,

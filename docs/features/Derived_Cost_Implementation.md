@@ -18,7 +18,7 @@ Scope: what the code in this repo does today. Every statement is backed by a fil
 | Shared | `src/shared/pricing.ts` | Types, `validatePriceList`, `sanitizeOverrides` (keys normalised), `effectivePricing`, `resolvePrice`, `priceMessage`, `canonicalPricingJson`. Pure, JSON-safe. |
 | Shared | `src/shared/model-id.ts` `normalizeModelId` | Trim, lower-case, strip a trailing `[xxx]` tag and a trailing `-YYYYMMDD`. Applied to requests, list ids, override keys, detected models and `usage_rollup.model_key`. |
 | Data | `resources/pricing.json` | Bundled price list (17 models, 5 families, web search $0.01, empty geo table). Imported at build time. |
-| Main | `src/main/domains/pricing/index.ts` | `loadBundledPriceList` (validated once, cached for the process), `pricingHash` (`sha256:` of `canonicalPricingJson`: price-affecting fields only, so `asOf`, `source` and labels do not change it). |
+| Main | `src/main/domains/pricing/bundled.ts` | `loadBundledPriceList` (validated once, cached for the process), `pricingHash` (`sha256:` of `canonicalPricingJson`: price-affecting fields only, so `asOf`, `source` and labels do not change it). |
 | Main | `src/main/domains/pricing/service.ts` | `setRates` / `resetModel` normalise the model id before checking and saving. `costState(hasMessages)`. |
 | Main | `src/main/app/index.ts` `getPricing` | Bundled list + overrides from `settings.json` → `{ pricing, hash }`, or `null` (logged `pricing.load_failed`) when invalid. |
 | Main | `src/main/worker/runner.ts` | Snapshots `getPricing()` at job start and passes it to the worker. `onPricedImport(hash)` after a `done` sync; `onRecalculated` after a completed reprice. |
@@ -145,7 +145,7 @@ Pricing happens only inside an `import` or `reprice` worker job, and both are re
 | Concern | File |
 |---|---|
 | Pure pricing | `src/shared/pricing.ts`, `src/shared/model-id.ts` |
-| Price list | `resources/pricing.json`, `src/main/domains/pricing/index.ts`, `src/main/domains/pricing/service.ts` |
+| Price list | `resources/pricing.json`, `src/main/domains/pricing/bundled.ts`, `src/main/domains/pricing/service.ts` |
 | Wiring | `src/main/app/index.ts` (`getPricing`, `onPricedImport`, `onRecalculated`), `src/main/worker/runner.ts`, `src/main/ipc/index.ts` |
 | Parse and import | `src/main/domains/importer/parser/index.ts`, `src/main/domains/importer/import.ts` |
 | Engine | `src/analysis-engine/price-messages.ts`, `recompute-stale.ts`, `reprice.ts`, `usage-rollup.ts` |

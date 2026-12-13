@@ -45,7 +45,7 @@ Scope: what the code in this repo does today. Every statement is backed by a fil
 
 ### 2.3 Expiry rule
 
-`EXPIRED = COALESCE(ended_at, started_at) < ?` (`src/main/domains/retention/index.ts`), compared as ISO strings with `cutoff.iso`.
+`EXPIRED = COALESCE(ended_at, started_at) < ?` (`src/main/domains/retention/apply.ts`), compared as ISO strings with `cutoff.iso`.
 
 - A session with recent activity is kept in full, including its older messages (unit test: "an old start with recent end is kept in full").
 - `ended_at` NULL falls back to `started_at`. Both NULL: never counted, never deleted.
@@ -56,7 +56,7 @@ Scope: what the code in this repo does today. Every statement is backed by a fil
 | Layer | Piece | Role |
 |---|---|---|
 | Main | `SettingsStore` (`getRetention`, `setRetention`, `getSources`, `setSourcesChangedSinceSync`) | Persist and validate the value; hold the "Sync now" prompt flag. |
-| Main | `src/main/domains/retention/index.ts` | Pure Node + better-sqlite3 (no Electron): `cutoffFor`, `previewRetention`, `deleteSessions`, `applyRetention`. |
+| Main | `src/main/domains/retention/apply.ts` | Pure Node + better-sqlite3 (no Electron): `cutoffFor`, `previewRetention`, `deleteSessions`, `applyRetention`. |
 | Main | `src/main/domains/retention/operations.ts` | Handlers `getRetentionSetting/Preview/Save`, `parseDays`, `directionOf`, `MAX_RETENTION_DAYS = 36500`. |
 | Main | `src/main/ipc/index.ts` | Registers `retention:get/preview/save` (each `assertTrusted`); preview and save wrapped in `withDb(isResetting, ...)`; logs `retention.save` with `ok`, `sessionsDeleted` or the error code. |
 | Main | `src/main/app/index.ts` | Passes `getRetentionDays: () => settings.getRetention().days` to the import runner. |
@@ -319,7 +319,7 @@ Kept: consent, sources, the retention setting, logs, recent sessions (in full), 
 | Area | File |
 |---|---|
 | Settings store | `src/main/domains/settings/settings-store.ts` |
-| Core delete logic | `src/main/domains/retention/index.ts` |
+| Core delete logic | `src/main/domains/retention/apply.ts` |
 | IPC handlers | `src/main/domains/retention/operations.ts` |
 | IPC registration/logging | `src/main/ipc/index.ts` |
 | Runner wiring | `src/main/app/index.ts` (`getRetentionDays`), `src/main/worker/runner.ts` |

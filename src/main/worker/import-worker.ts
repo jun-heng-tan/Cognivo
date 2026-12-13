@@ -1,15 +1,13 @@
 // Worker-thread entry: runs the history import on its own SQLite connection. No electron imports.
 // Messages out: progress (throttled), done (counts), error (message only, never content).
 import { parentPort, workerData } from 'node:worker_threads'
-import { logLinesSkipped, logUntestedVersion } from '@main/domains/importer/skip-log'
+import { logLinesSkipped, logUntestedVersion, importHistory } from '@main/domains/importer'
 import { createLogger } from '@main/logging/logger'
-import { importHistory } from '@main/domains/importer'
-import { repriceAll } from '@main/domains/analysis/reprice'
-import { recomputeStale } from '@main/domains/analysis/recompute-stale'
+import { repriceAll, recomputeStale } from '@main/domains/analysis'
 import { cutoffFor } from '@main/common/retention-cutoff'
 import { applyRetention } from '@main/domains/retention'
 import { openStore } from '@main/store/connection'
-import { syncLabels } from '@main/domains/sessions/labels'
+import { syncLabels } from '@main/domains/sessions'
 import { code as codeBrand } from '@shared/log-types'
 import type { ImportWorkerData, ImportWorkerMessage } from './messages'
 

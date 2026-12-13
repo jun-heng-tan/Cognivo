@@ -281,6 +281,7 @@ Do not send huge payloads or class instances over IPC; arguments are copied with
 - Only `main/app/index.ts`, `main/ipc/index.ts` and `main/logging/main-logger.ts` may import `electron`.
 - `main/domains/` is logic only: it cannot import `electron`, `main/ipc/`, `main/app/` or `main/worker/`.
 - Domains do not import each other sideways. Each folder has a list of domains it must not import (`sidewaysForbidden` in `eslint.config.js`): for example `sessions` cannot import `dashboard`, `projects` or `transcript`, `importer` cannot import `retention`, and `settings` cannot import `transcript`. Shared pure helpers go in `main/common/`; shared range logic that reads the database goes in `main/domains/period/`. The allowed edges are listed in [Directory_Structure.md](Directory_Structure.md).
+- Code outside a domain imports it only through its `index.ts` (a pure barrel of the public API), never a file inside it. The one exception is `@main/domains/importer/parser`, the format-aware sub-entry. Tests may deep-import. Inside a domain, files import each other directly, never `./index`.
 - `main/common/` holds pure helpers only: it cannot import `electron`, `main/store/`, `main/domains/`, `main/ipc/`, `main/app/` or `main/worker/`.
 - `main/ipc/` cannot import `main/store/repositories/`; it calls a domain. No file is exempt.
 - Files in `main/ipc/` cannot import each other. Shared handler helpers and the `Handle` type go in `ipc/guard.ts`. `ipc/index.ts` is the only file that composes them, and the only one that calls `ipcMain.handle`.

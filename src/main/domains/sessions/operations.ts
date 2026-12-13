@@ -18,10 +18,9 @@ import { listCalls } from './calls'
 import { getSessionDetail } from './detail'
 import { turnFigures } from './turns'
 import { parseLabelUpdate, updateSessionLabels } from './labels'
-import type { SettingsStore } from '@main/domains/settings/settings-store'
+import { type SettingsStore, granted } from '@main/domains/settings'
 import { readSubagentDescriptions } from './subagent-descriptions'
 import { isBusy } from '@main/store/errors'
-import { granted } from '@main/domains/settings/consent'
 
 /** A non-empty session id of sane length. */
 const isSessionId = (v: unknown): v is string => sessionIdSchema.safeParse(v).success

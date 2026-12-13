@@ -3,8 +3,8 @@
 // tested on its own: index.ts only connects Electron events (quit, crash, window) to it.
 import type Database from 'better-sqlite3'
 import type { ImportRunner } from '@main/worker/runner'
-import type { SettingsStore } from '@main/domains/settings/settings-store'
-import { createPricingService, type PricingService } from '@main/domains/pricing/service'
+import type { SettingsStore } from '@main/domains/settings'
+import { createPricingService, type PricingService } from '@main/domains/pricing'
 import { resetDatabase, type ResetResult } from '@main/store/reset'
 import type { BootResult } from './boot'
 

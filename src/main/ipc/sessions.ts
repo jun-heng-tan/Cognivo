@@ -6,9 +6,7 @@ import {
   addLabelName,
   deleteLabelName,
   getLabelList,
-  renameLabelName
-} from '@main/domains/sessions/label-operations'
-import {
+  renameLabelName,
   bulkUpdateSessions,
   getCalls,
   getSession,
@@ -16,8 +14,8 @@ import {
   getSubagentDescriptions,
   getTurnFigures,
   updateSession
-} from '@main/domains/sessions/operations'
-import type { SettingsStore } from '@main/domains/settings/settings-store'
+} from '@main/domains/sessions'
+import type { SettingsStore } from '@main/domains/settings'
 import type { Handle } from './guard'
 
 export interface SessionsIpcDeps {

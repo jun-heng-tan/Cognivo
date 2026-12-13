@@ -8,10 +8,10 @@ import type {
   RetentionSetting
 } from '@shared/ipc-contract'
 import { parseInput } from '@shared/parse-input'
-import type { SettingsStore } from '@main/domains/settings/settings-store'
+import type { SettingsStore } from '@main/domains/settings'
 import { getStoredDataSummary } from '@main/store/repositories/stored-data-summary'
 import { cutoffFor } from '@main/common/retention-cutoff'
-import { applyRetention, previewRetention } from './index'
+import { applyRetention, previewRetention } from './apply'
 
 export interface RetentionDeps {
   settings: SettingsStore

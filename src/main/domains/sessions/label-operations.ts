@@ -14,9 +14,8 @@ import {
   parseLabelRename,
   renameLabel
 } from './label-names'
-import type { SettingsStore } from '@main/domains/settings/settings-store'
+import { type SettingsStore, granted } from '@main/domains/settings'
 import { isBusy } from '@main/store/errors'
-import { granted } from '@main/domains/settings/consent'
 
 /** Every label name with its session count, from the read connection. */
 export function getLabelList(db: Database.Database, settings: SettingsStore): LabelsListResult {

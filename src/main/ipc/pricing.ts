@@ -12,7 +12,7 @@ import {
   resetPricingModel,
   setPricingRates,
   type PricingDeps
-} from '@main/domains/pricing/operations'
+} from '@main/domains/pricing'
 import { parseInput, type Handle } from './guard'
 
 export function registerPricingHandlers(

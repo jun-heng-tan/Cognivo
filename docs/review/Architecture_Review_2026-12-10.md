@@ -19,7 +19,7 @@ The main weakness is in the main process. It has **no data-access or service lay
 | 7 | Composition root holds module-level mutable state (**done**, see finding) | Medium | S–M | Done |
 | 8 | Hand-written input validation spread across files | Medium | M | Done |
 | 9 | Renderer data access: no caching or invalidation, and the hook layer is not used everywhere | Medium | M | Optional, deferred |
-| 10 | Inconsistent folder conventions in `src/main` | Low–Med | S | Partly done (folder move done; per-domain `index.ts` not) |
+| 10 | Inconsistent folder conventions in `src/main` | Low–Med | S | Done |
 | 11 | Inconsistent feature layout and hidden cross-feature dependencies in the renderer | Low–Med | S | Open |
 | 12 | `tests/` does not fully mirror `src/` | Low | S | Mostly done (via the folder move) |
 | 13 | Path aliases defined but unused (**done**, see finding) | Low | S | Done |
@@ -298,6 +298,13 @@ Each module takes a raw `better-sqlite3` `Database` and writes its own queries a
 - Move `import-runner.ts` into `main/worker/` as `runner.ts`.
 - Rename by role, for example `store/summary.ts` → `store/stored-data-summary.ts`.
 - Remove the `.gitkeep` files.
+
+**Status: done (2026-12-13).** No behaviour change. The folder move landed earlier; this closes the per-domain `index.ts` convention. Notes:
+- **Pure barrels.** All 11 domains have an `index.ts` of named `export { … } from './file'` lines, curated to what code outside the domain uses. Code that lived in an index moved out first (`git mv`): `pricing/index.ts` → `bundled.ts`, `retention/index.ts` → `apply.ts`, `diagnostics/index.ts` → `info.ts`. Siblings import each other directly (`./bundled`, `./apply`, `./paths`, `./status`, `./validate`), never `./index`, which also removed the in-domain `./index` cycles. `sources/index.ts` is curated instead of `export *`.
+- **Imports.** About 65 cross-boundary imports in `src/` (`app/`, `ipc/`, `worker/` and the domains) now go through `@main/domains/<domain>`; duplicate lines from one barrel were merged. `@main/domains/importer/parser` stays a documented sub-entry, since it is the only format-aware module. No runtime import cycle: the back-edges (`pricing` → `settings`, `pricing` → `importer`) are type-only.
+- **Lint.** `domainInternals` (`^@main/domains/(?!importer/parser$)[\w-]+/`) is added to the generic `src/main/**` zone, the `ipc/*.ts` zone and a new block for `app/index.ts` and `ipc/index.ts`. Each domain's zone also forbids reaching into another domain's files; `diagnostics`, `pricing` and `sources` now have a zone (an empty sideways list, so only the barrel rule applies). Probes: a deep import of `settings/settings-store` in `ipc/sessions.ts`, `app/index.ts`, `domains/projects/list.ts` and `domains/pricing/service.ts` failed lint, and the `importer/parser` import in `transcript/build.ts` passed; the probes were reverted.
+- **Tests.** Only `tests/backend/domains/sources/sources.test.ts` changed (its imports point at `sources/paths`, `status` and `validate`, which the curated barrel no longer re-exports). No assertion changed. Tests may keep deep-importing internals; the rule applies to `src/` only.
+- **Checks.** `typecheck` and `lint` (with prettier) clean. Unit 1,412 passed, perf 3, e2e 44, all as before, and the known `Recovery.test.tsx` unhandled error is unchanged. `npm run build` succeeds, so the worker bundle still resolves.
 
 ### 11. Inconsistent feature layout in the renderer
 **Issue.**

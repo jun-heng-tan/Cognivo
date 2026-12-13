@@ -13,10 +13,13 @@ import type {
   TurnSummary
 } from '@shared/ipc-contract'
 import type { ScopedLogger } from '@main/logging/logger'
-import { callRows, loadSessionFacts } from '@main/domains/sessions/calls'
-import { mcpServerOf } from '@main/domains/sessions/figures'
-import { readSubagentDescriptions } from '@main/domains/sessions/subagent-descriptions'
-import { turnFigures } from '@main/domains/sessions/turns'
+import {
+  callRows,
+  loadSessionFacts,
+  mcpServerOf,
+  readSubagentDescriptions,
+  turnFigures
+} from '@main/domains/sessions'
 import { locateSubagent } from './locate'
 import type { Located } from './locate'
 import { readRecords } from './read'

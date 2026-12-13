@@ -9,9 +9,9 @@ import {
   tokenTotals,
   usageByModel
 } from '@main/store/repositories/rollups'
-import { usageByProject } from '@main/domains/projects/usage'
-import type { PricingService } from '@main/domains/pricing/service'
-import type { SettingsStore } from '@main/domains/settings/settings-store'
+import { usageByProject } from '@main/domains/projects'
+import type { PricingService } from '@main/domains/pricing'
+import type { SettingsStore } from '@main/domains/settings'
 import type {
   DashboardData,
   DashboardModelRow,
@@ -21,8 +21,14 @@ import type {
   DashboardSelection,
   DashboardTokenSlice
 } from '@shared/ipc-contract'
-import { bucketKeys, buildBuckets, rangeInfo, resolveBounds } from '@main/domains/period/range'
-import { parseDashboardRequest, type DashboardOptions } from '@main/domains/period/request'
+import {
+  bucketKeys,
+  buildBuckets,
+  rangeInfo,
+  resolveBounds,
+  parseDashboardRequest,
+  type DashboardOptions
+} from '@main/domains/period'
 import { costReason, iso } from '@main/common/cost-reason'
 import { defaultTimeZone } from '@main/common/time'
 

@@ -21,7 +21,7 @@ Related files:
 | `src/main/store/repositories/stored-data-summary.ts`            | Stored-data summary (counts, size, oldest/newest activity) |
 | `src/main/store/reset.ts`              | `deleteDatabaseFiles`, `resetDatabase` (delete database) |
 | `src/main/app/boot.ts`                     | Opens the store or returns a recovery code        |
-| `src/main/domains/retention/index.ts`          | Deletes expired sessions and their file rows      |
+| `src/main/domains/retention/apply.ts`          | Deletes expired sessions and their file rows      |
 | `src/main/store/migrations/*.sql`      | Generated SQL (plus `meta/` snapshot from drizzle-kit) |
 | `drizzle.config.ts`, `scripts/db-generate.mjs` | Migration generation                      |
 | `src/main/domains/importer/import.ts`          | Writes the imported tables                        |
