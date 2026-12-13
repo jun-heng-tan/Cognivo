@@ -282,7 +282,7 @@ Differences from the spec: none contradictory. The spec says the screen "shows t
 | `bootInfoFrom`, `handleRecoveryReset`, `handleRecoveryQuit` | `src/main/app/recovery.ts` |
 | Channels, `RecoveryCode`, `BootInfo`, `RecoveryActionResult` | `src/shared/contract/app.ts` |
 | Preload bridge | `src/preload/index.ts` |
-| Renderer wrappers | `src/renderer/src/lib/ipc.ts` |
+| Renderer wrappers | `src/renderer/src/data/ipc.ts` |
 | Boot routing | `src/renderer/src/App.tsx` |
 | Screen | `src/renderer/src/features/recovery/Recovery.tsx` |
 | Unit tests (boot, handlers, reset) | `tests/unit/boot.test.ts` |

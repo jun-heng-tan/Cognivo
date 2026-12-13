@@ -20,7 +20,7 @@ The main weakness is in the main process. It has **no data-access or service lay
 | 8 | Hand-written input validation spread across files | Medium | M | Done |
 | 9 | Renderer data access: no caching or invalidation, and the hook layer is not used everywhere | Medium | M | Optional, deferred |
 | 10 | Inconsistent folder conventions in `src/main` | Low–Med | S | Done |
-| 11 | Inconsistent feature layout and hidden cross-feature dependencies in the renderer | Low–Med | S | Open |
+| 11 | Inconsistent feature layout and hidden cross-feature dependencies in the renderer (**done**, see finding) | Low–Med | S | Done |
 | 12 | `tests/` does not fully mirror `src/` | Low | S | Mostly done (via the folder move) |
 | 13 | Path aliases defined but unused (**done**, see finding) | Low | S | Done |
 | 14 | Docs and context drift | Low | S | Open |
@@ -323,6 +323,23 @@ Each module takes a raw `better-sqlite3` `Database` and writes its own queries a
 - Move `lib/ipc.ts` and the data hooks to `renderer/src/data/` (or `api/`).
 - Move domain-aware components to `components/domain/` or into the feature that owns them.
 - Document one feature template (`index.ts`, `Feature.tsx`, `use*.ts`, `components/`) and require a barrel.
+
+**Status: done (2026-12-13).** Structure only; no behaviour change. Notes:
+- **Moved (`git mv`, imports rewritten by codemod).**
+  - `features/consent/ConsentProvider.tsx` and `app/leave-guard.tsx` to `app/providers/` (`ConsentProvider.tsx`, `LeaveGuard.tsx`).
+  - `lib/ipc.ts`, `lib/useLabels.ts` and `lib/useImportRun.ts` to the new `data/`. `lib/` keeps `format.ts` and `dates.ts`.
+  - To the new `components/domain/`: `CertaintyMark`, `Money`, `Figure`, `KpiCard`, `TokenTile` (Figure, KpiCard and TokenTile depend on CertaintyMark), `name-menu`, `TokenInput`, `Combobox`, `RatingButtons`, `lib/label-kinds.ts`, and `SourcePathField` and `sourceMessages` from `settings/sources-sync`. The last two break the consent ↔ settings loop.
+  - The barrels of `features/consent` and `settings/sources-sync` no longer re-export the moved files.
+- **Barrels not required (decision).** The review's "require a barrel" step is dropped to keep the `conventions.md` rule. Existing barrels stay. `conventions.md` now says barrels are optional.
+- **Lint.** New renderer zones in `eslint.config.js` (each restates the full path and pattern lists):
+  - `components/**` cannot import `features/`.
+  - `components/ui/**` also cannot import `@shared`, `components/domain/` or `data/`.
+  - `lib/**` and `data/**` cannot import `components/` or `features/`, and `lib/**` cannot import `data/`.
+  - Seven temporary probe imports (one per rule) all failed lint and were removed. The `window.api` exemption now points at `data/ipc.ts`.
+- **Tests.** Import paths only. Tests for the moved components moved to `tests/frontend/components/domain/` and `useImportRun.test.tsx` to `tests/frontend/data/`. No assertion changed.
+- **Docs.** `Directory_Structure.md` (tree, "where does a thing go", a new "Renderer layering" section), `Architecture.md`, the frontend-design `components.md` and `conventions.md` (also dropped the nonexistent `lib/theme.ts`), and path references in the `docs/features/*_Implementation.md` files.
+- **Checks.** Typecheck, lint (with prettier) and build are clean. Unit: 1,412 passed (frontend 60 files, 495 tests, as before), with the known `Recovery.test.tsx` unhandled error unchanged. E2E: 43 or 44 passed; `accessibility/keyboard.spec.ts` (and once `sessions/turn-detail.spec.ts`) fails intermittently. The same spec failed 2 of 3 runs on an untouched HEAD worktree, so it is not caused by this change.
+- **Not done.** `sessions/detail/turns/` is still four levels deep, `recovery/` has no barrel and `dashboard/test-data.ts` (a fixture inside `src/`) stays. `app/ranges.test.ts` and `lib/dates.test.ts` are not matched by the frontend vitest include (`**/*.test.tsx`) and may not run. Fixing the glob would change the test count, so it is a separate follow-up.
 
 ### 12. `tests/` does not fully mirror `src/`
 **Issue.** `tests/backend/app/` and `tests/backend/import-runner/` map to top-level files rather than folders. `tests/backend/integration/` and `tests/backend/shared/` have no `src` counterpart.

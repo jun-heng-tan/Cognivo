@@ -3,8 +3,8 @@ import { Banner } from '@renderer/components/ui/Banner'
 import { Button } from '@renderer/components/ui/Button'
 import { ConfirmDialog } from '@renderer/components/ui/ConfirmDialog'
 import { Panel } from '@renderer/components/ui/Panel'
-import { ipc } from '@renderer/lib/ipc'
-import { useConsent } from '../../consent/ConsentProvider'
+import { ipc } from '@renderer/data/ipc'
+import { useConsent } from '@renderer/app/providers/ConsentProvider'
 
 type Phase = 'idle' | 'deleting' | 'relaunching'
 

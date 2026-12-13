@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { SessionDetail } from '@shared/ipc-contract'
-import { ipc } from '@renderer/lib/ipc'
+import { ipc } from '@renderer/data/ipc'
 
 export interface SessionDetailState {
   data: SessionDetail | null

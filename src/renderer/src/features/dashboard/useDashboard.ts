@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { DashboardData, DashboardSelection } from '@shared/ipc-contract'
 import { selectionKey } from '../../app/ranges'
-import { ipc } from '../../lib/ipc'
+import { ipc } from '../../data/ipc'
 
 export interface DashboardState {
   data: DashboardData | null

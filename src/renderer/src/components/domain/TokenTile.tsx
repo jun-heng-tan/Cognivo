@@ -1,5 +1,5 @@
 import { Figure, type FigureProps } from './Figure'
-import { SeriesSwatch, type Series } from './SeriesSwatch'
+import { SeriesSwatch, type Series } from '../ui/SeriesSwatch'
 
 const TOP = {
   1: 'border-t-series-1',

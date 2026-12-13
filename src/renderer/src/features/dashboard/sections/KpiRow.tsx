@@ -1,5 +1,5 @@
 import type { DashboardData } from '@shared/ipc-contract'
-import { KpiCard, KpiGrid } from '@renderer/components/ui/KpiCard'
+import { KpiCard, KpiGrid } from '@renderer/components/domain/KpiCard'
 import { reasonText } from '@renderer/lib/format'
 import { plural } from './plural'
 

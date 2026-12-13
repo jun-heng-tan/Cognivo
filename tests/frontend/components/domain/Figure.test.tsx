@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 afterEach(cleanup)
 
-import { Figure } from '@renderer/components/ui/Figure'
+import { Figure } from '@renderer/components/domain/Figure'
 import { formatUsd } from '@renderer/lib/format'
 
 describe('Figure', () => {

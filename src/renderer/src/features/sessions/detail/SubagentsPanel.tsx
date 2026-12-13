@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import type { SessionDetail } from '@shared/ipc-contract'
 import { Button } from '@renderer/components/ui/Button'
-import { CertaintyMark } from '@renderer/components/ui/CertaintyMark'
+import { CertaintyMark } from '@renderer/components/domain/CertaintyMark'
 import { Panel } from '@renderer/components/ui/Panel'
 import { NOT_AVAILABLE, formatCount, formatTokens, formatUsd } from '@renderer/lib/format'
 import { useSubagentDescriptions, type SubagentDescriptions } from './useSubagentDescriptions'

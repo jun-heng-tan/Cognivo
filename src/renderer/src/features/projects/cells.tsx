@@ -4,7 +4,7 @@ import type {
   ProjectKind,
   ProjectRating
 } from '@shared/ipc-contract'
-import { Money } from '../../components/ui/Money'
+import { Money } from '../../components/domain/Money'
 import { Tooltip } from '../../components/ui/Tooltip'
 import { formatCount, formatRating, reasonText } from '../../lib/format'
 import { isPartial } from './rows'

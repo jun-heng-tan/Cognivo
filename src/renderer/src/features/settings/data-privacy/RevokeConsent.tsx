@@ -3,7 +3,7 @@ import { Banner } from '@renderer/components/ui/Banner'
 import { Button } from '@renderer/components/ui/Button'
 import { ConfirmDialog } from '@renderer/components/ui/ConfirmDialog'
 import { Panel } from '@renderer/components/ui/Panel'
-import { useConsent } from '../../consent/ConsentProvider'
+import { useConsent } from '@renderer/app/providers/ConsentProvider'
 
 /** Revoke consent, with its confirmation. Renders only while consent is granted. */
 export function RevokeConsent({

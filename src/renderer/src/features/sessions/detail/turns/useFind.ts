@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { TurnFilters } from '@shared/ipc-contract'
 import { isTurnFiltered } from '@shared/turn-filter'
-import { ipc } from '@renderer/lib/ipc'
+import { ipc } from '@renderer/data/ipc'
 
 /** Milliseconds the text must rest before Find asks main. */
 const DEBOUNCE_MS = 200

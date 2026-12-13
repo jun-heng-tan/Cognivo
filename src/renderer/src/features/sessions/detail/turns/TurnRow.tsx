@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react'
 import type { TranscriptMissingReason, TurnFigureRow } from '@shared/ipc-contract'
-import { CertaintyMark } from '@renderer/components/ui/CertaintyMark'
+import { CertaintyMark } from '@renderer/components/domain/CertaintyMark'
 import { Highlight } from '@renderer/components/ui/Highlight'
 import {
   NOT_AVAILABLE,

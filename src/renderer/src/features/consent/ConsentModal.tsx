@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Banner } from '../../components/ui/Banner'
 import { Button } from '../../components/ui/Button'
 import { Modal } from '../../components/ui/Modal'
-import { ipc } from '../../lib/ipc'
+import { ipc } from '../../data/ipc'
 import { ConsentDetails } from './ConsentDetails'
 import { SourceSetupStep } from './SourceSetupStep'
 

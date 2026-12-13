@@ -1,10 +1,10 @@
 import type { DashboardData, DashboardTokenSlice } from '@shared/ipc-contract'
-import { CertaintyMark } from '@renderer/components/ui/CertaintyMark'
+import { CertaintyMark } from '@renderer/components/domain/CertaintyMark'
 import { DataTable } from '@renderer/components/ui/DataTable'
 import { Panel } from '@renderer/components/ui/Panel'
 import { SeriesSwatch, type Series } from '@renderer/components/ui/SeriesSwatch'
 import { StackedBar } from '@renderer/components/ui/StackedBar'
-import { TokenTile } from '@renderer/components/ui/TokenTile'
+import { TokenTile } from '@renderer/components/domain/TokenTile'
 import { NOT_AVAILABLE, formatPercent, formatTokens } from '@renderer/lib/format'
 import { modelSeries } from '@renderer/components/charts/modelSeries'
 

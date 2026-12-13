@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ipc } from '@renderer/lib/ipc'
+import { ipc } from '@renderer/data/ipc'
 
 /** 'loading', 'failed', or the description by agent id (null when there is none). */
 export type SubagentDescriptions = 'loading' | 'failed' | Record<string, string | null>

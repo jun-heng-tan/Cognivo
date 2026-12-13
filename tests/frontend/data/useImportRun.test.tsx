@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, renderHook } from '@testing-library/react'
 import type { ImportRunStatus } from '@shared/ipc-contract'
-import { useImportRun } from '@renderer/lib/useImportRun'
+import { useImportRun } from '@renderer/data/useImportRun'
 
 const status = (state: ImportRunStatus['state']): ImportRunStatus => ({
   state,

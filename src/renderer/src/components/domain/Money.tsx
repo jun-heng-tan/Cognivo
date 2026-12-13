@@ -1,5 +1,5 @@
 import type { CertaintyLabel } from '@shared/ipc-contract'
-import { CertaintyMark } from '@renderer/components/ui/CertaintyMark'
+import { CertaintyMark } from '@renderer/components/domain/CertaintyMark'
 import { NOT_AVAILABLE, formatUsd, reasonText } from '@renderer/lib/format'
 
 export const ESTIMATED_RULE = 'Estimated from token usage at API list prices.'

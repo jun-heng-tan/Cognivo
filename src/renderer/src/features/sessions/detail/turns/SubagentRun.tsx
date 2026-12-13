@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { TranscriptEntry } from '@shared/ipc-contract'
-import { CertaintyMark } from '@renderer/components/ui/CertaintyMark'
+import { CertaintyMark } from '@renderer/components/domain/CertaintyMark'
 import { Highlight } from '@renderer/components/ui/Highlight'
 import { formatTokens, formatUsd } from '@renderer/lib/format'
 import { COST_RULE, Value, plural } from '../values'

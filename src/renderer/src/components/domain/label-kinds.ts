@@ -1,6 +1,6 @@
 import type { LabelKind, LabelOption } from '@shared/ipc-contract'
-import type { NameOption } from '../components/ui/name-menu'
-import { formatCount } from './format'
+import type { NameOption } from './name-menu'
+import { formatCount } from '../../lib/format'
 
 export const KIND_TEXT: Record<LabelKind, { one: string; plural: string }> = {
   project: { one: 'project', plural: 'Projects' },

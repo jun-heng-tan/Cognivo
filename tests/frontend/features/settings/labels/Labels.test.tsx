@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { ConsentProvider } from '@renderer/features/consent'
+import { ConsentProvider } from '@renderer/app/providers/ConsentProvider'
 import { Labels } from '@renderer/features/settings/labels'
 import { installApi } from '../../../helpers/test-api'
 

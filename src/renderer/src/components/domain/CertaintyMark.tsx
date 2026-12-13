@@ -1,5 +1,5 @@
 import type { CertaintyLabel } from '@shared/ipc-contract'
-import { Tooltip } from './Tooltip'
+import { Tooltip } from '../ui/Tooltip'
 
 export type Certainty = CertaintyLabel
 

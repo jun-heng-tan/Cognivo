@@ -208,7 +208,7 @@ Project-level figures that are not per session (error rate, cost per active hour
 | `src/main/domains/projects/export.ts` | `parseProjectExportRequest`, `exportFileName`, `exportProjects` (consent, figures, dialog, write). |
 | `src/main/ipc/projects.ts` | `registerProjectsHandlers` (list, detail, export). |
 | `src/main/ipc/index.ts` | `showSaveDialog` (the injected save dialog). |
-| `src/preload/index.ts`, `src/renderer/src/lib/ipc.ts` | `projects.list`, `projects.detail`, `projects.export`. |
+| `src/preload/index.ts`, `src/renderer/src/data/ipc.ts` | `projects.list`, `projects.detail`, `projects.export`. |
 | `src/renderer/src/features/projects/useProjectExport.ts` | Export call, toasts, failure state. |
 | `src/shared/projects.ts` | `matchesProjectSearch` (search rule shared with the export). |
 | `src/renderer/src/app/nav.ts`, `app/Shell.tsx`, `app/ranges.ts` (`selectionKey`) | Route, shared range and `PeriodControl`, `onRangeLoaded`, state owner. |
@@ -218,9 +218,9 @@ Project-level figures that are not per session (error rate, cost per active hour
 | `src/renderer/src/features/projects/useProjectDetail.ts` | Detail fetch. |
 | `src/renderer/src/features/projects/detail/ProjectDetail.tsx`, `KpiStrip.tsx`, `OverviewTab.tsx`, `CostOverTime.tsx`, `BreakdownsTab.tsx`, `SessionsTab.tsx`, `ToolingTab.tsx`, `sessionRow.ts` | Detail page, KPI strip, tabs. |
 | `src/renderer/src/features/projects/detail/sessionsFilter.ts`; `app/ranges.ts` (`rangeDays`), `lib/dates.ts` (`ymdInZone`); `app/Shell.tsx` (`openSessionsFiltered`, `openSessionFromProject`) | Navigation to Sessions (PD9). |
-| `src/renderer/src/components/charts/StackedBarChart.tsx`, `modelSeries.ts`; `components/ui/KpiCard.tsx` (`KpiGrid columns`), `Figure.tsx` (`format="rating"`) | Stacked cost chart, model colours, five-up strip, rating format. |
+| `src/renderer/src/components/charts/StackedBarChart.tsx`, `modelSeries.ts`; `components/domain/KpiCard.tsx` (`KpiGrid columns`), `Figure.tsx` (`format="rating"`) | Stacked cost chart, model colours, five-up strip, rating format. |
 | `src/renderer/src/components/ui/DataTable.tsx`, `Tooltip.tsx`, `Money.tsx`; `lib/format.ts` (`formatChange`, `formatRating`) | Row click and `canOpen`; tooltips; cost cell; formats. |
-| `src/renderer/src/components/ui/CertaintyMark.tsx` | Uses the shared `Tooltip` (extracted from it). |
+| `src/renderer/src/components/domain/CertaintyMark.tsx` | Uses the shared `Tooltip` (extracted from it). |
 | `src/renderer/src/features/dashboard/useDashboard.ts`, `sections/SpendByProject.tsx`, `sections/SpendByModel.tsx`, `sections/plural.ts` | Overview side: reports its range (`onRangeLoaded`, `selectionKey`), Spend by project by label, model colours from `components/charts/modelSeries.ts`. |
 | `.claude/skills/frontend-design/references/components.md`, `conventions.md` §9 | DataTable row click, Tooltip, Money and StackedBarChart entries; the change-arrow colour exception. |
 
@@ -241,7 +241,7 @@ Project-level figures that are not per session (error rate, cost per active hour
 | `tests/frontend/components/ui/DataTable.test.tsx`, `Tooltip.test.tsx` | Row click, nested controls, Enter on the row only, `canOpen`; tooltip semantics. |
 | `tests/frontend/app/Shell.test.tsx` | Sidebar item, shared range, state kept across pages, a breakdown row opens Sessions with its chips, a session row opens the session. |
 | `tests/frontend/features/projects/ProjectDetail.test.tsx` | Request and focus, meta line, KPI cards and footnotes, hidden change reasons, partial and missing cost reasons, not found, unused, no usage and Widen, loading, errors, consent, refetch, late answers, tabs (keys, kept after Back), chart legend and split, Other models fold, model table, efficiency reasons, multi-label notes, None rows not openable, breakdown filters (task, type, tag, 30 days, All history, custom), long names, session rows, Show all, skills read-only, subagents. |
-| `tests/frontend/components/charts/StackedBarChart.test.tsx`, `tests/frontend/app/rangeDays.test.tsx`, `tests/frontend/components/ui/Figure.test.tsx`, `KpiCard.test.tsx` | Chart marks, tooltip, keyboard, legend, table; days in main's zone; rating format; five-up grid. |
+| `tests/frontend/components/charts/StackedBarChart.test.tsx`, `tests/frontend/app/rangeDays.test.tsx`, `tests/frontend/components/domain/Figure.test.tsx`, `KpiCard.test.tsx` | Chart marks, tooltip, keyboard, legend, table; days in main's zone; rating format; five-up grid. |
 | `tests/e2e/projects/projects-detail.spec.ts` | Real history: set a task, open the project, every tab, None not openable, task → Sessions with Project, Task and Date chips and one session, sort and search kept after Sessions and after Back, a session row opens it, no console errors, no `SECRET_`. |
 | `tests/e2e/accessibility/keyboard.spec.ts` | Keyboard only: open a project, reach and switch tabs (Arrow, Home, End), open a session with Enter. |
 | `tests/backend/domains/projects/csv.test.ts` | Header order, quoting round trip, injection guard (numbers unguarded), empty not 0, every `cost_status`, USD, ISO dates, integer tokens, search, numbers equal the list and the detail on stored sessions, privacy (`SECRET_`). |

@@ -47,7 +47,7 @@ Scope: what the code in this repo does today for **Sync only**: the import runne
 | Main | `ipc/import.ts` | `getImportStatus`, `handleImportStart` |
 | Main | `ipc/index.ts` | Registers `import:status` (not wrapped) and `import:start` (wrapped in `withDb(isResetting, ...)`) |
 | Main | `index.ts` | Builds the runner, startup `runner.start()`, dev override, quit shutdown |
-| Renderer | `lib/useImportRun.ts` | Polling, `start()`, start-problem text, `onDone` |
+| Renderer | `data/useImportRun.ts` | Polling, `start()`, start-problem text, `onDone` |
 | Renderer | `components/ui/SyncButton.tsx` | Button plus status line |
 | Renderer | `app/Shell.tsx` | The single `useImportRun`; Overview header button, banners, `refreshKey` |
 | Renderer | `features/settings/sources-sync/SourcesSync.tsx` | Sources and sync page status, prompt, start-problem banner |
@@ -458,11 +458,11 @@ Where the flag is raised is described in the producers' docs (source add/remove:
 | Startup, dev override, quit | `src/main/app/index.ts` |
 | Settings | `src/main/domains/settings/settings-store.ts` |
 | Types and channels | `src/shared/contract/import.ts`, `src/preload/index.ts` |
-| Hook | `src/renderer/src/lib/useImportRun.ts` |
+| Hook | `src/renderer/src/data/useImportRun.ts` |
 | Overview, banners | `src/renderer/src/app/Shell.tsx` |
 | Sources page status | `src/renderer/src/features/settings/sources-sync/SourcesSync.tsx` |
 | Button | `src/renderer/src/components/ui/SyncButton.tsx` |
-| Tests | `tests/unit/runner.test.ts`, `tests/unit/import-worker.test.ts`, `tests/unit/importer.test.ts`, `tests/unit/database-delete.test.ts`, `src/renderer/src/lib/useImportRun.test.tsx`, `src/renderer/src/components/ui/SyncButton.test.tsx`, `src/renderer/src/features/settings/sources-sync/SourcesSync.test.tsx`, `tests/e2e/launch.spec.ts`, `tests/e2e/dashboard.spec.ts`, `tests/e2e/sources.spec.ts`, `tests/e2e/consent-flow.spec.ts` |
+| Tests | `tests/unit/runner.test.ts`, `tests/unit/import-worker.test.ts`, `tests/unit/importer.test.ts`, `tests/unit/database-delete.test.ts`, `src/renderer/src/data/useImportRun.test.tsx`, `src/renderer/src/components/ui/SyncButton.test.tsx`, `src/renderer/src/features/settings/sources-sync/SourcesSync.test.tsx`, `tests/e2e/launch.spec.ts`, `tests/e2e/dashboard.spec.ts`, `tests/e2e/sources.spec.ts`, `tests/e2e/consent-flow.spec.ts` |
 | Intent | [Sync_Spec.md](Sync_Spec.md) |
 
 ## 17. IPC contract

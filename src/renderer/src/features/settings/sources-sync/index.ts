@@ -1,3 +1,3 @@
 export { SourcesSync } from './SourcesSync'
-export { SourcePathField } from './SourcePathField'
-export { canAdd, messageFor } from './sourceMessages'
+export { SourcePathField } from '@renderer/components/domain/SourcePathField'
+export { canAdd, messageFor } from '@renderer/components/domain/sourceMessages'

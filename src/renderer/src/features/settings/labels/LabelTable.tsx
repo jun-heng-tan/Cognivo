@@ -4,7 +4,7 @@ import { Button } from '@renderer/components/ui/Button'
 import { DataTable, type DataTableColumn } from '@renderer/components/ui/DataTable'
 import { InlineEditText } from '@renderer/components/ui/InlineEditText'
 import { formatCount } from '@renderer/lib/format'
-import { KIND_TEXT } from '@renderer/lib/label-kinds'
+import { KIND_TEXT } from '@renderer/components/domain/label-kinds'
 
 export interface LabelTableProps {
   kind: LabelKind

@@ -1,12 +1,12 @@
 import type { SessionDetail, SpentOnErrors } from '@shared/ipc-contract'
 import { BarList } from '@renderer/components/ui/BarList'
 import { Button } from '@renderer/components/ui/Button'
-import { CertaintyMark } from '@renderer/components/ui/CertaintyMark'
-import { KpiCard, KpiGrid } from '@renderer/components/ui/KpiCard'
+import { CertaintyMark } from '@renderer/components/domain/CertaintyMark'
+import { KpiCard, KpiGrid } from '@renderer/components/domain/KpiCard'
 import { Panel } from '@renderer/components/ui/Panel'
 import { ProgressBar } from '@renderer/components/ui/ProgressBar'
 import { StackedBar } from '@renderer/components/ui/StackedBar'
-import { TokenTile } from '@renderer/components/ui/TokenTile'
+import { TokenTile } from '@renderer/components/domain/TokenTile'
 import { SeriesSwatch, type Series } from '@renderer/components/ui/SeriesSwatch'
 import {
   NOT_AVAILABLE,

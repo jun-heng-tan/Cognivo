@@ -22,7 +22,7 @@ Scope: what the code in this repo does today. Every statement is backed by a fil
 | Main | `src/main/domains/settings/settings-store.ts` | `pricing: { overrides, appliedHash, lastRecalculatedAt }`, `setOverride`, `removeOverride`, `clearOverrides`, `setAppliedHash`, `clearAppliedHash`. `getPricingSettings().overrides` is a sanitised view: invalid entries are left out and logged `pricing.override_invalid`. The file keeps `pricing.overrides` exactly as stored. Unrelated writes copy it through, and only the three override setters change it. |
 | Main | `src/main/worker/runner.ts` `startRecalculate` | Consent, busy and reset checks, snapshot, spawn the `reprice` worker, progress, persist the hash. |
 | Worker | `src/main/worker/import-worker.ts` | Runs `repriceAll`, posts `reprice_progress` and `reprice_done`. |
-| Preload / renderer client | `src/preload/index.ts`, `src/renderer/src/lib/ipc.ts` | `ipc.pricing.get/setRates/resetModel/resetAll/recalculate`. |
+| Preload / renderer client | `src/preload/index.ts`, `src/renderer/src/data/ipc.ts` | `ipc.pricing.get/setRates/resetModel/resetAll/recalculate`. |
 | Renderer | `features/settings/pricing/Pricing.tsx` | Fetch, state, layout, reset dialogs. |
 | Renderer | `PriceTable.tsx`, `PriceEditor.tsx`, `PricingRules.tsx`, `DetectedModels.tsx`, `RecalculateBanner.tsx`, `rates.ts` | Table, editor and validation, read-only rules, detected models, banner and progress, formatting. |
 | Renderer | `app/nav.ts`, `app/Shell.tsx` | Route `pricing`. Sync now is disabled while a recalculation runs. |
@@ -154,6 +154,6 @@ Consent is `granted` only (revoked or outdated count as no consent).
 5. Keep overrides in `settings.json`, never in the database. Delete database clears `appliedHash` and keeps overrides.
 6. Never write overrides from the sanitised view. Only `setOverride`, `removeOverride` and `clearOverrides` change `pricing.overrides` on disk.
 7. When a new field changes `priceMessage`'s result, add it to `canonicalPricingJson`, or costs will not be marked out of date when it changes.
-8. If the shape of `PricingGetResult` or a result type changes, update `contract/pricing.ts`, the handler, the preload bridge, `lib/ipc.ts` and the tests together.
+8. If the shape of `PricingGetResult` or a result type changes, update `contract/pricing.ts`, the handler, the preload bridge, `data/ipc.ts` and the tests together.
 9. Never show a path or message content on this page.
 10. Update the acceptance table in [Pricing_Spec.md](Pricing_Spec.md) and run `graphify update .`.

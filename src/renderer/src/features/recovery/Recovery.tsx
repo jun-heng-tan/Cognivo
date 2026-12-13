@@ -4,7 +4,7 @@ import { Banner } from '../../components/ui/Banner'
 import { Button } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { Panel } from '../../components/ui/Panel'
-import { ipc } from '../../lib/ipc'
+import { ipc } from '../../data/ipc'
 
 export interface RecoveryProps {
   code: RecoveryCode

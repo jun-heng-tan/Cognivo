@@ -4,7 +4,7 @@ import { EmptyState } from '@renderer/components/ui/EmptyState'
 import { Panel } from '@renderer/components/ui/Panel'
 import { ProgressBar } from '@renderer/components/ui/ProgressBar'
 import { reasonText } from '@renderer/lib/format'
-import { Money } from '@renderer/components/ui/Money'
+import { Money } from '@renderer/components/domain/Money'
 
 export function SpendByProject({ data }: { data: DashboardData }): React.JSX.Element {
   return (

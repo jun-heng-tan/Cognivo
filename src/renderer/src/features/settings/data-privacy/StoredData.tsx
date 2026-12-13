@@ -3,8 +3,8 @@ import type { DataSummary } from '@shared/ipc-contract'
 import { Button } from '@renderer/components/ui/Button'
 import { Panel } from '@renderer/components/ui/Panel'
 import { formatCount, formatDate } from '@renderer/lib/format'
-import { ipc } from '@renderer/lib/ipc'
-import { useConsent } from '../../consent/ConsentProvider'
+import { ipc } from '@renderer/data/ipc'
+import { useConsent } from '@renderer/app/providers/ConsentProvider'
 
 type Load = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; data: DataSummary }
 

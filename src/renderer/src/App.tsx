@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ipc } from './lib/ipc'
+import { ipc } from './data/ipc'
 import { Shell } from './app/Shell'
 import { Recovery } from './features/recovery/Recovery'
 import type { BootInfo } from '@shared/ipc-contract'

@@ -7,7 +7,7 @@ import { ProgressBar } from '@renderer/components/ui/ProgressBar'
 import { SeriesSwatch, type Series } from '@renderer/components/ui/SeriesSwatch'
 import { StackedBar } from '@renderer/components/ui/StackedBar'
 import { formatCount, reasonText } from '@renderer/lib/format'
-import { Money } from '@renderer/components/ui/Money'
+import { Money } from '@renderer/components/domain/Money'
 
 export function SpendByModel({
   data,

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { LeaveGuardProvider } from '@renderer/app/leave-guard'
+import { LeaveGuardProvider } from '@renderer/app/providers/LeaveGuard'
 import { SessionDetail } from '@renderer/features/sessions/detail/SessionDetail'
 import { useSessionsState } from '@renderer/features/sessions/useSessionsState'
 import { installApi, sessionDetail } from '../../helpers/test-api'

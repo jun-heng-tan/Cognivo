@@ -19,7 +19,7 @@ Scope: what the code in this repo does today. Every statement is backed by a fil
 | Main | `src/main/ipc/index.ts` | Registers `data:summary`: `assertTrusted`, then `withDb(isResetting, ...)`, passing `settings`, `readDb`, `dbPath`. |
 | Main | `src/main/ipc/guard.ts` `withDb` | Throws `database_unavailable` while a database reset is in progress. |
 | Preload | `src/preload/index.ts` | `data.summary()` invokes `data:summary`. |
-| Renderer | `lib/ipc.ts` | `ipc.data.summary(): Promise<DataSummaryResult>`. |
+| Renderer | `data/ipc.ts` | `ipc.data.summary(): Promise<DataSummaryResult>`. |
 | Renderer | `StoredData.tsx` | Fetch, state machine, layout, `formatBytes`. |
 | Renderer | `DataPrivacy.tsx` | Mounts `<StoredData refreshKey={refreshKey + changes} />`. |
 | Renderer | `Shell.tsx` | Owns `refreshKey`, incremented when a sync run finishes. |
@@ -246,11 +246,11 @@ flowchart TD
 | DB path and read connection | `src/main/app/index.ts` (`dbPath`, `readStore`) |
 | Channel name and types | `src/shared/contract/data.ts` (`dataSummary: 'data:summary'`, `DataSummary`, `DataSummaryResult`) |
 | Preload bridge | `src/preload/index.ts` |
-| Renderer client | `src/renderer/src/lib/ipc.ts` |
+| Renderer client | `src/renderer/src/data/ipc.ts` |
 | Panel, `formatBytes` | `src/renderer/src/features/settings/data-privacy/StoredData.tsx` |
 | Mount, `refreshKey + changes` | `src/renderer/src/features/settings/data-privacy/DataPrivacy.tsx` |
 | Retention trigger | `src/renderer/src/features/settings/data-privacy/Retention.tsx` (`onChanged`) |
-| Sync-finished trigger | `src/renderer/src/app/Shell.tsx`, `src/renderer/src/lib/useImportRun.ts` |
+| Sync-finished trigger | `src/renderer/src/app/Shell.tsx`, `src/renderer/src/data/useImportRun.ts` |
 | Number and date formats | `src/renderer/src/lib/format.ts` |
 | Tests, main | `tests/unit/store-summary.test.ts`, `tests/unit/ipc-retention.test.ts` (`data:summary`) |
 | Tests, renderer | `src/renderer/src/features/settings/data-privacy/DataPrivacy.test.tsx` ("Stored on this computer", retention refetch) |

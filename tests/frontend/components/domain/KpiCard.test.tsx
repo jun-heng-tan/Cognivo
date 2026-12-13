@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 afterEach(cleanup)
 
-import { KpiCard, KpiGrid } from '@renderer/components/ui/KpiCard'
-import { TokenTile } from '@renderer/components/ui/TokenTile'
+import { KpiCard, KpiGrid } from '@renderer/components/domain/KpiCard'
+import { TokenTile } from '@renderer/components/domain/TokenTile'
 
 describe('KpiCard and TokenTile', () => {
   it('KpiCard shows value, mark and footnote', () => {

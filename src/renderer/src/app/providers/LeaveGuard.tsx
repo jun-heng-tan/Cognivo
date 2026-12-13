@@ -10,8 +10,8 @@ import {
   useState,
   type ReactNode
 } from 'react'
-import { ConfirmDialog } from '../components/ui/ConfirmDialog'
-import { ipc } from '../lib/ipc'
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
+import { ipc } from '../../data/ipc'
 
 interface Registration {
   dirty: boolean

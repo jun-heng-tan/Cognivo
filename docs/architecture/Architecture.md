@@ -121,8 +121,8 @@ src/
   preload/index.ts     The window.api bridge
   renderer/src/
     main.tsx, App.tsx  Start the UI. App asks main for the boot state first: recovery screen or the app.
-    app/               Overall layout and navigation
-    app/               Shell.tsx (renders the current page), nav.ts (sidebar and routes), period control
+    app/               Shell.tsx (renders the current page), nav.ts (sidebar and routes), period control;
+                       providers/ (ConsentProvider, LeaveGuard)
     features/          One folder per screen: dashboard/ (Overview), projects/ (list, detail/), sessions/ (list, detail/, bulk/), consent/, recovery/,
                        settings/ (labels, data-privacy, sources-sync, pricing, diagnostics)
     components/        Reusable pieces: ui/, charts/, layout/
@@ -252,7 +252,7 @@ All three sides import this one file. If a message is changed on one side only, 
 2. Write the logic in the domain (`src/main/domains/<domain>/`), with its queries in `src/main/store/repositories/`. It takes already-validated data, or `unknown` when a bad request has to become a typed result such as `invalid_input` or after a consent check. Validate with the schema through `parseInput` or `parseOrThrow` (`src/shared/parse-input.ts`, re-exported by `ipc/guard.ts`). Keep it free of `electron` imports so it is unit-testable.
 3. Register it in `src/main/ipc/<group>.ts` with the `handle` function it receives: `handle(IPC_CHANNELS.x, { parse?, db, after? }, (input) => domainCall(input, deps))`. `handle` is built once in `ipc/index.ts` (`createHandle`) and always runs `assertTrusted` first, then `parse`, then the reset guard. Registrars never see `ipcMain`, so a channel cannot skip the sender check. Set `db: true` when the handler uses a database handle: it then rejects with `database_unavailable` during a reset. Use `after` to log the settled result. A new group is one registrar file plus one line in `registerIpc`. Leave `parse` out when the handler must check consent first (a missing consent answers `no_consent`, not an invalid-input error).
 4. Implement it in `src/preload/index.ts`. TypeScript will error until you do, because `api: Api` must be complete.
-5. Add a wrapper in `src/renderer/src/lib/ipc.ts`.
+5. Add a wrapper in `src/renderer/src/data/ipc.ts`.
 6. Test the domain function in `tests/backend/domains/<domain>/` (see `consent.test.ts` for the pattern). `tests/backend/ipc/register.test.ts` already checks that every channel is registered, refuses an untrusted sender, and rejects during a reset only when `db: true`. Add the channel to its `DB_CHANNELS` list if it uses a database.
 
 Do not send huge payloads or class instances over IPC; arguments are copied with the structured clone algorithm, so use plain data.
@@ -274,7 +274,7 @@ Do not send huge payloads or class instances over IPC; arguments are copied with
 
 `eslint.config.js` turns the layer rules into errors, so `npm run lint` fails on a regression:
 
-- The renderer cannot import `electron`, `better-sqlite3`, Node built-ins, `main/`, `analysis-engine/` or `preload/`. Only `renderer/src/lib/ipc.ts` may touch `window.api`.
+- The renderer cannot import `electron`, `better-sqlite3`, Node built-ins, `main/`, `analysis-engine/` or `preload/`. Only `renderer/src/data/ipc.ts` may touch `window.api`.
 - `src/shared/` cannot import Node, Electron, SQLite, `main/` or the renderer, and cannot use `process`, `Buffer`, `__dirname` or `require`.
 - Only `*.schema.ts` files may import `zod`. The preload and the renderer may import types from them but never load them or `zod`, because the sandboxed preload cannot load packages. After a build, `out/preload/index.js` should require only `electron`.
 - `src/analysis-engine/` cannot import Electron, Node built-ins, `main/` or the renderer. It cannot import `better-sqlite3` at all.
@@ -305,7 +305,7 @@ Full detail is in [Database.md](Database.md). In short:
 
 | You are adding... | Put it in |
 | --- | --- |
-| A new message between window and backend | `shared/contract/<domain>.ts`, `main/ipc/`, `preload/index.ts`, `renderer/src/lib/ipc.ts`. Decide whether it needs consent; database-touching handlers set `db: true` |
+| A new message between window and backend | `shared/contract/<domain>.ts`, `main/ipc/`, `preload/index.ts`, `renderer/src/data/ipc.ts`. Decide whether it needs consent; database-touching handlers set `db: true` |
 | A new table or column | `main/store/schema.ts`, then run `npm run db:generate` (pre-release: this rewrites `0000_init.sql`; old local databases must be deleted) |
 | A new number calculated from imported data | A pure function in `analysis-engine/`, called from a job in `domains/analysis/` (`recompute-stale.ts` runs the jobs) |
 | Support for a new history field | `domains/importer/parser/` first, then `domains/importer/import.ts` |
@@ -313,21 +313,21 @@ Full detail is in [Database.md](Database.md). In short:
 | A new screen | `renderer/src/features/<name>/` (`index.ts` exports the page). Add the route in `app/nav.ts` and render it in `app/Shell.tsx` |
 | A piece used by one screen only | Inside that feature folder (`features/sessions/detail/`, `features/sessions/bulk/`) |
 | A data hook for one screen | `features/<name>/use<Thing>.ts` |
-| A hook used by several screens | `renderer/src/lib/` (like `useImportRun`, `useLabels`) |
-| A reusable UI piece (no data, no IPC) | `renderer/src/components/ui/`; charts in `components/charts/`; page frame in `components/layout/` |
+| A hook used by several screens | `renderer/src/data/` (like `useImportRun`, `useLabels`) |
+| A reusable UI piece (no data, no IPC, no contract types) | `renderer/src/components/ui/`; domain-aware pieces in `components/domain/`; charts in `components/charts/`; page frame in `components/layout/` |
 | Colors, spacing, fonts | `renderer/src/styles/tokens.css` and `themes/`, never hard-coded in components |
 | Code shared by main and renderer | `src/shared/` (no Node or DOM imports) |
 | Tests | `tests/backend/<area>/` (mirrors `src/main`, domains under `domains/`), `tests/frontend/<area>/`, `tests/e2e/`. Sample history goes in `tests/fixtures/` |
 | How cost is read | `main/domains/importer/parser/index.ts` (`parseCostState`) and `main/domains/dashboard/dashboard.ts` (`allocateCost`) |
 
-Rule of thumb: the renderer only calls `lib/ipc.ts`; only `main/ipc/` registrars call into `main/*` logic; only the worker writes imported and derived tables.
+Rule of thumb: the renderer only calls `data/ipc.ts`; only `main/ipc/` registrars call into `main/*` logic; only the worker writes imported and derived tables.
 
 ## End-to-end walkthrough: "Sync now" to new numbers on Overview
 
 ```mermaid
 flowchart TB
-    A[SyncButton click] --> B[lib/useImportRun.ts]
-    B --> C[lib/ipc.ts importStart]
+    A[SyncButton click] --> B[data/useImportRun.ts]
+    B --> C[data/ipc.ts importStart]
     C --> D[preload window.api.import.start]
     D -->|import:start| E[main/ipc/import.ts]
     E --> F[worker/runner.ts<br/>consent, sources, prices snapshot]
@@ -345,7 +345,7 @@ flowchart TB
 
 | # | Step | Where |
 | --- | --- | --- |
-| 1 | The click calls the shared run hook, which calls the one IPC wrapper | `components/ui/SyncButton.tsx`, `lib/useImportRun.ts`, `lib/ipc.ts` |
+| 1 | The click calls the shared run hook, which calls the one IPC wrapper | `components/ui/SyncButton.tsx`, `data/useImportRun.ts`, `data/ipc.ts` |
 | 2 | Preload forwards it as an `import:start` message | `preload/index.ts` |
 | 3 | `handle` checks the sender (`assertTrusted`) and the reset guard, and the registrar asks the runner to start | `main/ipc/index.ts` (`createHandle`), `main/ipc/import.ts` |
 | 4 | The runner checks consent, resolves source folders, snapshots prices and retention, and starts the worker | `main/worker/runner.ts` |
@@ -353,7 +353,7 @@ flowchart TB
 | 6 | It prices messages and rebuilds `session_metrics` and `usage_rollup` for the touched sessions | `domains/analysis/recompute-stale.ts` |
 | 7 | It deletes sessions past the retention cutoff and gives new sessions a default project label | `main/domains/retention/`, `main/domains/sessions/labels.ts` |
 | 8 | The worker posts `done`. The runner stores the last sync time, and `import:status` returns it | `worker/runner.ts`, `settings/settings-store.ts` |
-| 9 | While the run is active, the hook asks for status every second and shows progress. When it finishes, the screens reload | `lib/useImportRun.ts`, `app/Shell.tsx` (`refreshKey`) |
+| 9 | While the run is active, the hook asks for status every second and shows progress. When it finishes, the screens reload | `data/useImportRun.ts`, `app/Shell.tsx` (`refreshKey`) |
 | 10 | The dashboard hook sends `dashboard:get` with the period. Main validates it, checks consent, and runs read-only SQL over `usage_rollup` | `features/dashboard/useDashboard.ts`, `main/ipc/dashboard.ts`, `main/domains/dashboard/dashboard.ts` (`getDashboard`) |
 | 11 | One `DashboardData` object comes back and the sections draw it | `features/dashboard/sections/` |
 

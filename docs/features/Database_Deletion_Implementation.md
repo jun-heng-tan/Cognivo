@@ -340,7 +340,7 @@ The recovery reset relaunches into the same startup path.
 | Runner `shutdown`, `cancel`, `start` gates (`isResetting`, consent, sources) | `src/main/worker/runner.ts` |
 | Boot decision and recovery codes | `src/main/app/boot.ts` |
 | Contract types: `DatabaseDeleteResult`, `RecoveryActionResult`, `RecoveryCode`, channels `database:delete`, `recovery:reset`, `recovery:quit` | `src/shared/contract/app.ts` |
-| Bridges | `src/preload/index.ts`, `src/renderer/src/lib/ipc.ts` |
+| Bridges | `src/preload/index.ts`, `src/renderer/src/data/ipc.ts` |
 | Settings UI | `src/renderer/src/features/settings/data-privacy/DeleteDatabase.tsx`, `DataPrivacy.tsx` |
 | Recovery UI and routing | `src/renderer/src/features/recovery/Recovery.tsx`, `src/renderer/src/App.tsx` |
 | Dialog | `src/renderer/src/components/ui/ConfirmDialog.tsx` |

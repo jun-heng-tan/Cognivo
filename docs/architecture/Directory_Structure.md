@@ -120,14 +120,22 @@ src/renderer/
   index.html           Page shell with the CSP meta tag
   src/
     main.tsx, App.tsx  Start the UI; App asks main for the boot state first
-    app/               Shell (renders the current page), nav, period control, leave guard
+    app/               Shell (renders the current page), nav, period control; providers/ (ConsentProvider, LeaveGuard)
     features/          One folder per screen: dashboard/, projects/ (detail/), sessions/ (detail/, bulk/), consent/, recovery/,
                        settings/ (labels, data-privacy, sources-sync, pricing, diagnostics)
-    components/        Reusable pieces: ui/ (incl. DataTable, Tooltip, Money), charts/ (incl. StackedBarChart,
-                       modelSeries), layout/
-    lib/               ipc.ts (the only file that calls window.api), shared hooks, formatting
+    components/        Reusable pieces: ui/ (generic: DataTable, Tooltip; no @shared, data/ or feature imports),
+                       domain/ (know the contract: Money, Figure, CertaintyMark, label pickers), charts/, layout/
+    data/              ipc.ts (the only file that calls window.api) and the hooks shared by several screens
+                       (useImportRun, useLabels)
+    lib/               Pure helpers: formatting (format.ts) and dates (dates.ts)
     styles/            tokens.css, themes/ (light and dark)
 ```
+
+### Renderer layering
+
+Dependencies point down only: `features/` and `app/` may use `components/` and `data/`; `components/domain/` may use `components/ui/`, `data/` and `lib/`; `components/ui/` and `lib/` use neither features nor each other's upper layers. Lint enforces it (`eslint.config.js`, renderer zones). Barrels (`index.ts`) are optional in the renderer, so deep imports within a feature are fine; across features, import the file or the barrel if one exists.
+
+A feature folder usually holds the page component, its `use*.ts` hooks, and a `components/` or `<part>/` folder for pieces only that feature uses.
 
 ## Path aliases
 
@@ -195,7 +203,10 @@ docs/
 | Background job work | `src/main/worker/` |
 | A calculation over stored data | A pure function in `src/analysis-engine/`, plus a job in `src/main/domains/analysis/` |
 | A screen | `src/renderer/src/features/<name>/` |
-| A reusable UI piece | `src/renderer/src/components/ui/` |
+| A generic UI piece (no contract types, no IPC) | `src/renderer/src/components/ui/` |
+| A reusable piece that knows the domain (contract types, labels, certainty) | `src/renderer/src/components/domain/` |
+| A wrapper over `window.api`, or a hook shared by several screens | `src/renderer/src/data/` |
+| App-wide state used by several features (consent, leave guard) | `src/renderer/src/app/providers/` |
 | A test | The matching folder under `tests/` (see above) |
 | A decision record | `docs/architecture/` (an ADR folder is planned, finding 14) |
 

@@ -1,5 +1,5 @@
 import type { SessionCard as Card } from '@shared/ipc-contract'
-import { CertaintyMark } from '../../components/ui/CertaintyMark'
+import { CertaintyMark } from '../../components/domain/CertaintyMark'
 import {
   NOT_AVAILABLE,
   formatCount,

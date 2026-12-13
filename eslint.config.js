@@ -46,8 +46,34 @@ const noSchemaFiles = {
 
 const noMainOrEngine = {
   regex: '^(@main|@analysis-engine)(/|$)|^(\\.\\./)+(main|analysis-engine|preload)(/|$)',
-  message: 'The renderer talks to main only through window.api (lib/ipc.ts).'
+  message: 'The renderer talks to main only through window.api (data/ipc.ts).'
 }
+// Renderer layering (docs/review/Architecture_Review_2026-12-10.md, finding 11):
+// features -> components/domain -> components/ui, and data/ and lib/ sit below the components.
+const rendererPaths = [electronPath, sqlitePath, zodTypesOnly, ...nodePaths]
+const rendererPatterns = [sharedAlias, deepRelative, noMainOrEngine, noSchemaFiles]
+const noFeatures = {
+  regex: '^@renderer/features(/|$)|^(\\.\\./)+features(/|$)',
+  message: 'Shared renderer code must not depend on features/. Move the shared piece down instead.'
+}
+const noDomainComponents = {
+  regex: '^@renderer/components/domain(/|$)|^(\\.\\./)+domain(/|$)',
+  message: 'components/ui is generic: domain-aware pieces belong in components/domain/.'
+}
+const noData = {
+  regex: '^@renderer/data(/|$)|^(\\.\\./)+data(/|$)',
+  message: 'Only features/, app/ and components/domain/ reach data/ (the window.api wrappers).'
+}
+const noComponents = {
+  regex: '^@renderer/components(/|$)|^(\\.\\./)+components(/|$)',
+  message: 'lib/ and data/ sit below components/ and must not import it.'
+}
+const noSharedContract = {
+  regex: '^@shared(/|$)',
+  message:
+    'components/ui is generic: code that needs @shared contract types belongs in components/domain/.'
+}
+
 const noRendererOrMain = {
   regex: '^(@main|@renderer)(/|$)|^(\\.\\./)+(main|renderer|preload|analysis-engine)(/|$)',
   message: 'This layer must not depend on the main process or the renderer.'
@@ -151,17 +177,53 @@ export default tseslint.config(
     files: ['src/renderer/src/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-imports': zone({
-        paths: [electronPath, sqlitePath, zodTypesOnly, ...nodePaths],
-        patterns: [sharedAlias, deepRelative, noMainOrEngine, noSchemaFiles]
+        paths: rendererPaths,
+        patterns: rendererPatterns
       }),
       'no-restricted-properties': [
         'error',
         {
           object: 'window',
           property: 'api',
-          message: "Reach window.api only through 'ipc' in lib/ipc.ts."
+          message: "Reach window.api only through 'ipc' in data/ipc.ts."
         }
       ]
+    }
+  },
+  {
+    files: ['src/renderer/src/components/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': zone({
+        paths: rendererPaths,
+        patterns: [...rendererPatterns, noFeatures]
+      })
+    }
+  },
+  {
+    files: ['src/renderer/src/components/ui/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': zone({
+        paths: rendererPaths,
+        patterns: [...rendererPatterns, noFeatures, noDomainComponents, noData, noSharedContract]
+      })
+    }
+  },
+  {
+    files: ['src/renderer/src/lib/**/*.{ts,tsx}', 'src/renderer/src/data/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': zone({
+        paths: rendererPaths,
+        patterns: [...rendererPatterns, noFeatures, noComponents]
+      })
+    }
+  },
+  {
+    files: ['src/renderer/src/lib/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': zone({
+        paths: rendererPaths,
+        patterns: [...rendererPatterns, noFeatures, noComponents, noData]
+      })
     }
   },
   {
@@ -174,7 +236,7 @@ export default tseslint.config(
     }
   },
   {
-    files: ['src/renderer/src/lib/ipc.ts'],
+    files: ['src/renderer/src/data/ipc.ts'],
     rules: { 'no-restricted-properties': 'off' }
   },
   {

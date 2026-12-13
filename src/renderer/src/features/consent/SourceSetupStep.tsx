@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react'
 import { Banner } from '../../components/ui/Banner'
 import { Button } from '../../components/ui/Button'
 import { Modal } from '../../components/ui/Modal'
-import { ipc } from '../../lib/ipc'
-import { SourcePathField, canAdd, messageFor } from '../settings/sources-sync'
+import { ipc } from '../../data/ipc'
+import { SourcePathField } from '@renderer/components/domain/SourcePathField'
+import { canAdd, messageFor } from '@renderer/components/domain/sourceMessages'
 
 export interface SourceSetupStepProps {
   /** The sources were saved and one sync was started (or the setup was already done). */

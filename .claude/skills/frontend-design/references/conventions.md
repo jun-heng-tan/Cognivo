@@ -20,7 +20,12 @@ src/
       tokens.css             # type, spacing, radius, motion, layout (all themes)
       base.css               # body typography, focus, reduced motion (in @layer base)
       index.css              # `@import 'tailwindcss'` plus the files above
-    components/ui/           # shared components from components.md
+    components/ui/           # generic components from components.md (no contract types, no IPC)
+    components/domain/       # reusable pieces that know the contract: Money, Figure, CertaintyMark, label pickers
+    app/providers/           # app-wide state: ConsentProvider, LeaveGuard
+    data/
+      ipc.ts                 # the one wrapper around window.api
+      useImportRun.ts, useLabels.ts   # hooks shared by several screens
     features/
       overview/
       projects/
@@ -32,16 +37,14 @@ src/
       settings/              # each feature: components/, hooks/, index.ts
     lib/
       format.ts              # every number, money, date, and token formatter
-      ipc.ts                 # the one wrapper around window.api
-      theme.ts               # applies data-theme from preferences
     App.tsx
     main.tsx
 ```
 
 Rules:
 
-- Import from a module path, not a barrel. Each feature exposes one `index.ts`, and nothing imports from another feature's internals.
-- Only `lib/ipc.ts` touches `window.api`. Features call hooks built on it.
+- Import the file you need. Barrels (`index.ts`) are optional in the renderer, not required. Layers point down only (`features/` and `app/` over `components/domain/` over `components/ui/`; `data/` and `lib/` below the components), and lint enforces it.
+- Only `data/ipc.ts` touches `window.api`. Features call hooks built on it.
 - `shared/` holds types only. It holds no logic that depends on Node or the DOM.
 
 ## 2. Naming
@@ -63,13 +66,13 @@ Rules:
 - Variants (`primary`, `selected`) are a `Record` of class strings keyed by the prop, not nested ternaries.
 - Global element rules live in `base.css` inside `@layer base`. Anything outside a layer beats every utility.
 - Cards use `border border-rule` (the old `--border-card`) and no shadow. Do not add `box-shadow` to a card.
-- Theme switching is handled once, in `lib/theme.ts`. It sets `data-theme` on `<html>`. No component reads the OS preference or uses a media query for colour.
+- Theme switching is handled once, in the theme CSS (`styles/themes/`). No component reads the OS preference or uses a media query for colour.
 - Style the element itself. Avoid descendant selectors such as `[&_td]:` unless the markup is shared across files and a constant holds the string (see `CONSENT_TABLE`).
 - Focus: `base.css` sets one `:focus-visible` outline for the whole app. Never remove the outline without a replacement.
 
 ## 4. Data access
 
-- Every call to the main process goes through `lib/ipc.ts`. Components never touch `window.api` directly.
+- Every call to the main process goes through `data/ipc.ts`. Components never touch `window.api` directly.
 - Server-like state (anything the main process owns) uses TanStack Query over the typed bridge. Use query keys as a factory: `['sessions', 'list', filters] as const`.
 - Client-only UI state (open panels, selected tab) uses `useState` or `useReducer`. Add Zustand only when two distant components need the same UI state.
 - The renderer does not calculate money, health, or limits. If a screen needs a derived number, add it to the analysis output in `main/` and the contract in `shared/`.

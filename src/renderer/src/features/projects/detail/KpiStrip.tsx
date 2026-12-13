@@ -1,6 +1,6 @@
 import type { ProjectHeadline, ProjectTokens } from '@shared/ipc-contract'
-import { KpiCard, KpiGrid } from '@renderer/components/ui/KpiCard'
-import { ESTIMATED_RULE } from '@renderer/components/ui/Money'
+import { KpiCard, KpiGrid } from '@renderer/components/domain/KpiCard'
+import { ESTIMATED_RULE } from '@renderer/components/domain/Money'
 import {
   formatChange,
   formatCount,

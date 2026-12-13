@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { DashboardSelection, ProjectDetail } from '@shared/ipc-contract'
 import { selectionKey } from '../../app/ranges'
-import { ipc } from '../../lib/ipc'
+import { ipc } from '../../data/ipc'
 
 export interface ProjectDetailState {
   /** The last detail loaded for this project; kept while the next loads and after a failed refresh. */

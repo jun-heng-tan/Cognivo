@@ -5,7 +5,7 @@ import {
   type StackedBucket,
   type StackedSeries
 } from '@renderer/components/charts/StackedBarChart'
-import { CertaintyMark } from '@renderer/components/ui/CertaintyMark'
+import { CertaintyMark } from '@renderer/components/domain/CertaintyMark'
 import { EmptyState } from '@renderer/components/ui/EmptyState'
 import { Panel } from '@renderer/components/ui/Panel'
 import { formatBucket, formatUsd } from '@renderer/lib/format'

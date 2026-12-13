@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { RatingButtons } from '@renderer/components/ui/RatingButtons'
+import { RatingButtons } from '@renderer/components/domain/RatingButtons'
 afterEach(cleanup)
 
 describe('RatingButtons', () => {

@@ -1,7 +1,7 @@
 import type { ProjectDetail } from '@shared/ipc-contract'
 import { DataTable } from '@renderer/components/ui/DataTable'
 import { EmptyState } from '@renderer/components/ui/EmptyState'
-import { Money } from '@renderer/components/ui/Money'
+import { Money } from '@renderer/components/domain/Money'
 import { Panel } from '@renderer/components/ui/Panel'
 import { formatCount } from '@renderer/lib/format'
 

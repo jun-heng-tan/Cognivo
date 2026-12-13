@@ -6,7 +6,7 @@ import type {
   TurnSummary
 } from '@shared/ipc-contract'
 import { isTurnFiltered, matchesTurn } from '@shared/turn-filter'
-import { ipc } from '@renderer/lib/ipc'
+import { ipc } from '@renderer/data/ipc'
 
 /** Turns requested per page. */
 export const TURN_PAGE = 100

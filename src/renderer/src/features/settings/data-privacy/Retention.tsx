@@ -5,9 +5,9 @@ import { ConfirmDialog } from '@renderer/components/ui/ConfirmDialog'
 import { Panel } from '@renderer/components/ui/Panel'
 import { SegmentedControl } from '@renderer/components/ui/SegmentedControl'
 import { formatCount } from '@renderer/lib/format'
-import { ipc } from '@renderer/lib/ipc'
-import type { ImportRun } from '@renderer/lib/useImportRun'
-import { useConsent } from '../../consent/ConsentProvider'
+import { ipc } from '@renderer/data/ipc'
+import type { ImportRun } from '@renderer/data/useImportRun'
+import { useConsent } from '@renderer/app/providers/ConsentProvider'
 
 const MAX_DAYS = 36500
 const OPTIONS = [

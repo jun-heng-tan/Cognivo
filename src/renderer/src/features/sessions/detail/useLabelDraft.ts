@@ -2,7 +2,7 @@
 // Pure helpers plus one hook; nothing is saved here (see SessionDetail's Update).
 import { useCallback, useMemo, useState } from 'react'
 import type { LabelUpdate, SessionLabels } from '@shared/ipc-contract'
-import { findName, normalizeName, type NameOption } from '@renderer/components/ui/name-menu'
+import { findName, normalizeName, type NameOption } from '@renderer/components/domain/name-menu'
 
 /** Text fields are plain strings while editing; '' means none. */
 export interface Draft {

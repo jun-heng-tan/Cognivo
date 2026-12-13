@@ -10,11 +10,11 @@ import { Panel } from '@renderer/components/ui/Panel'
 import { SyncButton } from '@renderer/components/ui/SyncButton'
 import { useThrottledText } from '@renderer/components/layout/useThrottledText'
 import { formatCount, formatRelative } from '@renderer/lib/format'
-import { ipc } from '@renderer/lib/ipc'
-import type { ImportRun } from '@renderer/lib/useImportRun'
-import { useConsent } from '../../consent/ConsentProvider'
-import { canAdd, messageFor } from './sourceMessages'
-import { SourcePathField } from './SourcePathField'
+import { ipc } from '@renderer/data/ipc'
+import type { ImportRun } from '@renderer/data/useImportRun'
+import { useConsent } from '@renderer/app/providers/ConsentProvider'
+import { canAdd, messageFor } from '@renderer/components/domain/sourceMessages'
+import { SourcePathField } from '@renderer/components/domain/SourcePathField'
 
 export interface SourcesSyncProps {
   run: ImportRun

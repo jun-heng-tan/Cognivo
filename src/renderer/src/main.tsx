@@ -5,7 +5,7 @@ import '@fontsource/inter/500.css'
 import '@fontsource/inter/600.css'
 import '@fontsource/inter/700.css'
 import App from './App'
-import { ipc } from './lib/ipc'
+import { ipc } from './data/ipc'
 import './styles/index.css'
 
 const CODE = /^[A-Za-z0-9_.:-]{1,64}$/

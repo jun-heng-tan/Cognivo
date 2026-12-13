@@ -4,7 +4,7 @@ import { PageHeader } from '@renderer/components/layout/PageHeader'
 import { Banner } from '@renderer/components/ui/Banner'
 import { Button } from '@renderer/components/ui/Button'
 import { Panel } from '@renderer/components/ui/Panel'
-import { ipc } from '@renderer/lib/ipc'
+import { ipc } from '@renderer/data/ipc'
 
 export function Diagnostics(): React.JSX.Element {
   const [info, setInfo] = useState<DiagnosticsInfo | null>(null)

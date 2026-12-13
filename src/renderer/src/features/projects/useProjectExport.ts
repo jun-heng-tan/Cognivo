@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react'
 import type { ProjectExportRequest } from '@shared/ipc-contract'
 import type { ToastMessage } from '../../components/ui/Toast'
-import { ipc } from '../../lib/ipc'
+import { ipc } from '../../data/ipc'
 
 export interface ProjectExportState {
   exporting: boolean

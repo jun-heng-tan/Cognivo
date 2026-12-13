@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { SessionListPage, SessionListQuery } from '@shared/ipc-contract'
-import { ipc } from '../../lib/ipc'
+import { ipc } from '../../data/ipc'
 
 export interface SessionListState {
   /** The last page loaded; kept while the next one loads. */

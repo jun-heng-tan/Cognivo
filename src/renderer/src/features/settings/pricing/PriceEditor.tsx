@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 import type { PricingTokenRates } from '@shared/ipc-contract'
 import { Button } from '@renderer/components/ui/Button'
 import { Modal } from '@renderer/components/ui/Modal'
-import { ipc } from '@renderer/lib/ipc'
+import { ipc } from '@renderer/data/ipc'
 import { RATE_FIELDS, serverMessage, validateRate, type RateKey } from './rates'
 
 export interface PriceEditorProps {

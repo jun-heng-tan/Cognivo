@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { TranscriptMissingReason, TurnContent } from '@shared/ipc-contract'
-import { ipc } from '@renderer/lib/ipc'
+import { ipc } from '@renderer/data/ipc'
 
 export type SettledTurn =
   | { status: 'ready'; content: TurnContent }

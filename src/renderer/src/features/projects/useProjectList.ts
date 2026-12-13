@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { DashboardSelection, ProjectListPage } from '@shared/ipc-contract'
 import { selectionKey } from '../../app/ranges'
-import { ipc } from '../../lib/ipc'
+import { ipc } from '../../data/ipc'
 
 export interface ProjectListState {
   /** The last list loaded; kept while the next one loads and after a failed refresh. */

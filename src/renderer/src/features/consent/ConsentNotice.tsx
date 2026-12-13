@@ -1,6 +1,6 @@
 import { Banner } from '../../components/ui/Banner'
 import { Button } from '../../components/ui/Button'
-import { useConsent } from './ConsentProvider'
+import { useConsent } from '../../app/providers/ConsentProvider'
 
 const COPY = {
   not_granted: [
