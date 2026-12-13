@@ -12,8 +12,8 @@
 ## Where a new test goes
 
 - Backend: `tests/backend/<area>/<name>.test.ts`, where `<area>` matches the folder in `src/main`
-  (domains live under `domains/<domain>/`) or `analysis-engine`. Tests for `src/shared` go in `tests/shared/`. Anything that bundles and runs the real worker goes in `integration/`.
-- Frontend: `tests/frontend/<path under src/renderer/src>/<Component>.test.tsx`. Mirror the source
+  (domains live under `domains/<domain>/`) or `analysis-engine`. Tests for `src/shared` go in `tests/shared/`. Anything that bundles and runs the real worker goes in `integration/`, a top-level suite with no `src` counterpart that needs `tests/helpers/build-worker.ts`.
+- Frontend: `tests/frontend/<path under src/renderer/src>/<Component>.test.tsx` (or `.test.ts` for code without JSX). Mirror the source
   path. Import renderer code with `@renderer/...` and shared types with `@shared/...`.
   Shared test doubles (the `window.api` stub) live in `frontend/helpers/test-api.ts`.
 - E2E: `tests/e2e/<area>/<name>.spec.ts`. Import plumbing from `../support` (temp dirs, launching

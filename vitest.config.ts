@@ -21,7 +21,7 @@ export default defineConfig({
         resolve: { alias: { '@renderer': renderer, '@shared': shared } },
         test: {
           name: 'frontend',
-          include: ['tests/frontend/**/*.test.tsx'],
+          include: ['tests/frontend/**/*.test.{ts,tsx}'],
           environment: 'jsdom'
         }
       }

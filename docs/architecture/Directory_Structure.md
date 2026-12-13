@@ -165,9 +165,9 @@ tests/
     worker/            src/main/worker (runner.test.ts)
     logging/           src/main/logging
     analysis-engine/   src/analysis-engine (pure functions; the jobs are tested under domains/analysis/)
-    integration/       Suites that bundle and run the real worker thread
+    integration/       Top-level suite with no src counterpart: bundles and runs the real worker thread (needs tests/helpers/build-worker.ts)
   shared/              Tests for src/shared (code that runs in both environments)
-  frontend/            Vitest (jsdom). Mirrors src/renderer/src; helpers/test-api.ts stubs window.api
+  frontend/            Vitest (jsdom). Mirrors src/renderer/src (*.test.ts or *.test.tsx); helpers/test-api.ts stubs window.api
   e2e/                 Playwright against the built Electron app, grouped by user-facing area; support/ is plumbing
   perf/                *.perf.ts importer and transcript throughput
   fixtures/            Synthetic Claude Code JSONL files. Never commit real history.

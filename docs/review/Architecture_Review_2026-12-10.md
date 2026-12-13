@@ -21,7 +21,7 @@ The main weakness is in the main process. It has **no data-access or service lay
 | 9 | Renderer data access: no caching or invalidation, and the hook layer is not used everywhere | Medium | M | Optional, deferred |
 | 10 | Inconsistent folder conventions in `src/main` | Low–Med | S | Done |
 | 11 | Inconsistent feature layout and hidden cross-feature dependencies in the renderer (**done**, see finding) | Low–Med | S | Done |
-| 12 | `tests/` does not fully mirror `src/` | Low | S | Mostly done (via the folder move) |
+| 12 | `tests/` does not fully mirror `src/` | Low | S | Done |
 | 13 | Path aliases defined but unused (**done**, see finding) | Low | S | Done |
 | 14 | Docs and context drift | Low | S | Open |
 | 15 | Worker job orchestration is coupled to the worker entry | Opportunity | M | Covered by `Import_Review_2026-12-13.md` |
@@ -347,6 +347,13 @@ Each module takes a raw `better-sqlite3` `Database` and writes its own queries a
 **Why it matters.** It's harder to find the tests for a module.
 
 **Recommended solution.** The restructuring in finding 10 fixes most of this. Also move `tests/backend/shared` to `tests/shared/`, since shared code runs in both environments, and keep `integration/` as a documented top-level suite.
+
+**Status: done (2026-12-13).** Structure and docs only; no assertion changed. The folder move (2026-12-12) did most of the work: `tests/backend/` mirrors `src/main`, and `tests/backend/shared` moved to `tests/shared/`. Closed out now:
+- **Skipped tests.** The frontend vitest glob matched only `*.test.tsx`, so `tests/frontend/app/ranges.test.ts` and `tests/frontend/lib/dates.test.ts` never ran (the open item in finding 11). It is now `*.test.{ts,tsx}`. Both pass unchanged: frontend 62 files and 506 tests (was 60 and 495).
+- **Name clash.** `tests/frontend/components/layout/Shell.test.tsx` tested `AppShell`, `PageHeader` and `Sidebar`, not `app/Shell`. It is now `layout.test.tsx`.
+- **Kept on purpose.** `tests/backend/analysis-engine/` stays under `backend/` (the engine tests run in the backend project). `tests/backend/integration/` is documented as a top-level suite with no `src` counterpart.
+- **Docs.** `Directory_Structure.md` and `tests/README.md`.
+- **Not done.** No new tests for untested modules (most `ipc/*.ts`, `src/preload`).
 
 ### 13. Path aliases are defined but unused
 **Issue.** `@shared` and `@renderer` are configured in `electron.vite.config.ts`, `tsconfig.web.json` and `vitest.config.ts`. The code uses deep relative paths instead (e.g. `../../../../shared/ipc-contract`), and `tsconfig.node.json` has no `paths` at all.
