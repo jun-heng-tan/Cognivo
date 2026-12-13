@@ -71,6 +71,16 @@ const zone = ({ paths = [], patterns = [] }) => ['error', { paths, patterns }]
 // Domains depend downward only (finding 4): store/, common/, @shared, and the few folders each one
 // is listed to use. Shared pure helpers live in main/common/; shared range logic in domains/period/.
 const sidewaysForbidden = {
+  analysis: [
+    'dashboard',
+    'importer',
+    'period',
+    'projects',
+    'retention',
+    'sessions',
+    'settings',
+    'transcript'
+  ],
   dashboard: ['transcript', 'retention', 'importer', 'sessions'],
   importer: ['dashboard', 'retention', 'sessions', 'projects', 'transcript', 'period'],
   period: ['dashboard', 'projects', 'sessions', 'transcript', 'retention', 'importer'],
@@ -100,16 +110,6 @@ const noMainLayers = {
   regex: '^@main/(store|domains|ipc|app|worker)(/|$)',
   message: 'main/common/ holds pure helpers: it must not depend on other main layers.'
 }
-
-// Files that still run SQL outside store/ (finding 1). Remove a file from this list when its
-// queries move to store/repositories/; the SQL rule then guards it.
-const sqlOutsideStore = [
-  'src/analysis-engine/price-messages.ts',
-  'src/analysis-engine/recompute-stale.ts',
-  'src/analysis-engine/reprice.ts',
-  'src/analysis-engine/session-metrics.ts',
-  'src/analysis-engine/usage-rollup.ts'
-]
 
 const sqlCall = [
   'CallExpression[callee.property.name=/^(prepare|transaction)$/]',
@@ -191,15 +191,7 @@ export default tseslint.config(
     files: ['src/analysis-engine/**/*.ts'],
     rules: {
       'no-restricted-imports': zone({
-        paths: [
-          electronPath,
-          {
-            ...sqlitePath,
-            allowTypeImports: true,
-            message: 'The engine may only import types from better-sqlite3.'
-          },
-          ...nodePaths
-        ],
+        paths: [electronPath, sqlitePath, ...nodePaths],
         patterns: [sharedAlias, noRendererOrMain]
       })
     }
@@ -255,10 +247,6 @@ export default tseslint.config(
         }
       ]
     }
-  },
-  {
-    files: sqlOutsideStore,
-    rules: { 'no-restricted-syntax': 'off' }
   },
   prettier
 )

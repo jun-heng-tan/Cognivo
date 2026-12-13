@@ -2,9 +2,10 @@
 // any that "have messages but no metrics or rollup rows".
 import type Database from 'better-sqlite3'
 import type { EffectivePricing } from '@shared/pricing'
-import { priceSessionMessages } from './price-messages'
-import { recomputeSessionMetrics } from './session-metrics'
-import { recomputeUsageRollup } from './usage-rollup'
+import { incompleteSessionIds } from '@main/store/repositories/sessions'
+import { priceSessionMessages } from './price-job'
+import { recomputeSessionMetrics } from './session-metrics-job'
+import { recomputeUsageRollup } from './usage-rollup-job'
 
 export interface RecomputeStaleOptions {
   /** Sessions written by this run. null means "unknown, too many": recompute all. */
@@ -27,23 +28,8 @@ export interface RecomputeStaleResult {
  * Sessions that have api_messages but no usage_rollup rows or no session_metrics row; with `uncosted`,
  * also sessions that have a message with cost_status NULL.
  */
-export function findIncompleteSessions(db: Database.Database, uncosted = false): string[] {
-  return (
-    db
-      .prepare(
-        `SELECT s.session_id AS id FROM sessions s
-         WHERE EXISTS (SELECT 1 FROM api_messages m WHERE m.session_id = s.session_id)
-           AND (NOT EXISTS (SELECT 1 FROM usage_rollup u WHERE u.session_id = s.session_id)
-                OR NOT EXISTS (SELECT 1 FROM session_metrics x WHERE x.session_id = s.session_id)
-                ${
-                  uncosted
-                    ? 'OR EXISTS (SELECT 1 FROM api_messages c WHERE c.session_id = s.session_id AND c.cost_status IS NULL)'
-                    : ''
-                })`
-      )
-      .all() as { id: string }[]
-  ).map((r) => r.id)
-}
+export const findIncompleteSessions = (db: Database.Database, uncosted = false): string[] =>
+  incompleteSessionIds(db, uncosted)
 
 export function recomputeStale(
   db: Database.Database,

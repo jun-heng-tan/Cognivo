@@ -3,9 +3,11 @@
 // Reads stored tokens only; never re-reads transcript files. No electron import.
 import type Database from 'better-sqlite3'
 import type { EffectivePricing } from '@shared/pricing'
-import { priceSessionMessages } from './price-messages'
-import { recomputeSessionMetrics } from './session-metrics'
-import { recomputeUsageRollup } from './usage-rollup'
+import { clearSessionCosts, sessionIdsWithMessages } from '@main/store/repositories/message-pricing'
+import { transactional } from '@main/store/transaction'
+import { priceSessionMessages } from './price-job'
+import { recomputeSessionMetrics } from './session-metrics-job'
+import { recomputeUsageRollup } from './usage-rollup-job'
 
 export interface RepriceOptions {
   onProgress?: (done: number, total: number) => void
@@ -24,14 +26,9 @@ export function repriceAll(
   pricing: EffectivePricing,
   opts: RepriceOptions = {}
 ): RepriceResult {
-  const ids = (
-    db.prepare('SELECT DISTINCT session_id FROM api_messages').all() as { session_id: string }[]
-  ).map((r) => r.session_id)
-  const reset = db.prepare(
-    'UPDATE api_messages SET priced_model = NULL, cost_status = NULL, derived_cost_micro_usd = NULL WHERE session_id = ?'
-  )
-  const one = db.transaction((id: string, now: string) => {
-    reset.run(id)
+  const ids = sessionIdsWithMessages(db)
+  const one = transactional(db, (id: string, now: string) => {
+    clearSessionCosts(db, id)
     priceSessionMessages(db, [id], pricing)
     recomputeUsageRollup(db, { sessionIds: [id], now })
     // The cached session cost must follow the new prices too.

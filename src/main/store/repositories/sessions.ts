@@ -1,4 +1,5 @@
 import type Database from 'better-sqlite3'
+import { idsParam, SESSION_IDS_IN } from './ids'
 
 /** True when the session is stored. */
 export const sessionExists = (db: Database.Database, sessionId: string): boolean =>
@@ -100,3 +101,41 @@ export const deleteSessionsById = (db: Database.Database, sessionIds: string[]):
   db
     .prepare(`DELETE FROM sessions WHERE session_id IN (${sessionIds.map(() => '?').join(',')})`)
     .run(...sessionIds).changes
+
+/** Every stored session id. */
+export const allSessionIds = (db: Database.Database): string[] =>
+  (db.prepare('SELECT session_id FROM sessions').all() as { session_id: string }[]).map(
+    (r) => r.session_id
+  )
+
+/** The given ids that are stored sessions, as a set. */
+export const existingSessionIds = (db: Database.Database, ids: readonly string[]): Set<string> =>
+  new Set(
+    db
+      .prepare<{ ids: string }, { session_id: string }>(
+        `SELECT session_id FROM sessions WHERE session_id IN (${SESSION_IDS_IN})`
+      )
+      .all({ ids: idsParam(ids) })
+      .map((r) => r.session_id)
+  )
+
+/**
+ * Sessions that have api_messages but no usage_rollup rows or no session_metrics row; with `uncosted`,
+ * also sessions that have a message with cost_status NULL.
+ */
+export const incompleteSessionIds = (db: Database.Database, uncosted = false): string[] =>
+  (
+    db
+      .prepare(
+        `SELECT s.session_id AS id FROM sessions s
+         WHERE EXISTS (SELECT 1 FROM api_messages m WHERE m.session_id = s.session_id)
+           AND (NOT EXISTS (SELECT 1 FROM usage_rollup u WHERE u.session_id = s.session_id)
+                OR NOT EXISTS (SELECT 1 FROM session_metrics x WHERE x.session_id = s.session_id)
+                ${
+                  uncosted
+                    ? 'OR EXISTS (SELECT 1 FROM api_messages c WHERE c.session_id = s.session_id AND c.cost_status IS NULL)'
+                    : ''
+                })`
+      )
+      .all() as { id: string }[]
+  ).map((r) => r.id)

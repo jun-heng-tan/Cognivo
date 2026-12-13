@@ -11,7 +11,7 @@ import {
 import { getSession, updateSession } from '../../../../src/main/domains/sessions/operations'
 import type { ConsentState, LabelUpdate } from '../../../../src/shared/ipc-contract'
 import type { SettingsStore } from '../../../../src/main/domains/settings/settings-store'
-import { recomputeSessionMetrics } from '../../../../src/analysis-engine/session-metrics'
+import { recomputeSessionMetrics } from '../../../../src/main/domains/analysis/session-metrics-job'
 import { openStore } from '../../../../src/main/store/connection'
 
 const T = '2026-11-18T14:05:00.000Z'

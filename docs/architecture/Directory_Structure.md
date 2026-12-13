@@ -13,7 +13,7 @@ Cognivo/
     preload/           The window.api bridge
     renderer/          The React UI
     shared/            Contract and pure helpers used by every side
-    analysis-engine/   Calculations on data already in the database
+    analysis-engine/   Pure calculations over plain records (no database)
   tests/               Every automated test
   docs/                Product, architecture, features, reviews
   resources/           Files bundled with the app (pricing.json)
@@ -85,7 +85,7 @@ src/main/
 | `common/` | `@shared`, Node built-ins | `electron`, `store/`, `domains/`, `ipc/`, `app/`, `worker/` |
 | `store/` | `logging/`, `@shared`, `better-sqlite3`, `drizzle-orm` | domains, ipc |
 | `worker/` | `domains/`, `store/`, `@engine` | `electron` |
-| SQL calls (`prepare`, `transaction`, `exec`) | allowed in `store/` | elsewhere in `main/` and `analysis-engine/` (the 5 analysis-engine files that still hold SQL are exempt until finding 6) |
+| SQL calls (`prepare`, `transaction`, `exec`) | allowed in `store/` | elsewhere in `main/` and `analysis-engine/` |
 
 ### Dependencies between domains (finding 4)
 
@@ -111,8 +111,10 @@ src/shared/            contract/ (channels and types, one file per domain, plus 
                        request schemas for main; ipc-contract.ts re-exports it), app, data, dashboard,
                        labels, projects (search rule), sessions (domain constants), parse-input, ymd, log-types, model-id,
                        pricing, turn-filter. No Node, Electron or DOM imports; runs in main and renderer.
-src/analysis-engine/   price-messages, reprice, session-metrics, usage-rollup, recompute-stale,
-                       turn-assignment, skill-attribution. No Electron, no fs, no clock.
+src/analysis-engine/   price-messages (priceStoredMessage), session-metrics (computeSessionMetrics), usage-rollup
+                       (computeUsageRollup, hourOf), turn-assignment, skill-attribution. Pure functions over plain
+                       records: no database, no Electron, no fs, no clock. The jobs that load and store them live
+                       in src/main/domains/analysis/.
 src/renderer/
   index.html           Page shell with the CSP meta tag
   src/
@@ -153,7 +155,7 @@ tests/
     store/             src/main/store (repositories/ for store/repositories)
     worker/            src/main/worker (runner.test.ts)
     logging/           src/main/logging
-    analysis-engine/   src/analysis-engine
+    analysis-engine/   src/analysis-engine (pure functions; the jobs are tested under domains/analysis/)
     integration/       Suites that bundle and run the real worker thread
   shared/              Tests for src/shared (code that runs in both environments)
   frontend/            Vitest (jsdom). Mirrors src/renderer/src; helpers/test-api.ts stubs window.api
@@ -190,7 +192,7 @@ docs/
 | A table or column | `src/main/store/schema.ts`, then `npm run db:generate` |
 | App start, window or shutdown code | `src/main/app/` |
 | Background job work | `src/main/worker/` |
-| A calculation over stored data | `src/analysis-engine/` |
+| A calculation over stored data | A pure function in `src/analysis-engine/`, plus a job in `src/main/domains/analysis/` |
 | A screen | `src/renderer/src/features/<name>/` |
 | A reusable UI piece | `src/renderer/src/components/ui/` |
 | A test | The matching folder under `tests/` (see above) |
@@ -198,6 +200,5 @@ docs/
 
 ## Known gaps (planned, not done)
 
-- SQL still lives in 5 analysis-engine files (`price-messages`, `recompute-stale`, `reprice`, `session-metrics`, `usage-rollup`); they move behind `store/repositories/` with finding 6.
 - Domains have no `index.ts` public API yet (finding 10's convention); cross-domain imports reach into files.
 - About 135 files still import `@shared/ipc-contract` (the barrel) rather than `@shared/contract`; migrating them is optional and can be done gradually.

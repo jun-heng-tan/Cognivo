@@ -8,23 +8,25 @@ The foundations are sound. There is one typed IPC contract (`src/shared/ipc-cont
 
 The main weakness is in the main process. It has **no data-access or service layer**. SQL is spread across about 20 modules, including the IPC layer, and domain modules depend on each other sideways. This is the root cause of most findings below. Fixing it now, while `src/main` and `src/analysis-engine` total about 9k lines, costs much less than fixing it later.
 
-| # | Finding | Impact | Effort |
-|---|---------|--------|--------|
-| 1 | SQL spread across domains and the IPC layer; no repository layer (**done** for `src/main`, see finding) | High | M–L |
-| 2 | IPC handlers mix transport, validation and domain logic (**done**, see finding) | High | M |
-| 3 | `ipc-contract.ts` is one 1,063-line file covering every domain | High | S–M |
-| 4 | Sideways coupling between domains (`sessions → dashboard`, `importer → retention`) (**done**, see finding) | Medium | S |
-| 5 | Architectural boundaries enforced by convention only | Medium | S |
-| 6 | Analysis engine coupled to the SQLite connection | Medium | M |
-| 7 | Composition root holds module-level mutable state (**done**, see finding) | Medium | S–M |
-| 8 | Hand-written input validation spread across files | Medium | M |
-| 9 | Renderer data access: no caching or invalidation, and the hook layer is not used everywhere | Medium | M |
-| 10 | Inconsistent folder conventions in `src/main` | Low–Med | S |
-| 11 | Inconsistent feature layout and hidden cross-feature dependencies in the renderer | Low–Med | S |
-| 12 | `tests/` does not fully mirror `src/` | Low | S |
-| 13 | Path aliases defined but unused (**done**, see finding) | Low | S |
-| 14 | Docs and context drift | Low | S |
-| 15 | Worker job orchestration is coupled to the worker entry | Opportunity | M |
+| # | Finding | Impact | Effort | Status |
+|---|---------|--------|--------|--------|
+| 1 | SQL spread across domains and the IPC layer; no repository layer (**done** for `src/main`, see finding) | High | M–L | Done |
+| 2 | IPC handlers mix transport, validation and domain logic (**done**, see finding) | High | M | Done |
+| 3 | `ipc-contract.ts` is one 1,063-line file covering every domain | High | S–M | Done |
+| 4 | Sideways coupling between domains (`sessions → dashboard`, `importer → retention`) (**done**, see finding) | Medium | S | Done |
+| 5 | Architectural boundaries enforced by convention only | Medium | S | Done |
+| 6 | Analysis engine coupled to the SQLite connection (**done**, see finding) | Medium | M | Done |
+| 7 | Composition root holds module-level mutable state (**done**, see finding) | Medium | S–M | Done |
+| 8 | Hand-written input validation spread across files | Medium | M | Done |
+| 9 | Renderer data access: no caching or invalidation, and the hook layer is not used everywhere | Medium | M | Optional, deferred |
+| 10 | Inconsistent folder conventions in `src/main` | Low–Med | S | Partly done (folder move done; per-domain `index.ts` not) |
+| 11 | Inconsistent feature layout and hidden cross-feature dependencies in the renderer | Low–Med | S | Open |
+| 12 | `tests/` does not fully mirror `src/` | Low | S | Mostly done (via the folder move) |
+| 13 | Path aliases defined but unused (**done**, see finding) | Low | S | Done |
+| 14 | Docs and context drift | Low | S | Open |
+| 15 | Worker job orchestration is coupled to the worker entry | Opportunity | M | Covered by `Import_Review_2026-12-13.md` |
+| 16 | Plan for more than one writer process early | Opportunity | S | Open (ADR needed) |
+| 17 | Add a `data-changed` event channel from main to the renderer | Opportunity | S–M | Optional, deferred |
 
 ---
 
@@ -52,15 +54,15 @@ Each module takes a raw `better-sqlite3` `Database` and writes its own queries a
 - Move existing queries over first, without changing behaviour. Start with the IPC-layer SQL (`ipc/pricing.ts`, `ipc/transcript.ts`), then `sessions/`.
 - Keep the parser pure: it returns parsed records and `importer/import.ts` persists them.
 
-**Status: done (2026-12-12), except the analysis engine.** No behaviour changed. Notes:
+**Status: done (2026-12-12); the analysis engine was finished with finding 6 (2026-12-13).** No behaviour changed. Notes:
 - **Repositories.** `store/repositories/` now has `activity.ts` (tool_events, turns, compactions and subagent_runs reads), `api-messages.ts`, `import-writer.ts`, `labels.ts`, `rollups.ts` (usage_rollup: dashboard aggregates and per-session models), `session-labels.ts` (the label, tag and task-type links), `session-list.ts` (the Sessions list `WHERE`/`ORDER BY` builder), `sessions.ts` (exists, cwd, source path, detail row, expired count and ids, delete by id), `source-files.ts` and `stored-data-summary.ts`. `createImportWriter(db)` prepares the importer's 19 statements once per run, including `PRICE_INPUT_CHANGED`. `labels.ts` takes a constrained `NameTable` union and keeps the identifier maps in `store/`, so domains never pass raw table names. The sessions domain resolves project-name and date logic and passes values to `session-list.ts`.
 - **Duplicates removed.** The session-existence check was in 6 places in `main` and is now one function. The subagent source-path query was in 2 places and is now in `source-files.ts`. `ipc/transcript.ts` reaches the existence check through the `sessionExists` re-export in `domains/transcript/cache.ts`; cache eviction stays in `ipc/`.
 - **Transactions.** New `store/transaction.ts` has `inTransaction(db, fn)` and `transactional(db, fn)`. Domains open transactions only through these. Nested calls are savepoints, and throwing rolls back. Transaction boundaries are the same as before.
 - **No SQL left in.** `ipc/pricing.ts`, `ipc/transcript.ts`, all of `domains/sessions/*`, `dashboard/dashboard.ts`, `retention/index.ts`, `transcript/locate.ts` and `importer/import.ts`.
 - **Stale entries.** Three `sqlOutsideStore` entries had no SQL, only `RegExp#exec`: `dashboard/time.ts`, `importer/parser/classify.ts` and `sessions/figures.ts`. The claim above that the parser touches the DB was out of date, so no parser change was needed.
-- **Not done.** `sqlOutsideStore` in `eslint.config.js` now lists only the 5 analysis-engine files (`price-messages`, `recompute-stale`, `reprice`, `session-metrics`, `usage-rollup`). They wait for finding 6, because the engine may not import `main/*`. `ipcUsesRepositories` was unchanged then (dashboard, pricing, retention); finding 2 removed it.
+- **Engine.** `sqlOutsideStore` in `eslint.config.js` listed the 5 analysis-engine files (`price-messages`, `recompute-stale`, `reprice`, `session-metrics`, `usage-rollup`) until finding 6 moved their SQL into `store/repositories/`. The list is gone. `ipcUsesRepositories` was unchanged then (dashboard, pricing, retention); finding 2 removed it.
 - **API notes.** `detail.ts#nameOptions` is now `(db, table: NameTable)`. `label-names.ts#KIND_TABLES` dropped its unused `link` field. Every other exported domain function kept its module and signature. No existing test was edited.
-- **Follow-ups.** `applyRetention` deletes, then prunes labels, in separate transactions. The importer's `finish` transaction runs `readFileSync` (`readAgentMeta`) inside it. The engine's `recomputeStale` steps commit separately. The engine still duplicates the session-exists and all-session-ids queries (finding 6).
+- **Follow-ups.** `applyRetention` deletes, then prunes labels, in separate transactions. The importer's `finish` transaction runs `readFileSync` (`readAgentMeta`) inside it. The `recomputeStale` steps commit separately. The duplicate session-exists and all-session-ids queries in the engine were removed by finding 6.
 - **Tests.** 12 new: `tests/backend/store/transaction.test.ts` (4) and `tests/backend/store/repositories/{sessions (3), source-files (1), labels (2), import-writer (2)}.test.ts`.
 - **Checks.** Typecheck, lint, unit (1,125 passed: the earlier 1,113 plus 12 new), perf (2) and e2e (40 passed) match the pre-change baseline. The known `Recovery.test.tsx` unhandled error is unchanged.
 
@@ -180,7 +182,7 @@ Each module takes a raw `better-sqlite3` `Database` and writes its own queries a
 **Status: done (2026-12-10).** Native ESLint rules, no new dependency. The rules are listed in the "Boundaries enforced by lint" section of `Architecture.md`. Notes:
 - **Config.** Each zone in `eslint.config.js` lists its full set of restricted paths and patterns, because a later block replaces an earlier block's `no-restricted-imports` options.
 - **Violations fixed.** `main.tsx` called `window.api` directly; it now uses `ipc.logWrite`. `ipc/dashboard.ts → ipc/pricing.ts` and `ipc/transcript.ts → ipc/sessions.ts` are gone: `isSessionId` moved to `ipc/guard.ts`, and `hasMessages` moved to `store/repositories/api-messages.ts` (it runs SQL, so it belongs in `store/`).
-- **Added beyond the finding.** `electron` is restricted to the three files that need it. A SQL-outside-`store/` rule is active, with the 23 existing files listed in `sqlOutsideStore`. It matches `prepare`, `transaction`, and `exec` with a string argument only, since bare `exec` also matches `RegExp#exec`. The list should shrink as finding 1 progresses. **Update (2026-12-12):** it now lists only the 5 analysis-engine files.
+- **Added beyond the finding.** `electron` is restricted to the three files that need it. A SQL-outside-`store/` rule is active, with the 23 existing files listed in `sqlOutsideStore`. It matches `prepare`, `transaction`, and `exec` with a string argument only, since bare `exec` also matches `RegExp#exec`. The list should shrink as finding 1 progresses. **Update (2026-12-12):** it listed only the 5 analysis-engine files. **Update (2026-12-13):** the list is removed (finding 6), and the engine may not import `better-sqlite3` at all.
 - **Window API.** `window.api` is blocked with `no-restricted-properties`, not `no-restricted-globals` (`window` itself is fine to use).
 - **Not covered.** There is no rule on `src/main/**` importing `@renderer`, and `import-worker.ts` still reaches the engine by relative path (no `@engine` alias).
 - **Follow-up.** The zone globs are written against today's folders. Re-point them when finding 10's `domains/` move lands. **Done (2026-12-12)** with the folder move below.
@@ -195,6 +197,18 @@ Each module takes a raw `better-sqlite3` `Database` and writes its own queries a
 **Recommended solution.**
 - Split each step into two parts: (a) pure functions over plain records, for example `computeSessionMetrics(turns) → metrics`, and (b) a thin `*-job.ts` that loads data through the repositories from finding 1 and writes the results back.
 - Over time, `src/analysis-engine/` should contain only (a), and the jobs should move to the worker pipeline.
+
+**Status: done (2026-12-13).** No behaviour change: the SQL text, row order, counts and transaction boundaries are the same. Notes:
+- **Engine is pure.** `src/analysis-engine/` has no `better-sqlite3` and no SQL. `session-metrics.ts` has `computeSessionMetrics({ messages, tools, turnCount })`, `usage-rollup.ts` has `computeUsageRollup(messages)` (buckets in first-seen order) and `price-messages.ts` has `priceStoredMessage(row, pricing)`. `hourOf`, `costOf`, `sumOrNull` and `sessionCostReason` stay. `recompute-stale.ts` and `reprice.ts` left the engine, since they only sequence jobs. The barrel `index.ts` re-exports the three pure modules.
+- **Jobs.** New `src/main/domains/analysis/` has `price-job.ts`, `session-metrics-job.ts`, `usage-rollup-job.ts`, `recompute-stale.ts` and `reprice.ts`. Function names and signatures are unchanged (`priceSessionMessages`, `recomputeSessionMetrics`, `recomputeUsageRollup`, `recomputeStale`, `findIncompleteSessions`, `repriceAll`), so only the callers' imports changed. Each job keeps its one transaction, now through `inTransaction`. `repriceAll` keeps one `transactional` per session, and the nested jobs are savepoints as before. I chose `domains/` over `worker/` so the import pipeline (finding 15) can compose the jobs later.
+- **Repositories.** `sessions.ts` gained `allSessionIds`, `existingSessionIds` and `incompleteSessionIds`. New `message-pricing.ts` (`uncostedSessionIds`, `sessionIdsWithMessages`, `clearSessionCosts`, `createMessagePricingWriter`) and `session-metrics.ts` (`createSessionMetricsWriter`, which owns the `not_computed_yet` first-insert rule). `rollups.ts` gained `createUsageRollupWriter`. Writers prepare their statements once per job call, like `createImportWriter`. Row types live in `store/`, so `store/` does not import the engine.
+- **Duplicates removed.** The per-id `SELECT 1 FROM sessions` check in two jobs is now one `existingSessionIds` query (json_each) inside the job's transaction. The job filters its ids with a Set, so caller order and duplicates are kept. The all-sessions query was in 2 places and is now `allSessionIds`.
+- **Lint.** `sqlOutsideStore` and its `off` block are removed, so the SQL rule covers all of `src/main` and the engine. The engine zone no longer allows type imports from `better-sqlite3`. `sidewaysForbidden` gained `analysis` (it may not import dashboard, importer, period, projects, retention, sessions, settings or transcript). Probes confirmed that a `db.prepare` in the engine and an `analysis` to `sessions` import both fail lint.
+- **Callers.** `import-worker.ts` imports from `@main/domains/analysis/*`. `detail-fixture.ts`, `sessions/detail.test.ts` and `project-detail.perf.ts` changed imports only.
+- **Tests.** The DB-based engine tests moved to `tests/backend/domains/analysis/` (`session-metrics-job`, `usage-rollup-job`, `recompute-stale`, `reprice`) with only their imports changed; the `hourOf` cases stayed in `tests/backend/analysis-engine/usage-rollup.test.ts`. 26 new tests: pure `compute-session-metrics` (7), `compute-usage-rollup` (6) and `price-messages` (3), and repository tests in `sessions` (4), `message-pricing` (3) and `session-metrics` (3).
+- **Checks.** Typecheck and lint (including prettier) are clean. Unit: 1,412 passed (the earlier 1,386 plus 26 new). Perf: 3 passed. E2E: 44 passed. The known `Recovery.test.tsx` unhandled error is unchanged.
+- **Docs.** `Architecture.md`, `Directory_Structure.md` and `Database.md` describe the pure engine and the `domains/analysis/` jobs.
+- **Follow-ups.** The jobs could move into the worker pipeline with finding 15. The pure functions could now serve what-if pricing in the renderer, which was the other reason for the split.
 
 ### 7. The composition root holds module-level mutable state
 **Issue.**
@@ -257,6 +271,13 @@ Each module takes a raw `better-sqlite3` `Database` and writes its own queries a
 - Have main push a `data-changed` event (domain + ids) after imports and edits, and invalidate matching queries when it arrives.
 - Route all IPC through hooks.
 - Consider a hash router once session deep links are needed.
+
+**Decision (2026-12-13): optional, deferred.** The app works correctly without this. The cost of skipping it is stale views after a sync, label edit or reset until the user refreshes or navigates, and this grows with each feature. Notes:
+- **Depends on finding 17.** Invalidation needs the `data-changed` event. Without it, the cache has nothing to react to.
+- **Do only if** auto-sync or live updates are planned (see `Import_Review_2026-12-13.md` findings 6 and 16), or stale views become an actual complaint.
+- **Lighter option first.** Skip TanStack Query and add a small `useDataChanged(domain, refetch)` hook that replaces the `refreshKey` props. It gives most of the benefit with far less migration. Then route the direct `ipc.*` callers (`Retention.tsx`, `BulkEditDialog.tsx`) through hooks.
+- **Defer.** The full TanStack Query migration and the hash router. Nothing else in the sequencing needs them.
+- **Suggested order if done.** 17 plumbing, then the hook migration one domain at a time, then the direct-call cleanup.
 
 ---
 
@@ -378,6 +399,16 @@ Each module takes a raw `better-sqlite3` `Database` and writes its own queries a
 - Add a typed event section to the contract (`events: { dataChanged, importProgress }`), exposed through preload as `on*` subscriptions.
 - This pairs with finding 9.
 
+**Decision (2026-12-13): optional, do only if auto-sync is planned.** The current design works, since the renderer already refreshes after the user's own actions. Notes:
+- **What it is.** The main process (Node, owns the DB and worker) can't message the renderer (the React window) today, except for `leaveGuard.onLeaveRequested`. This finding adds that direction: main sends a small typed message such as `{ domain, ids }` after a sync, an edit or retention, and the preload exposes a subscribe function.
+- **Why it is the cheaper half.** It is small plumbing with low risk, and it unlocks Import Review findings 6 (auto-sync refresh) and 16 (pushed progress, ending the 1 s poll in `useImportRun`). Without auto-sync, those two have little reason to exist.
+- **Implementation cautions (Electron).**
+  - Expose only a typed `on*` through the preload, never raw `ipcRenderer`.
+  - `on*` must return an unsubscribe function, and the renderer must call it on unmount.
+  - Check that the window still exists before sending (`webContents.isDestroyed()`).
+  - Throttle progress events once, in main.
+- **Suggested order.** Typed events in the contract, then the preload `on*`, then main sends after sync, edits and retention. Nothing needs to consume it at first.
+
 ---
 
 ## Target layout for `src/main`
@@ -420,7 +451,7 @@ src/main/
       stored-data-summary.ts
   worker/               worker entry, runner (was import-runner.ts), pipeline
   logging/              cross-cutting
-src/analysis-engine/    stays separate; pure calculations (finding 6)
+src/analysis-engine/    stays separate; pure calculations, no database (finding 6)
 src/shared/             IPC contract and pure helpers
 ```
 
@@ -434,7 +465,7 @@ src/shared/             IPC contract and pure helpers
 - The current name collisions go away (`importer/import.ts`, `ipc/import.ts`, `import-runner.ts`).
 - Don't nest further, for example with `services/` inside each domain. Each domain is only 1–10 files.
 
-**Status: folder move done (2026-12-12).** Steps 1 to 3 below are complete. Step 4 is done for `src/main` (finding 1); the analysis engine waits for finding 6. Notes:
+**Status: folder move done (2026-12-12).** Steps 1 to 3 below are complete. Step 4 is done (finding 1 for `src/main`, finding 6 for the analysis engine). Notes:
 - **Moved.** `app/` (index, boot, quit, unsaved-guard), `domains/` (dashboard, importer, pricing, retention, sessions, settings, sources, transcript), `worker/runner.ts` (was `import-runner.ts`), `store/connection.ts` (was `db.ts`), `store/repositories/stored-data-summary.ts` (was `store/summary.ts`). Stale `.gitkeep` files removed. File names inside domains are unchanged and domains have no `index.ts` yet.
 - **Imports.** A codemod rewrote 228 specifiers. Cross-folder imports in `src/main` use `@main/...`; the new `@engine` alias replaces the deep `../../analysis-engine/...` paths.
 - **Tests.** `tests/backend/` now mirrors the layout (`domains/`, `worker/runner.test.ts`, `store/connection.test.ts`, `store/repositories/`), and `tests/backend/shared` moved to `tests/shared`.
@@ -457,4 +488,4 @@ src/shared/             IPC contract and pure helpers
 3. **Contract split:** finding 3, then finding 8 (schemas next to the contract slices).
 4. **Main-process layering:** finding 1 (repositories), then finding 2 (thin IPC adapters), then finding 4 (decoupling), then finding 7 (AppContext).
 5. **Engine and worker:** findings 6 and 15, guided by an ADR for finding 16.
-6. **Renderer:** findings 17 and 9 (events plus query cache), then finding 11 (folder cleanup).
+6. **Renderer:** findings 17 and 9 (events plus query cache) are **optional**, needed only if auto-sync or live updates are planned (see the decisions on findings 9 and 17). If done, do 17 first, then a light version of 9. Finding 11 (folder cleanup) is independent of both.

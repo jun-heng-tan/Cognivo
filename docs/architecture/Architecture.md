@@ -89,7 +89,7 @@ flowchart LR
 | Preload | `src/preload/` | Exposes `window.api`, nothing more |
 | Renderer | `src/renderer/` | Draws the UI |
 | Shared | `src/shared/` | Types, the message list, and model-id normalisation. Used by every side. |
-| Analysis engine | `src/analysis-engine/` | Calculations on data already in the database. No file or clock access. |
+| Analysis engine | `src/analysis-engine/` | Pure calculations over plain records. No database, file or clock access. The jobs in `main/domains/analysis/` load the data and store the results. |
 
 ## Folder map
 
@@ -128,8 +128,8 @@ src/
     components/        Reusable pieces: ui/, charts/, layout/
     lib/               ipc.ts (the only file that calls window.api), shared hooks (useImportRun, useLabels), formatting
     styles/            tokens.css, themes (light and dark), base and primitives
-  analysis-engine/     price-messages, reprice, session-metrics, usage-rollup, recompute-stale (DB, no clock);
-                       turn-assignment, skill-attribution (pure)
+  analysis-engine/     price-messages, session-metrics, usage-rollup, turn-assignment, skill-attribution (all pure)
+  domains/analysis/    price-job, session-metrics-job, usage-rollup-job, recompute-stale, reprice (load, compute, store)
 resources/pricing.json Bundled price list
 tests/
   backend/  frontend/  e2e/  perf/  fixtures/  helpers/
@@ -213,7 +213,7 @@ Key points:
 
 ### 7. Pricing, sessions and transcripts
 
-- **Pricing.** `pricing/service.ts` merges the bundled list with custom prices from settings and validates them (the window is never trusted). The runner snapshots the effective prices when a run starts. When prices change, `pricing:recalculate` starts a worker job that re-prices every stored message from stored tokens (`analysis-engine/reprice.ts`), one transaction per session. It never re-reads history files.
+- **Pricing.** `pricing/service.ts` merges the bundled list with custom prices from settings and validates them (the window is never trusted). The runner snapshots the effective prices when a run starts. When prices change, `pricing:recalculate` starts a worker job that re-prices every stored message from stored tokens (`domains/analysis/reprice.ts`), one transaction per session. It never re-reads history files.
 - **Sessions.** `sessions:*` handlers read the stored data and the cached `session_metrics`, so the list sorts and pages without aggregating. They also write the user's labels (`sessions:update`, `sessions:bulk-update`, `labels:*`). Like the dashboard, they answer `no_consent` without consent.
 - **Transcript.** `transcript:*` handlers locate Claude's own file from paths already in the database (never from the window), build the readable turns in memory, and cache the last two. Figures and costs still come from the database.
 
@@ -277,14 +277,14 @@ Do not send huge payloads or class instances over IPC; arguments are copied with
 - The renderer cannot import `electron`, `better-sqlite3`, Node built-ins, `main/`, `analysis-engine/` or `preload/`. Only `renderer/src/lib/ipc.ts` may touch `window.api`.
 - `src/shared/` cannot import Node, Electron, SQLite, `main/` or the renderer, and cannot use `process`, `Buffer`, `__dirname` or `require`.
 - Only `*.schema.ts` files may import `zod`. The preload and the renderer may import types from them but never load them or `zod`, because the sandboxed preload cannot load packages. After a build, `out/preload/index.js` should require only `electron`.
-- `src/analysis-engine/` cannot import Electron, Node built-ins, `main/` or the renderer. It may import types from `better-sqlite3`, but not the module itself.
+- `src/analysis-engine/` cannot import Electron, Node built-ins, `main/` or the renderer. It cannot import `better-sqlite3` at all.
 - Only `main/app/index.ts`, `main/ipc/index.ts` and `main/logging/main-logger.ts` may import `electron`.
 - `main/domains/` is logic only: it cannot import `electron`, `main/ipc/`, `main/app/` or `main/worker/`.
 - Domains do not import each other sideways. Each folder has a list of domains it must not import (`sidewaysForbidden` in `eslint.config.js`): for example `sessions` cannot import `dashboard`, `projects` or `transcript`, `importer` cannot import `retention`, and `settings` cannot import `transcript`. Shared pure helpers go in `main/common/`; shared range logic that reads the database goes in `main/domains/period/`. The allowed edges are listed in [Directory_Structure.md](Directory_Structure.md).
 - `main/common/` holds pure helpers only: it cannot import `electron`, `main/store/`, `main/domains/`, `main/ipc/`, `main/app/` or `main/worker/`.
 - `main/ipc/` cannot import `main/store/repositories/`; it calls a domain. No file is exempt.
 - Files in `main/ipc/` cannot import each other. Shared handler helpers and the `Handle` type go in `ipc/guard.ts`. `ipc/index.ts` is the only file that composes them, and the only one that calls `ipcMain.handle`.
-- SQL (`prepare`, `transaction`, or `exec` with a string) belongs in `main/store/`. Only the 5 analysis-engine files listed in `eslint.config.js` (`sqlOutsideStore`) are still exempt, until finding 6 moves their queries behind `store/repositories/`.
+- SQL (`prepare`, `transaction`, or `exec` with a string) belongs in `main/store/`. No file is exempt.
 - Domains open transactions only through `main/store/transaction.ts` (`inTransaction`, `transactional`). Nested calls are savepoints, and a throw rolls back. The domain decides where the boundary sits.
 
 If you move a layer's folders, update the globs in `eslint.config.js` in the same change.
@@ -306,7 +306,7 @@ Full detail is in [Database.md](Database.md). In short:
 | --- | --- |
 | A new message between window and backend | `shared/contract/<domain>.ts`, `main/ipc/`, `preload/index.ts`, `renderer/src/lib/ipc.ts`. Decide whether it needs consent; database-touching handlers set `db: true` |
 | A new table or column | `main/store/schema.ts`, then run `npm run db:generate` (pre-release: this rewrites `0000_init.sql`; old local databases must be deleted) |
-| A new number calculated from imported data | `analysis-engine/`, called from `recompute-stale.ts` |
+| A new number calculated from imported data | A pure function in `analysis-engine/`, called from a job in `domains/analysis/` (`recompute-stale.ts` runs the jobs) |
 | Support for a new history field | `domains/importer/parser/` first, then `domains/importer/import.ts` |
 | A read-only query for a screen | `main/domains/sessions/`, `main/domains/dashboard/` or `main/domains/projects/` (takes a db handle), exposed through `main/ipc/` |
 | A new screen | `renderer/src/features/<name>/` (`index.ts` exports the page). Add the route in `app/nav.ts` and render it in `app/Shell.tsx` |
@@ -332,7 +332,7 @@ flowchart TB
     E --> F[worker/runner.ts<br/>consent, sources, prices snapshot]
     F -->|spawns| G[worker/import-worker.ts]
     G --> H[domains/importer/ + parser/<br/>write imported tables]
-    H --> I[analysis-engine/recompute-stale.ts<br/>write derived tables]
+    H --> I[domains/analysis/recompute-stale.ts<br/>write derived tables]
     I --> J[retention, default labels]
     J -->|done| F
     B -.->|import:status every 1 s| E
@@ -349,7 +349,7 @@ flowchart TB
 | 3 | `handle` checks the sender (`assertTrusted`) and the reset guard, and the registrar asks the runner to start | `main/ipc/index.ts` (`createHandle`), `main/ipc/import.ts` |
 | 4 | The runner checks consent, resolves source folders, snapshots prices and retention, and starts the worker | `main/worker/runner.ts` |
 | 5 | The worker opens its own database connection, finds files, parses lines and saves in batches with checkpoints (`source_files.bytes_read`) | `worker/import-worker.ts`, `domains/importer/import.ts`, `domains/importer/parser/` |
-| 6 | It prices messages and rebuilds `session_metrics` and `usage_rollup` for the touched sessions | `analysis-engine/recompute-stale.ts` |
+| 6 | It prices messages and rebuilds `session_metrics` and `usage_rollup` for the touched sessions | `domains/analysis/recompute-stale.ts` |
 | 7 | It deletes sessions past the retention cutoff and gives new sessions a default project label | `main/domains/retention/`, `main/domains/sessions/labels.ts` |
 | 8 | The worker posts `done`. The runner stores the last sync time, and `import:status` returns it | `worker/runner.ts`, `settings/settings-store.ts` |
 | 9 | While the run is active, the hook asks for status every second and shows progress. When it finishes, the screens reload | `lib/useImportRun.ts`, `app/Shell.tsx` (`refreshKey`) |

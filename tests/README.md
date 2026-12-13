@@ -1,13 +1,13 @@
 # Tests
 
-| Folder      | Runner                           | Covers                                                      |
-| ----------- | -------------------------------- | ----------------------------------------------------------- |
-| `backend/`  | Vitest, project backend          | Electron main process, importer, store, analysis engine     |
-| `frontend/` | Vitest, project frontend (jsdom) | Renderer components, features, hooks                        |
-| `e2e/`      | Playwright + Electron            | The built app, grouped by user-facing area                  |
-| `perf/`     | Vitest perf config               | Importer throughput (`*.perf.ts`)                           |
-| `fixtures/` | -                                | Shared synthetic JSONL history files                        |
-| `helpers/`  | -                                | Shared backend helpers (worker bundling, synthetic history) |
+| Folder      | Runner                           | Covers                                                         |
+| ----------- | -------------------------------- | -------------------------------------------------------------- |
+| `backend/`  | Vitest, project backend          | Electron main process, importer, store, analysis engine (pure) |
+| `frontend/` | Vitest, project frontend (jsdom) | Renderer components, features, hooks                           |
+| `e2e/`      | Playwright + Electron            | The built app, grouped by user-facing area                     |
+| `perf/`     | Vitest perf config               | Importer throughput (`*.perf.ts`)                              |
+| `fixtures/` | -                                | Shared synthetic JSONL history files                           |
+| `helpers/`  | -                                | Shared backend helpers (worker bundling, synthetic history)    |
 
 ## Where a new test goes
 

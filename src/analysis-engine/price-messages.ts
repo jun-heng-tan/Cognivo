@@ -1,10 +1,9 @@
-// Prices stored api_messages with the pure priceMessage function and writes the result back
-// (priced_model, cost_status, derived_cost_micro_usd). Only rows with cost_status NULL are priced.
-// Takes an open better-sqlite3 handle; no electron import. Cost stays NULL when unknown, never 0.
-import type Database from 'better-sqlite3'
+// Prices one stored api_messages row with the pure priceMessage function. Pure: no database.
+// The job in main/domains/analysis loads uncosted rows and writes the result back. Cost stays NULL when unknown, never 0.
 import { priceMessage, type EffectivePricing } from '@shared/pricing'
 
-interface Row {
+/** The api_messages columns that feed the price. */
+export interface StoredPriceInput {
   message_id: string
   model: string | null
   input_tokens: number | null
@@ -18,58 +17,24 @@ interface Row {
   inference_geo: string | null
 }
 
-/** Prices messages with cost_status NULL in the given sessions (null = all). Returns the count priced. */
-export function priceSessionMessages(
-  db: Database.Database,
-  sessionIds: readonly string[] | null,
+/** The price, status and priced model of a stored row. */
+export function priceStoredMessage(
+  row: StoredPriceInput,
   pricing: EffectivePricing
-): number {
-  const ids =
-    sessionIds ??
-    (
-      db
-        .prepare('SELECT DISTINCT session_id FROM api_messages WHERE cost_status IS NULL')
-        .all() as { session_id: string }[]
-    ).map((r) => r.session_id)
-  const read = db.prepare(
-    `SELECT message_id, model, input_tokens, output_tokens, cache_creation_5m_tokens,
-       cache_creation_1h_tokens, cache_creation_tokens, cache_read_tokens, web_search_requests,
-       speed, inference_geo
-     FROM api_messages WHERE session_id = ? AND cost_status IS NULL`
+): ReturnType<typeof priceMessage> {
+  return priceMessage(
+    {
+      model: row.model,
+      inputTokens: row.input_tokens,
+      outputTokens: row.output_tokens,
+      cacheCreation5mTokens: row.cache_creation_5m_tokens,
+      cacheCreation1hTokens: row.cache_creation_1h_tokens,
+      cacheCreationTokens: row.cache_creation_tokens,
+      cacheReadTokens: row.cache_read_tokens,
+      webSearchRequests: row.web_search_requests,
+      speed: row.speed,
+      inferenceGeo: row.inference_geo
+    },
+    pricing
   )
-  const write = db.prepare(
-    `UPDATE api_messages SET priced_model = @pricedModel, cost_status = @status,
-       derived_cost_micro_usd = @cost WHERE message_id = @id`
-  )
-  let count = 0
-  const run = db.transaction(() => {
-    for (const sid of ids) {
-      for (const r of read.all(sid) as Row[]) {
-        const p = priceMessage(
-          {
-            model: r.model,
-            inputTokens: r.input_tokens,
-            outputTokens: r.output_tokens,
-            cacheCreation5mTokens: r.cache_creation_5m_tokens,
-            cacheCreation1hTokens: r.cache_creation_1h_tokens,
-            cacheCreationTokens: r.cache_creation_tokens,
-            cacheReadTokens: r.cache_read_tokens,
-            webSearchRequests: r.web_search_requests,
-            speed: r.speed,
-            inferenceGeo: r.inference_geo
-          },
-          pricing
-        )
-        write.run({
-          id: r.message_id,
-          pricedModel: p.pricedModel,
-          status: p.status,
-          cost: p.microUsd
-        })
-        count++
-      }
-    }
-  })
-  run()
-  return count
 }

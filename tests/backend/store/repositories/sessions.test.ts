@@ -6,8 +6,11 @@ import type Database from 'better-sqlite3'
 import { openStore } from '../../../../src/main/store/connection'
 import { deleteSessions } from '../../../../src/main/store/repositories/session-delete'
 import {
+  allSessionIds,
   countExpiredSessions,
+  existingSessionIds,
   expiredSessionIds,
+  incompleteSessionIds,
   sessionExists
 } from '../../../../src/main/store/repositories/sessions'
 
@@ -27,6 +30,54 @@ describe('sessionExists', () => {
     db.prepare(`INSERT INTO sessions (session_id, source_path) VALUES ('s1', 'p')`).run()
     expect(sessionExists(db, 's1')).toBe(true)
     expect(sessionExists(db, 'nope')).toBe(false)
+  })
+})
+
+describe('allSessionIds and existingSessionIds', () => {
+  beforeEach(() => {
+    const add = db.prepare(`INSERT INTO sessions (session_id, source_path) VALUES (?, 'p')`)
+    for (const id of ['s1', 's2', 's3']) add.run(id)
+  })
+
+  it('lists every stored session', () => {
+    expect(allSessionIds(db).sort()).toEqual(['s1', 's2', 's3'])
+  })
+
+  it('returns the stored ids among the given ones, ignoring duplicates and missing ids', () => {
+    expect(existingSessionIds(db, ['s3', 'nope', 's1', 's3'])).toEqual(new Set(['s1', 's3']))
+    expect(existingSessionIds(db, [])).toEqual(new Set())
+  })
+})
+
+describe('incompleteSessionIds', () => {
+  const seed = (id: string, cost: string | null): void => {
+    db.prepare(`INSERT INTO sessions (session_id, source_path) VALUES (?, 'p')`).run(id)
+    db.prepare(
+      `INSERT INTO api_messages (message_id, session_id, occurred_at, cost_status)
+       VALUES (?, ?, '2026-10-30T10:00:00.000Z', ?)`
+    ).run(`m-${id}`, id, cost)
+  }
+  const complete = (id: string): void => {
+    db.prepare(
+      `INSERT INTO usage_rollup (hour_start, session_id, model_key, request_count, computed_at)
+       VALUES ('2026-10-30T10:00:00.000Z', ?, 'unknown', 1, 'x')`
+    ).run(id)
+    db.prepare(`INSERT INTO session_metrics (session_id, computed_at) VALUES (?, 'x')`).run(id)
+  }
+
+  it('finds sessions with messages but no rollup or metrics rows', () => {
+    seed('bare', 'priced')
+    seed('done', 'priced')
+    complete('done')
+    db.prepare(`INSERT INTO sessions (session_id, source_path) VALUES ('empty', 'p')`).run()
+    expect(incompleteSessionIds(db)).toEqual(['bare'])
+  })
+
+  it('also finds complete sessions with an unpriced message only when asked', () => {
+    seed('stale', null)
+    complete('stale')
+    expect(incompleteSessionIds(db)).toEqual([])
+    expect(incompleteSessionIds(db, true)).toEqual(['stale'])
   })
 })
 

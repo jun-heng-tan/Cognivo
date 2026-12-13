@@ -25,7 +25,7 @@ Related files:
 | `src/main/store/migrations/*.sql`      | Generated SQL (plus `meta/` snapshot from drizzle-kit) |
 | `drizzle.config.ts`, `scripts/db-generate.mjs` | Migration generation                      |
 | `src/main/domains/importer/import.ts`          | Writes the imported tables                        |
-| `src/analysis-engine/`                 | Writes the derived tables                         |
+| `src/main/domains/analysis/`           | Writes the derived tables (through `store/repositories/`) |
 | `src/main/domains/dashboard/dashboard.ts`      | Reads for the UI                                  |
 
 ## Tables
@@ -350,7 +350,7 @@ Prepared statements are created once per run and reused.
 
 ## Repositories and transactions
 
-All SQL in `src/main/` lives in `src/main/store/repositories/`. Domains hold logic only. Lint enforces this (`sqlOutsideStore` in `eslint.config.js`); only the analysis-engine files are exempt for now.
+All SQL in `src/main/` lives in `src/main/store/repositories/`. Domains hold logic only. Lint enforces this in `src/main` and `src/analysis-engine`; no file is exempt.
 
 - **One file per table group.** `sessions`, `session-list`, `session-labels`, `labels`, `rollups`, `activity`, `source-files`, `api-messages`, `import-writer`, `stored-data-summary`.
 - **Intent-named functions.** For example `sessionExists`, not `selectOne`. The connection is the first parameter (`db`).
@@ -387,8 +387,8 @@ Guidelines:
 
 - Wrap multi-statement writes in `db.transaction(...)`; it is much faster and atomic.
 - Treat results as `number | null` for any nullable column. Do not coerce NULL to 0.
-- Keep SQL in `main/` or `analysis-engine/`; never import `better-sqlite3` in `shared/` or the renderer.
-- Analysis-engine functions take an open handle and a `now` argument. They do not open the DB or read the clock, which keeps them testable.
+- Keep SQL in `main/store/`; never import `better-sqlite3` in `shared/`, `analysis-engine/` or the renderer.
+- Analysis-engine functions are pure: they take plain records and return plain results. The jobs in `main/domains/analysis/` take an open handle and a `now` argument, load through repositories and write the results back. They do not read the clock.
 
 ## Settings are not in the database
 
@@ -436,7 +436,7 @@ Deleting the database from the app (Data and privacy, typed `DELETE`) runs `rese
 | `tests/backend/store/connection.test.ts`    | WAL and foreign keys on, migrations idempotent, rollback on failure, schema/migration drift |
 | `tests/backend/store/transaction.test.ts`, `tests/backend/store/repositories/{sessions,source-files,labels,import-writer}.test.ts` | Savepoints and rollback, repository queries, name tables, prepared import statements |
 | `tests/backend/domains/importer/importer.test.ts` | Idempotent re-import, resume from checkpoint, NULL handling      |
-| `tests/backend/analysis-engine/`, `tests/backend/domains/pricing/` | Derived tables, pricing, re-pricing |
+| `tests/backend/analysis-engine/`, `tests/backend/domains/analysis/`, `tests/backend/domains/pricing/` | Pure calculations, derived tables, pricing, re-pricing |
 | `tests/backend/domains/dashboard/dashboard.test.ts` | Aggregation queries and range handling                           |
 | `tests/backend/app/boot.test.ts`, `tests/backend/store/reset.test.ts` | Recovery codes, newer-version guard, delete sequence |
 | `tests/backend/domains/retention/`, `tests/backend/store/repositories/stored-data-summary.test.ts`, `tests/backend/domains/settings/` | Retention, stored-data summary, settings shape |

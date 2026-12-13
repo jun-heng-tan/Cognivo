@@ -3,11 +3,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type Database from 'better-sqlite3'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { recomputeSessionMetrics } from '../../../src/analysis-engine/session-metrics'
-import { importHistory } from '../../../src/main/domains/importer'
-import { openStore } from '../../../src/main/store/connection'
+import { recomputeSessionMetrics } from '../../../../src/main/domains/analysis/session-metrics-job'
+import { importHistory } from '../../../../src/main/domains/importer'
+import { openStore } from '../../../../src/main/store/connection'
 
-const FIX = join(__dirname, '..', '..', 'fixtures')
+const FIX = join(__dirname, '..', '..', '..', 'fixtures')
 const SESSION = 'sess-0001'
 const NOW = '2026-10-31T00:00:00.000Z'
 

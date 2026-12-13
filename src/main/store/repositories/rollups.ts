@@ -131,3 +131,65 @@ export const tokenTotals = (
        FROM usage_rollup WHERE hour_start >= @lo AND hour_start <= @hi`
     )
     .get(p) as RollupTokenMixRow
+
+export interface RollupSourceRow {
+  occurred_at: string
+  model: string | null
+  input_tokens: number | null
+  output_tokens: number | null
+  cache_creation_tokens: number | null
+  cache_read_tokens: number | null
+  derived_cost_micro_usd: number | null
+  cost_status: string | null
+}
+
+export interface RollupBucketValues {
+  hourStart: string
+  modelKey: string
+  requestCount: number
+  tin: number | null
+  tout: number | null
+  cc: number | null
+  cr: number | null
+  cost: number | null
+  unpriced: number
+  incomplete: number
+}
+
+/** Prepares the usage-rollup statements once; the returned methods reuse them for each session. */
+export function createUsageRollupWriter(db: Database.Database) {
+  const readMessages = db.prepare<[string], RollupSourceRow>(
+    `SELECT occurred_at, model, input_tokens, output_tokens, cache_creation_tokens, cache_read_tokens,
+       derived_cost_micro_usd, cost_status
+     FROM api_messages WHERE session_id = ? ORDER BY occurred_at, message_id`
+  )
+  const del = db.prepare('DELETE FROM usage_rollup WHERE session_id = ?')
+  const insert = db.prepare(
+    `INSERT INTO usage_rollup (
+       hour_start, session_id, model_key, request_count, input_tokens, output_tokens,
+       cache_creation_tokens, cache_read_tokens, cost_micro_usd, unpriced_count, incomplete_count, computed_at)
+     VALUES (@hour, @id, @model, @n, @tin, @tout, @cc, @cr, @cost, @unpriced, @incomplete, @now)`
+  )
+  return {
+    messages: (sessionId: string): RollupSourceRow[] => readMessages.all(sessionId),
+    deleteSession: (sessionId: string): void => {
+      del.run(sessionId)
+    },
+    insert: (sessionId: string, b: RollupBucketValues, now: string): void => {
+      insert.run({
+        hour: b.hourStart,
+        id: sessionId,
+        model: b.modelKey,
+        n: b.requestCount,
+        tin: b.tin,
+        tout: b.tout,
+        cc: b.cc,
+        cr: b.cr,
+        cost: b.cost,
+        unpriced: b.unpriced,
+        incomplete: b.incomplete,
+        now
+      })
+    }
+  }
+}

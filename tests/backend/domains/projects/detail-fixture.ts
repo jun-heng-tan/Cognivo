@@ -1,8 +1,8 @@
 // Builders for the Projects detail tests: sessions with labels, responses, calls and runs. `derive()` then
 // builds the usage rollup and session_metrics from those messages, as an import does.
 import type Database from 'better-sqlite3'
-import { recomputeSessionMetrics } from '../../../../src/analysis-engine/session-metrics'
-import { recomputeUsageRollup } from '../../../../src/analysis-engine/usage-rollup'
+import { recomputeSessionMetrics } from '../../../../src/main/domains/analysis/session-metrics-job'
+import { recomputeUsageRollup } from '../../../../src/main/domains/analysis/usage-rollup-job'
 
 export const NOWISO = '2026-10-31T20:00:00.000Z'
 
