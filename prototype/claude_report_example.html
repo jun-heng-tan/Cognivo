@@ -1,0 +1,1035 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Claude Code Insights</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; background: #f8fafc; color: #334155; line-height: 1.65; padding: 48px 24px; }
+    .container { max-width: 800px; margin: 0 auto; }
+    h1 { font-size: 32px; font-weight: 700; color: #0f172a; margin-bottom: 8px; }
+    h2 { font-size: 20px; font-weight: 600; color: #0f172a; margin-top: 48px; margin-bottom: 16px; }
+    .subtitle { color: #64748b; font-size: 15px; margin-bottom: 32px; }
+    .nav-toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 24px 0 32px 0; padding: 16px; background: white; border-radius: 8px; border: 1px solid #e2e8f0; }
+    .nav-toc a { font-size: 12px; color: #64748b; text-decoration: none; padding: 6px 12px; border-radius: 6px; background: #f1f5f9; transition: all 0.15s; }
+    .nav-toc a:hover { background: #e2e8f0; color: #334155; }
+    .stats-row { display: flex; gap: 24px; margin-bottom: 40px; padding: 20px 0; border-top: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; flex-wrap: wrap; }
+    .stat { text-align: center; }
+    .stat-value { font-size: 24px; font-weight: 700; color: #0f172a; }
+    .stat-label { font-size: 11px; color: #64748b; text-transform: uppercase; }
+    .at-a-glance { background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%); border: 1px solid #f59e0b; border-radius: 12px; padding: 20px 24px; margin-bottom: 32px; }
+    .glance-title { font-size: 16px; font-weight: 700; color: #92400e; margin-bottom: 16px; }
+    .glance-sections { display: flex; flex-direction: column; gap: 12px; }
+    .glance-section { font-size: 14px; color: #78350f; line-height: 1.6; }
+    .glance-section strong { color: #92400e; }
+    .see-more { color: #b45309; text-decoration: none; font-size: 13px; white-space: nowrap; }
+    .see-more:hover { text-decoration: underline; }
+    .auto-mode-card { background: linear-gradient(135deg, #eff6ff 0%, #e0f2fe 100%); border: 1px solid #60a5fa; border-radius: 12px; padding: 20px 24px; margin-bottom: 32px; }
+    .auto-mode-title { font-size: 16px; font-weight: 700; color: #1e40af; margin-bottom: 10px; }
+    .auto-mode-desc { font-size: 14px; color: #1e3a8a; line-height: 1.6; }
+    .auto-mode-desc code { background: rgba(255,255,255,0.7); padding: 1px 6px; border-radius: 4px; font-size: 13px; }
+    .auto-mode-note { font-size: 13px; color: #1e3a8a; background: rgba(255,255,255,0.6); padding: 8px 12px; border-radius: 6px; margin-top: 10px; }
+    .auto-mode-fineprint { font-size: 11px; color: #3b82f6; margin-top: 10px; }
+    .project-areas { display: flex; flex-direction: column; gap: 12px; margin-bottom: 32px; }
+    .project-area { background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; }
+    .area-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .area-name { font-weight: 600; font-size: 15px; color: #0f172a; }
+    .area-count { font-size: 12px; color: #64748b; background: #f1f5f9; padding: 2px 8px; border-radius: 4px; }
+    .area-desc { font-size: 14px; color: #475569; line-height: 1.5; }
+    .narrative { background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 20px; margin-bottom: 24px; }
+    .narrative p { margin-bottom: 12px; font-size: 14px; color: #475569; line-height: 1.7; }
+    .key-insight { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 12px 16px; margin-top: 12px; font-size: 14px; color: #166534; }
+    .section-intro { font-size: 14px; color: #64748b; margin-bottom: 16px; }
+    .big-wins { display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px; }
+    .big-win { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 16px; }
+    .big-win-title { font-weight: 600; font-size: 15px; color: #166534; margin-bottom: 8px; }
+    .big-win-desc { font-size: 14px; color: #15803d; line-height: 1.5; }
+    .friction-categories { display: flex; flex-direction: column; gap: 16px; margin-bottom: 24px; }
+    .friction-category { background: #fef2f2; border: 1px solid #fca5a5; border-radius: 8px; padding: 16px; }
+    .friction-title { font-weight: 600; font-size: 15px; color: #991b1b; margin-bottom: 6px; }
+    .friction-desc { font-size: 13px; color: #7f1d1d; margin-bottom: 10px; }
+    .friction-examples { margin: 0 0 0 20px; font-size: 13px; color: #334155; }
+    .friction-examples li { margin-bottom: 4px; }
+    .claude-md-section { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 16px; margin-bottom: 20px; }
+    .claude-md-section h3 { font-size: 14px; font-weight: 600; color: #1e40af; margin: 0 0 12px 0; }
+    .claude-md-actions { margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid #dbeafe; }
+    .copy-all-btn { background: #2563eb; color: white; border: none; border-radius: 4px; padding: 6px 12px; font-size: 12px; cursor: pointer; font-weight: 500; transition: all 0.2s; }
+    .copy-all-btn:hover { background: #1d4ed8; }
+    .copy-all-btn.copied { background: #16a34a; }
+    .claude-md-item { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; padding: 10px 0; border-bottom: 1px solid #dbeafe; }
+    .claude-md-item:last-child { border-bottom: none; }
+    .cmd-checkbox { margin-top: 2px; }
+    .cmd-code { background: white; padding: 8px 12px; border-radius: 4px; font-size: 12px; color: #1e40af; border: 1px solid #bfdbfe; font-family: monospace; display: block; white-space: pre-wrap; word-break: break-word; flex: 1; }
+    .cmd-why { font-size: 12px; color: #64748b; width: 100%; padding-left: 24px; margin-top: 4px; }
+    .features-section, .patterns-section { display: flex; flex-direction: column; gap: 12px; margin: 16px 0; }
+    .feature-card { background: #f0fdf4; border: 1px solid #86efac; border-radius: 8px; padding: 16px; }
+    .pattern-card { background: #f0f9ff; border: 1px solid #7dd3fc; border-radius: 8px; padding: 16px; }
+    .feature-title, .pattern-title { font-weight: 600; font-size: 15px; color: #0f172a; margin-bottom: 6px; }
+    .feature-oneliner { font-size: 14px; color: #475569; margin-bottom: 8px; }
+    .pattern-summary { font-size: 14px; color: #475569; margin-bottom: 8px; }
+    .feature-why, .pattern-detail { font-size: 13px; color: #334155; line-height: 1.5; }
+    .feature-examples { margin-top: 12px; }
+    .feature-example { padding: 8px 0; border-top: 1px solid #d1fae5; }
+    .feature-example:first-child { border-top: none; }
+    .example-desc { font-size: 13px; color: #334155; margin-bottom: 6px; }
+    .example-code-row { display: flex; align-items: flex-start; gap: 8px; }
+    .example-code { flex: 1; background: #f1f5f9; padding: 8px 12px; border-radius: 4px; font-family: monospace; font-size: 12px; color: #334155; overflow-x: auto; white-space: pre-wrap; }
+    .copyable-prompt-section { margin-top: 12px; padding-top: 12px; border-top: 1px solid #e2e8f0; }
+    .copyable-prompt-row { display: flex; align-items: flex-start; gap: 8px; }
+    .copyable-prompt { flex: 1; background: #f8fafc; padding: 10px 12px; border-radius: 4px; font-family: monospace; font-size: 12px; color: #334155; border: 1px solid #e2e8f0; white-space: pre-wrap; line-height: 1.5; }
+    .feature-code { background: #f8fafc; padding: 12px; border-radius: 6px; margin-top: 12px; border: 1px solid #e2e8f0; display: flex; align-items: flex-start; gap: 8px; }
+    .feature-code code { flex: 1; font-family: monospace; font-size: 12px; color: #334155; white-space: pre-wrap; }
+    .pattern-prompt { background: #f8fafc; padding: 12px; border-radius: 6px; margin-top: 12px; border: 1px solid #e2e8f0; }
+    .pattern-prompt code { font-family: monospace; font-size: 12px; color: #334155; display: block; white-space: pre-wrap; margin-bottom: 8px; }
+    .prompt-label { font-size: 11px; font-weight: 600; text-transform: uppercase; color: #64748b; margin-bottom: 6px; }
+    .copy-btn { background: #e2e8f0; border: none; border-radius: 4px; padding: 4px 8px; font-size: 11px; cursor: pointer; color: #475569; flex-shrink: 0; }
+    .copy-btn:hover { background: #cbd5e1; }
+    .charts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin: 24px 0; }
+    .chart-card { background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; }
+    .chart-title { font-size: 12px; font-weight: 600; color: #64748b; text-transform: uppercase; margin-bottom: 12px; }
+    .bar-row { display: flex; align-items: center; margin-bottom: 6px; }
+    .bar-label { width: 100px; font-size: 11px; color: #475569; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bar-track { flex: 1; height: 6px; background: #f1f5f9; border-radius: 3px; margin: 0 8px; }
+    .bar-fill { height: 100%; border-radius: 3px; }
+    .bar-value { width: 28px; font-size: 11px; font-weight: 500; color: #64748b; text-align: right; }
+    .empty { color: #94a3b8; font-size: 13px; }
+    .horizon-section { display: flex; flex-direction: column; gap: 16px; }
+    .horizon-card { background: linear-gradient(135deg, #faf5ff 0%, #f5f3ff 100%); border: 1px solid #c4b5fd; border-radius: 8px; padding: 16px; }
+    .horizon-title { font-weight: 600; font-size: 15px; color: #5b21b6; margin-bottom: 8px; }
+    .horizon-possible { font-size: 14px; color: #334155; margin-bottom: 10px; line-height: 1.5; }
+    .horizon-tip { font-size: 13px; color: #6b21a8; background: rgba(255,255,255,0.6); padding: 8px 12px; border-radius: 4px; }
+    .feedback-header { margin-top: 48px; color: #64748b; font-size: 16px; }
+    .feedback-intro { font-size: 13px; color: #94a3b8; margin-bottom: 16px; }
+    .feedback-section { margin-top: 16px; }
+    .feedback-section h3 { font-size: 14px; font-weight: 600; color: #475569; margin-bottom: 12px; }
+    .feedback-card { background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; margin-bottom: 12px; }
+    .feedback-card.team-card { background: #eff6ff; border-color: #bfdbfe; }
+    .feedback-card.model-card { background: #faf5ff; border-color: #e9d5ff; }
+    .feedback-title { font-weight: 600; font-size: 14px; color: #0f172a; margin-bottom: 6px; }
+    .feedback-detail { font-size: 13px; color: #475569; line-height: 1.5; }
+    .feedback-evidence { font-size: 12px; color: #64748b; margin-top: 8px; }
+    .fun-ending { background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%); border: 1px solid #fbbf24; border-radius: 12px; padding: 24px; margin-top: 40px; text-align: center; }
+    .fun-headline { font-size: 18px; font-weight: 600; color: #78350f; margin-bottom: 8px; }
+    .fun-detail { font-size: 14px; color: #92400e; }
+    .collapsible-section { margin-top: 16px; }
+    .collapsible-header { display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 12px 0; border-bottom: 1px solid #e2e8f0; }
+    .collapsible-header h3 { margin: 0; font-size: 14px; font-weight: 600; color: #475569; }
+    .collapsible-arrow { font-size: 12px; color: #94a3b8; transition: transform 0.2s; }
+    .collapsible-content { display: none; padding-top: 16px; }
+    .collapsible-content.open { display: block; }
+    .collapsible-header.open .collapsible-arrow { transform: rotate(90deg); }
+    @media (max-width: 640px) { .charts-row { grid-template-columns: 1fr; } .stats-row { justify-content: center; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Claude Code Insights</h1>
+    <p class="subtitle">605 messages across 79 sessions (94 total) | 2026-11-14 to 2026-12-13</p>
+
+    
+    <div class="at-a-glance">
+      <div class="glance-title">At a Glance</div>
+      <div class="glance-sections">
+        <div class="glance-section"><strong>What's working:</strong> You treat Claude like a small engineering team. You grill out specs, prototype a few variants, write phased plans, and then have one model plan, another build and a fresh one review. That discipline carried you through a full architecture-review burndown and a multi-phase Sessions build, and it let you orchestrate an entire Projects feature end to end. You ask for plain-language explanations before deciding what&apos;s worth doing, and you insist on test baselines. That is why large refactors like the big src/main move landed without regressions. <a href="#section-wins" class="see-more">Impressive Things You Did →</a></div>
+        <div class="glance-section"><strong>What's hindering you:</strong> On Claude&apos;s side, delegated builds often ship with bugs that only a later review or test run catches, such as layout issues and wrong button styles. Claude also sometimes guesses your scope, like starting an implementation when you wanted an issue doc, or applying a convention to only some layers. On your side, pre-existing failing tests and flaky e2e specs make it hard to tell whether a change is safe. Several sessions also end with docs, diagrams or fixes that were never checked or confirmed, so drift creeps in quietly. <a href="#section-friction" class="see-more">Where Things Go Wrong →</a></div>
+        <div class="glance-section"><strong>Quick wins to try:</strong> Package your Opus-plan → Sonnet-build → fresh-review pipeline as a Custom Skill. Bake the mandatory steps you keep asking for into it: test updates, a full test run against a recorded baseline, and doc updates. Then each phase becomes a single command. Add a Hook that runs typecheck and lint after edits, so subagent bugs surface right away instead of at review time. <a href="#section-features" class="see-more">Features to Try →</a></div>
+        <div class="glance-section"><strong>Ambitious workflows:</strong> You&apos;ve already written the parallel-features and rebase-PR specs, so get ready to run them for real. Independent findings or sub-phases could each run in their own worktree through the full plan-build-review loop and open PRs you review in the morning. That only pays off with an unambiguously green, stable test baseline, plus visual checks that catch layout bugs. Getting that baseline in place now is the best investment you can make. Later, a drift-auditor agent could keep your specs, prototypes, docs and shipped UI in sync automatically. <a href="#section-horizon" class="see-more">On the Horizon →</a></div>
+      </div>
+    </div>
+    
+
+    
+    <div class="auto-mode-card" id="section-auto-mode">
+      <div class="auto-mode-title">Make auto mode smarter: run /auto-mode-setup</div>
+      <div class="auto-mode-desc">You already use auto mode, but it doesn't know your environment yet. <code>/auto-mode-setup</code> spends a few minutes mapping your repos, trusted services, and routine commands, then writes the result to your settings — auto mode's decisions get noticeably better. One approval at the end, and you can re-run it anytime.</div>
+    </div>
+    
+
+    <nav class="nav-toc">
+      <a href="#section-work">What You Work On</a>
+      <a href="#section-usage">How You Use CC</a>
+      <a href="#section-wins">Impressive Things</a>
+      <a href="#section-friction">Where Things Go Wrong</a>
+      <a href="#section-features">Features to Try</a>
+      <a href="#section-patterns">New Usage Patterns</a>
+      <a href="#section-horizon">On the Horizon</a>
+      <a href="#section-feedback">Team Feedback</a>
+    </nav>
+
+    <div class="stats-row">
+      <div class="stat"><div class="stat-value">605</div><div class="stat-label">Messages</div></div>
+      <div class="stat"><div class="stat-value">+25,369/-764</div><div class="stat-label">Lines</div></div>
+      <div class="stat"><div class="stat-value">323</div><div class="stat-label">Files</div></div>
+      <div class="stat"><div class="stat-value">15</div><div class="stat-label">Days</div></div>
+      <div class="stat"><div class="stat-value">40.3</div><div class="stat-label">Msgs/Day</div></div>
+    </div>
+
+    
+    <h2 id="section-work">What You Work On</h2>
+    <div class="project-areas">
+      
+        <div class="project-area">
+          <div class="area-header">
+            <span class="area-name">Architecture Review &amp; Behaviour-Preserving Refactors</span>
+            <span class="area-count">~15 sessions</span>
+          </div>
+          <div class="area-desc">The user ran Haiku-driven architecture, database and import reviews of the Electron/Node TypeScript backend and saved them as dated markdown reviews. They then worked through numbered findings one at a time: SQL-to-repository extraction, decoupling the analysis engine from SQLite, createAppContext, removing cross-domain coupling, path aliases and a 63-file src/main move. Claude typically explained each finding in plain language, planned it, delegated the implementation to Sonnet subagents, and verified that unit, perf and e2e tests matched the baseline before committing.</div>
+        </div>
+      
+        <div class="project-area">
+          <div class="area-header">
+            <span class="area-name">Sessions Feature (Spec, Prototypes &amp; Phased Build)</span>
+            <span class="area-count">~18 sessions</span>
+          </div>
+          <div class="area-desc">This was the largest workstream: building the Cognivo Sessions dashboard from a grill-me spec and research on health signals, through HTML prototypes, to Phases 1–5. The phases covered the detail page, filters and labels, bulk edit, the Overview data and the turns/message stream. Claude used Opus to plan, Sonnet to build and a fresh Opus agent to review, with e2e tests at each step. The reviews caught real bugs, such as 7 in Sub-phase 5d, and smaller follow-ups like a KPI grid overlap were fixed iteratively.</div>
+        </div>
+      
+        <div class="project-area">
+          <div class="area-header">
+            <span class="area-name">Projects Feature</span>
+            <span class="area-count">~4 sessions</span>
+          </div>
+          <div class="area-desc">The user developed a Projects page spec through iterative Q&amp;A and web research, then prototyped list-layout variants and picked a table with a tabbed detail view. Claude wrote a phased plan into docs/features. In one orchestrated session it then implemented all six phases with subagents, producing 14 verified commits on a feature branch along with doc updates and a final review.</div>
+        </div>
+      
+        <div class="project-area">
+          <div class="area-header">
+            <span class="area-name">Claude Skills &amp; Agent Workflow Design</span>
+            <span class="area-count">~5 sessions</span>
+          </div>
+          <div class="area-desc">The user audited and simplified the project&apos;s custom Claude skills. Claude deleted unused skills, replaced the architect skill with a lean architecture-design skill and moved orchestrator routing to two tiers (Sonnet and Opus). The user also had Claude review the /frontend-design skill, condense a stale workflow proposal from about 550 to 150 lines, and write specs for a parallel-feature PR workflow and a rebase-PR flow.</div>
+        </div>
+      
+        <div class="project-area">
+          <div class="area-header">
+            <span class="area-name">Docs, Release Tooling &amp; UI Polish</span>
+            <span class="area-count">~8 sessions</span>
+          </div>
+          <div class="area-desc">This area covered onboarding and architecture/database docs with diagrams, a product spec cleanup and an issue write-up on missing line-change and tool-call data. It also included a manual release guide with fixes for Electron packaging errors and a spec for GitHub Actions release automation. On the UI side, Claude reworked certainty marks into hover tooltips, added a custom date range filter, and aligned the prototype HTML with the implemented app, checking it in headless Chrome.</div>
+        </div>
+      
+    </div>
+    
+
+    <div class="charts-row">
+      <div class="chart-card">
+        <div class="chart-title">What You Wanted</div>
+        <div class="bar-row">
+        <div class="bar-label">Explain Concept</div>
+        <div class="bar-track"><div class="bar-fill" style="width:100%;background:#2563eb"></div></div>
+        <div class="bar-value">12</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Feature Implementation</div>
+        <div class="bar-track"><div class="bar-fill" style="width:75%;background:#2563eb"></div></div>
+        <div class="bar-value">9</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Documentation Update</div>
+        <div class="bar-track"><div class="bar-fill" style="width:66.66666666666666%;background:#2563eb"></div></div>
+        <div class="bar-value">8</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Code Review</div>
+        <div class="bar-track"><div class="bar-fill" style="width:50%;background:#2563eb"></div></div>
+        <div class="bar-value">6</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Feature Planning</div>
+        <div class="bar-track"><div class="bar-fill" style="width:50%;background:#2563eb"></div></div>
+        <div class="bar-value">6</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Update Documentation</div>
+        <div class="bar-track"><div class="bar-fill" style="width:41.66666666666667%;background:#2563eb"></div></div>
+        <div class="bar-value">5</div>
+      </div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Top Tools Used</div>
+        <div class="bar-row">
+        <div class="bar-label">Bash</div>
+        <div class="bar-track"><div class="bar-fill" style="width:100%;background:#0891b2"></div></div>
+        <div class="bar-value">1828</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Edit</div>
+        <div class="bar-track"><div class="bar-fill" style="width:25.984682713347922%;background:#0891b2"></div></div>
+        <div class="bar-value">475</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Write</div>
+        <div class="bar-track"><div class="bar-fill" style="width:10.393873085339168%;background:#0891b2"></div></div>
+        <div class="bar-value">190</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Read</div>
+        <div class="bar-track"><div class="bar-fill" style="width:10.339168490153172%;background:#0891b2"></div></div>
+        <div class="bar-value">189</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Agent</div>
+        <div class="bar-track"><div class="bar-fill" style="width:5.470459518599562%;background:#0891b2"></div></div>
+        <div class="bar-value">100</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">AskUserQuestion</div>
+        <div class="bar-track"><div class="bar-fill" style="width:2.6805251641137855%;background:#0891b2"></div></div>
+        <div class="bar-value">49</div>
+      </div>
+      </div>
+    </div>
+
+    <div class="charts-row">
+      <div class="chart-card">
+        <div class="chart-title">Languages</div>
+        <div class="bar-row">
+        <div class="bar-label">Markdown</div>
+        <div class="bar-track"><div class="bar-fill" style="width:100%;background:#10b981"></div></div>
+        <div class="bar-value">352</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">TypeScript</div>
+        <div class="bar-track"><div class="bar-fill" style="width:99.14772727272727%;background:#10b981"></div></div>
+        <div class="bar-value">349</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">JavaScript</div>
+        <div class="bar-track"><div class="bar-fill" style="width:10.511363636363637%;background:#10b981"></div></div>
+        <div class="bar-value">37</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">HTML</div>
+        <div class="bar-track"><div class="bar-fill" style="width:8.522727272727272%;background:#10b981"></div></div>
+        <div class="bar-value">30</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Python</div>
+        <div class="bar-track"><div class="bar-fill" style="width:3.125%;background:#10b981"></div></div>
+        <div class="bar-value">11</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">CSS</div>
+        <div class="bar-track"><div class="bar-fill" style="width:2.556818181818182%;background:#10b981"></div></div>
+        <div class="bar-value">9</div>
+      </div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Session Types</div>
+        <div class="bar-row">
+        <div class="bar-label">Multi Task</div>
+        <div class="bar-track"><div class="bar-fill" style="width:100%;background:#8b5cf6"></div></div>
+        <div class="bar-value">19</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Single Task</div>
+        <div class="bar-track"><div class="bar-fill" style="width:68.42105263157895%;background:#8b5cf6"></div></div>
+        <div class="bar-value">13</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Iterative Refinement</div>
+        <div class="bar-track"><div class="bar-fill" style="width:63.1578947368421%;background:#8b5cf6"></div></div>
+        <div class="bar-value">12</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Exploration</div>
+        <div class="bar-track"><div class="bar-fill" style="width:26.31578947368421%;background:#8b5cf6"></div></div>
+        <div class="bar-value">5</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Quick Question</div>
+        <div class="bar-track"><div class="bar-fill" style="width:5.263157894736842%;background:#8b5cf6"></div></div>
+        <div class="bar-value">1</div>
+      </div>
+      </div>
+    </div>
+
+    
+    <h2 id="section-usage">How You Use Claude Code</h2>
+    <div class="narrative">
+      <p>You work like an <strong>architect who sets up a structured pipeline and then delegates</strong>. Most of your sessions follow a staged loop: spec, then prototype, then plan, then implement, then review. Specs get hammered out through multi-round &quot;grill-me&quot; Q&amp;A, including one session with 23 decision questions on session health signals. You build HTML prototypes with several variants to choose from, such as four list layouts for Projects, and then merge or trim to the winner. Finally you ask for a plan saved as a handoff markdown file. When you implement, you often name the model for each role. A typical request is &quot;Opus plans, Sonnet builds with e2e tests, a fresh Opus agent reviews.&quot; That explains the heavy Agent and ExitPlanMode use and why Bash dwarfs every other tool. <strong>You treat Claude more as an engineering team lead running subagents than as a pair programmer.</strong> It paid off: the review stage on Phase 5d caught 7 bugs, and the Projects feature shipped across 14 commits in a single orchestrated run.</p>
+<p>Your requests are <strong>short, but your quality bar is enforced at the plan-approval gate</strong>. You rejected one plan because test updates, a full test run and doc updates weren&apos;t explicit. You trimmed another by removing a task-type seed and adding a docs step. You also denied a chained Bash command that would have thrown away a Prettier change before the diff was reviewed. You rarely interrupt mid-run. When you do, it&apos;s usually a scope correction. One example was stopping Claude from implementing a fix when you only wanted an issue doc. Another was asking for an @main alias so the import convention stayed consistent. Your follow-ups are small and precise, like fixing KPI cards that overlapped or asking for a semi-transparent black tooltip instead of a solid one.</p>
+<p>A big part of your work is <strong>using Claude to understand, not just to produce</strong>. &quot;Explain concept&quot; is your most common goal. You often ask for &quot;simple&quot;, &quot;beginner-friendly&quot; or &quot;non-technical&quot; explanations before deciding anything. You worked through architecture review findings one by one this way, asking what each meant, how much impact it had and how hard it would be before approving the refactor. You also push back on length: you asked for a shorter re-explanation of a skill and had a proposal cut from about 550 lines to about 150. Many sessions end without any explicit reaction from you. That suggests you check the result yourself and move on to the next phase rather than confirming in chat.</p>
+      <div class="key-insight"><strong>Key pattern:</strong> You run Claude as a model-assigned multi-agent pipeline (spec, prototype, plan, implement, review), steer quality mainly at the plan-approval gate, and lean on plain-language explanations before making architectural decisions.</div>
+    </div>
+    
+
+    <!-- Response Time Distribution -->
+    <div class="chart-card" style="margin: 24px 0;">
+      <div class="chart-title">User Response Time Distribution</div>
+      <div class="bar-row">
+        <div class="bar-label">2-10s</div>
+        <div class="bar-track"><div class="bar-fill" style="width:10.576923076923077%;background:#6366f1"></div></div>
+        <div class="bar-value">11</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">10-30s</div>
+        <div class="bar-track"><div class="bar-fill" style="width:18.269230769230766%;background:#6366f1"></div></div>
+        <div class="bar-value">19</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">30s-1m</div>
+        <div class="bar-track"><div class="bar-fill" style="width:25.961538461538463%;background:#6366f1"></div></div>
+        <div class="bar-value">27</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">1-2m</div>
+        <div class="bar-track"><div class="bar-fill" style="width:57.692307692307686%;background:#6366f1"></div></div>
+        <div class="bar-value">60</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">2-5m</div>
+        <div class="bar-track"><div class="bar-fill" style="width:100%;background:#6366f1"></div></div>
+        <div class="bar-value">104</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">5-15m</div>
+        <div class="bar-track"><div class="bar-fill" style="width:79.8076923076923%;background:#6366f1"></div></div>
+        <div class="bar-value">83</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">>15m</div>
+        <div class="bar-track"><div class="bar-fill" style="width:29.807692307692307%;background:#6366f1"></div></div>
+        <div class="bar-value">31</div>
+      </div>
+      <div style="font-size: 12px; color: #64748b; margin-top: 8px;">
+        Median: 172.5s &bull; Average: 351.3s
+      </div>
+    </div>
+
+    <!-- Multi-clauding Section (matching Python reference) -->
+    <div class="chart-card" style="margin: 24px 0;">
+      <div class="chart-title">Multi-Clauding (Parallel Sessions)</div>
+      
+        <div style="display: flex; gap: 24px; margin: 12px 0;">
+          <div style="text-align: center;">
+            <div style="font-size: 24px; font-weight: 700; color: #7c3aed;">6</div>
+            <div style="font-size: 11px; color: #64748b; text-transform: uppercase;">Overlap Events</div>
+          </div>
+          <div style="text-align: center;">
+            <div style="font-size: 24px; font-weight: 700; color: #7c3aed;">11</div>
+            <div style="font-size: 11px; color: #64748b; text-transform: uppercase;">Sessions Involved</div>
+          </div>
+          <div style="text-align: center;">
+            <div style="font-size: 24px; font-weight: 700; color: #7c3aed;">6%</div>
+            <div style="font-size: 11px; color: #64748b; text-transform: uppercase;">Of Messages</div>
+          </div>
+        </div>
+        <p style="font-size: 13px; color: #475569; margin-top: 12px;">
+          You run multiple Claude Code sessions simultaneously. Multi-clauding is detected when sessions
+          overlap in time, suggesting parallel workflows.
+        </p>
+      
+    </div>
+
+    <!-- Time of Day & Tool Errors -->
+    <div class="charts-row">
+      <div class="chart-card">
+        <div class="chart-title" style="display: flex; align-items: center; gap: 12px;">
+          User Messages by Time of Day
+          <select id="timezone-select" style="font-size: 12px; padding: 4px 8px; border-radius: 4px; border: 1px solid #e2e8f0;">
+            <option value="0">PT (UTC-8)</option>
+            <option value="3">ET (UTC-5)</option>
+            <option value="8">London (UTC)</option>
+            <option value="9">CET (UTC+1)</option>
+            <option value="17">Tokyo (UTC+9)</option>
+            <option value="custom">Custom offset...</option>
+          </select>
+          <input type="number" id="custom-offset" placeholder="UTC offset" style="display: none; width: 80px; font-size: 12px; padding: 4px; border-radius: 4px; border: 1px solid #e2e8f0;">
+        </div>
+        <div id="hour-histogram">
+      <div class="bar-row">
+        <div class="bar-label">Morning (6-12)</div>
+        <div class="bar-track"><div class="bar-fill" style="width:5.228758169934641%;background:#8b5cf6"></div></div>
+        <div class="bar-value">16</div>
+      </div>
+
+      <div class="bar-row">
+        <div class="bar-label">Afternoon (12-18)</div>
+        <div class="bar-track"><div class="bar-fill" style="width:100%;background:#8b5cf6"></div></div>
+        <div class="bar-value">306</div>
+      </div>
+
+      <div class="bar-row">
+        <div class="bar-label">Evening (18-24)</div>
+        <div class="bar-track"><div class="bar-fill" style="width:66.66666666666666%;background:#8b5cf6"></div></div>
+        <div class="bar-value">204</div>
+      </div>
+
+      <div class="bar-row">
+        <div class="bar-label">Night (0-6)</div>
+        <div class="bar-track"><div class="bar-fill" style="width:25.816993464052292%;background:#8b5cf6"></div></div>
+        <div class="bar-value">79</div>
+      </div></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Tool Errors Encountered</div>
+        <div class="bar-row">
+        <div class="bar-label">Command Failed</div>
+        <div class="bar-track"><div class="bar-fill" style="width:100%;background:#dc2626"></div></div>
+        <div class="bar-value">42</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">User Rejected</div>
+        <div class="bar-track"><div class="bar-fill" style="width:38.095238095238095%;background:#dc2626"></div></div>
+        <div class="bar-value">16</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Other</div>
+        <div class="bar-track"><div class="bar-fill" style="width:16.666666666666664%;background:#dc2626"></div></div>
+        <div class="bar-value">7</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">File Not Found</div>
+        <div class="bar-track"><div class="bar-fill" style="width:4.761904761904762%;background:#dc2626"></div></div>
+        <div class="bar-value">2</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Edit Failed</div>
+        <div class="bar-track"><div class="bar-fill" style="width:2.380952380952381%;background:#dc2626"></div></div>
+        <div class="bar-value">1</div>
+      </div>
+      </div>
+    </div>
+
+    
+    <h2 id="section-wins">Impressive Things You Did</h2>
+    <p class="section-intro">Across 79 sessions in a month, you&apos;ve built a disciplined, doc-driven workflow on your Cognivo Electron/TypeScript app, with 48 of 50 analyzed sessions mostly or fully achieving their goals.</p>
+    <div class="big-wins">
+      
+        <div class="big-win">
+          <div class="big-win-title">Tiered Multi-Model Agent Orchestration</div>
+          <div class="big-win-desc">You routinely split work across models: Opus plans, Sonnet implements with e2e tests, and a fresh Opus agent reviews. It pays off. In Phase 5d the independent review caught and fixed 7 bugs, including a high-severity one, before handoff. You also used Haiku for cheap codebase mapping, and you orchestrated all six phases of the Projects feature across 14 verified commits.</div>
+        </div>
+      
+        <div class="big-win">
+          <div class="big-win-title">Spec → Prototype → Plan → Build Pipeline</div>
+          <div class="big-win-desc">You run features through a repeatable path. First come grill-me Q&amp;A rounds and web research to produce a spec. Then you build HTML prototypes with multiple variants to choose from, merge the winners back into the spec, write a phased plan, and only then implement. This shows up in Sessions Phases 1–5 and in the Projects feature, and it explains why your multi-file changes land with so few misunderstandings.</div>
+        </div>
+      
+        <div class="big-win">
+          <div class="big-win-title">Systematic Architecture Review Burndown</div>
+          <div class="big-win-desc">You commissioned architecture and database reviews, had each finding explained in plain language, and decided which ones were worth doing. You recorded skip decisions in a status table and then worked through the rest one finding at a time. Each refactor was behavior-preserving and checked against a test baseline, including a 63-file move with 228 import rewrites. You also insist that plans spell out test runs and doc updates, which keeps the codebase and its docs in sync.</div>
+        </div>
+      
+    </div>
+    
+
+    <div class="charts-row">
+      <div class="chart-card">
+        <div class="chart-title">What Helped Most (Claude's Capabilities)</div>
+        <div class="bar-row">
+        <div class="bar-label">Multi-file Changes</div>
+        <div class="bar-track"><div class="bar-fill" style="width:100%;background:#16a34a"></div></div>
+        <div class="bar-value">24</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Good Explanations</div>
+        <div class="bar-track"><div class="bar-fill" style="width:66.66666666666666%;background:#16a34a"></div></div>
+        <div class="bar-value">16</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Correct Code Edits</div>
+        <div class="bar-track"><div class="bar-fill" style="width:20.833333333333336%;background:#16a34a"></div></div>
+        <div class="bar-value">5</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Proactive Help</div>
+        <div class="bar-track"><div class="bar-fill" style="width:12.5%;background:#16a34a"></div></div>
+        <div class="bar-value">3</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Good Debugging</div>
+        <div class="bar-track"><div class="bar-fill" style="width:8.333333333333332%;background:#16a34a"></div></div>
+        <div class="bar-value">2</div>
+      </div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Outcomes</div>
+        <div class="bar-row">
+        <div class="bar-label">Partially Achieved</div>
+        <div class="bar-track"><div class="bar-fill" style="width:4.166666666666666%;background:#8b5cf6"></div></div>
+        <div class="bar-value">1</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Mostly Achieved</div>
+        <div class="bar-track"><div class="bar-fill" style="width:100%;background:#8b5cf6"></div></div>
+        <div class="bar-value">24</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Fully Achieved</div>
+        <div class="bar-track"><div class="bar-fill" style="width:100%;background:#8b5cf6"></div></div>
+        <div class="bar-value">24</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Unclear</div>
+        <div class="bar-track"><div class="bar-fill" style="width:4.166666666666666%;background:#8b5cf6"></div></div>
+        <div class="bar-value">1</div>
+      </div>
+      </div>
+    </div>
+
+    
+    <h2 id="section-friction">Where Things Go Wrong</h2>
+    <p class="section-intro">Most of your sessions succeed, but friction clusters around bugs that slip into delegated implementations, Claude acting on assumptions about scope or intent instead of confirming, and verification that stops short of the real environment.</p>
+    <div class="friction-categories">
+      
+        <div class="friction-category">
+          <div class="friction-title">Bugs in delegated implementation that need review passes</div>
+          <div class="friction-desc">Your Opus-plan, Sonnet-build workflow is productive, but the subagent output regularly contains bugs that only a later review or test run catches. Keep the fresh-reviewer step on every phase, and require a full test run against a recorded baseline in each plan so pre-existing failures aren&apos;t confused with new ones.</div>
+          <ul class="friction-examples"><li>In Sub-phase 5d, the Sonnet implementation shipped with 7 bugs, including a high-severity outline issue after jumping from a call. The fresh Opus review had to catch and fix them before handoff.</li><li>After the Phase 4 UI landed, the KPI cards overlapped on the session detail page because KpiGrid used window width instead of container width. You needed a follow-up fix that a layout check at different widths would have caught.</li></ul>
+        </div>
+      
+        <div class="friction-category">
+          <div class="friction-title">Claude acting on assumed scope or intent</div>
+          <div class="friction-desc">Claude sometimes guesses what you want and starts acting, which you then have to stop or correct. When you only want a document or decision, say so up front (e.g. &apos;write an issue doc only, don&apos;t implement&apos;). When a convention should apply everywhere, say &apos;apply consistently across all layers&apos;.</div>
+          <ul class="friction-examples"><li>After you gave design decisions on the missing line-change data, Claude started exploring code to implement a fix. You had to stop it and ask for an issue doc instead.</li><li>During the deep-imports fix, Claude added aliases for shared and renderer code but left main-process code on relative imports. You had to request an @main alias yourself to make the convention consistent.</li></ul>
+        </div>
+      
+        <div class="friction-category">
+          <div class="friction-title">Incomplete plans and unverified final outputs</div>
+          <div class="friction-desc">Plans sometimes leave out steps you consider mandatory, and several sessions end with work that was never verified in the real environment or confirmed by you. Consider a standing CLAUDE.md rule that every plan lists test updates, a full test run and doc updates. Also ask Claude to say explicitly what it couldn&apos;t verify.</div>
+          <ul class="friction-examples"><li>You rejected the first plan for a refactor because test updates, a full test run and doc updates weren&apos;t explicit, so the plan had to be revised before any work started.</li><li>The Mermaid schema diagram was never confirmed to render because the tool download was blocked. The Sessions dashboard prototype changes were also only syntax-checked, with no browser test, leaving you to discover any rendering problems.</li></ul>
+        </div>
+      
+    </div>
+    
+
+    <div class="charts-row">
+      <div class="chart-card">
+        <div class="chart-title">Primary Friction Types</div>
+        <div class="bar-row">
+        <div class="bar-label">Buggy Code</div>
+        <div class="bar-track"><div class="bar-fill" style="width:100%;background:#dc2626"></div></div>
+        <div class="bar-value">14</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Misunderstood Request</div>
+        <div class="bar-track"><div class="bar-fill" style="width:21.428571428571427%;background:#dc2626"></div></div>
+        <div class="bar-value">3</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">User Rejected Action</div>
+        <div class="bar-track"><div class="bar-fill" style="width:14.285714285714285%;background:#dc2626"></div></div>
+        <div class="bar-value">2</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Wrong Approach</div>
+        <div class="bar-track"><div class="bar-fill" style="width:14.285714285714285%;background:#dc2626"></div></div>
+        <div class="bar-value">2</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Excessive Changes</div>
+        <div class="bar-track"><div class="bar-fill" style="width:7.142857142857142%;background:#dc2626"></div></div>
+        <div class="bar-value">1</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Verbose Explanation</div>
+        <div class="bar-track"><div class="bar-fill" style="width:7.142857142857142%;background:#dc2626"></div></div>
+        <div class="bar-value">1</div>
+      </div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Inferred Satisfaction (model-estimated)</div>
+        <div class="bar-row">
+        <div class="bar-label">Dissatisfied</div>
+        <div class="bar-track"><div class="bar-fill" style="width:1.098901098901099%;background:#eab308"></div></div>
+        <div class="bar-value">1</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Likely Satisfied</div>
+        <div class="bar-track"><div class="bar-fill" style="width:100%;background:#eab308"></div></div>
+        <div class="bar-value">91</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Satisfied</div>
+        <div class="bar-track"><div class="bar-fill" style="width:8.791208791208792%;background:#eab308"></div></div>
+        <div class="bar-value">8</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Unsure</div>
+        <div class="bar-track"><div class="bar-fill" style="width:2.197802197802198%;background:#eab308"></div></div>
+        <div class="bar-value">2</div>
+      </div>
+      </div>
+    </div>
+
+    
+    
+    <h2 id="section-features">Existing CC Features to Try</h2>
+    <div class="claude-md-section">
+      <h3>Suggested CLAUDE.md Additions</h3>
+      <p style="font-size: 12px; color: #64748b; margin-bottom: 12px;">Just copy this into Claude Code to add it to your CLAUDE.md.</p>
+      <div class="claude-md-actions">
+        <button class="copy-all-btn" onclick="copyAllCheckedClaudeMd()">Copy All Checked</button>
+      </div>
+      
+        <div class="claude-md-item">
+          <input type="checkbox" id="cmd-0" class="cmd-checkbox" checked data-text="Add as a new ## Implementation Workflow section near the top of CLAUDE.md.\n\n## Implementation Workflow
+For any non-trivial feature or refactor, use this flow unless told otherwise:
+1. Plan with Opus. Ask clarifying questions first, then present the plan via ExitPlanMode.
+2. Implement with a Sonnet subagent.
+3. Review with a fresh Opus subagent that has no prior context. It fixes bugs before handoff.
+Every plan MUST include these as explicit steps:
+(a) test updates and new tests,
+(b) a full run of typecheck, lint, unit, perf and e2e tests, compared against a pre-change baseline,
+(c) updates to docs (Architecture.md, Database.md, feature spec and plan, review doc status table).
+Do not commit unless asked.">
+          <label for="cmd-0">
+            <code class="cmd-code">## Implementation Workflow
+For any non-trivial feature or refactor, use this flow unless told otherwise:
+1. Plan with Opus. Ask clarifying questions first, then present the plan via ExitPlanMode.
+2. Implement with a Sonnet subagent.
+3. Review with a fresh Opus subagent that has no prior context. It fixes bugs before handoff.
+Every plan MUST include these as explicit steps:
+(a) test updates and new tests,
+(b) a full run of typecheck, lint, unit, perf and e2e tests, compared against a pre-change baseline,
+(c) updates to docs (Architecture.md, Database.md, feature spec and plan, review doc status table).
+Do not commit unless asked.</code>
+            <button class="copy-btn" onclick="copyCmdItem(0)">Copy</button>
+          </label>
+          <div class="cmd-why">In about 15 sessions you asked for the same Opus-plan, Sonnet-build, Opus-review pipeline, and you rejected one plan because the tests and doc updates were not explicit steps.</div>
+        </div>
+      
+        <div class="claude-md-item">
+          <input type="checkbox" id="cmd-1" class="cmd-checkbox" checked data-text="Add under a ## Testing section.\n\n## Testing Baseline
+Before changing code, record a baseline of which tests and lint checks already fail on HEAD.
+Known pre-existing issues:
+- the full-app render test has an unhandled error, so `npm run test` exits 1
+- the keyboard e2e specs and DateRangePicker tests are flaky or time out
+Report only regressions against the baseline. Never assume a failure was caused by your change without checking HEAD.">
+          <label for="cmd-1">
+            <code class="cmd-code">## Testing Baseline
+Before changing code, record a baseline of which tests and lint checks already fail on HEAD.
+Known pre-existing issues:
+- the full-app render test has an unhandled error, so `npm run test` exits 1
+- the keyboard e2e specs and DateRangePicker tests are flaky or time out
+Report only regressions against the baseline. Never assume a failure was caused by your change without checking HEAD.</code>
+            <button class="copy-btn" onclick="copyCmdItem(1)">Copy</button>
+          </label>
+          <div class="cmd-why">Several sessions lost time on failures that already existed, including Claude wrongly blaming its own change for flaky keyboard specs that also failed on HEAD.</div>
+        </div>
+      
+        <div class="claude-md-item">
+          <input type="checkbox" id="cmd-2" class="cmd-checkbox" checked data-text="Add under a ## Communication Style section.\n\n## Communication Style
+- When I ask for an explanation, keep it concise and beginner-friendly: plain language first, then impact and difficulty.
+- When I ask for an issue doc, spec or plan, write ONLY that document. Do not start implementing.
+- When I ask for a review or spec, save it as markdown under docs/ (docs/review/, docs/features/, docs/issues/) in the existing format and link it from the docs index.">
+          <label for="cmd-2">
+            <code class="cmd-code">## Communication Style
+- When I ask for an explanation, keep it concise and beginner-friendly: plain language first, then impact and difficulty.
+- When I ask for an issue doc, spec or plan, write ONLY that document. Do not start implementing.
+- When I ask for a review or spec, save it as markdown under docs/ (docs/review/, docs/features/, docs/issues/) in the existing format and link it from the docs index.</code>
+            <button class="copy-btn" onclick="copyCmdItem(2)">Copy</button>
+          </label>
+          <div class="cmd-why">You asked for &apos;simple&apos; or &apos;beginner-friendly&apos; explanations in many sessions, asked for a shorter re-explanation once, and had to stop Claude from implementing when you only wanted an issue doc.</div>
+        </div>
+      
+        <div class="claude-md-item">
+          <input type="checkbox" id="cmd-3" class="cmd-checkbox" checked data-text="Add under a ## Conventions section.\n\n## Prototypes &amp; Conventions
+- After editing any prototype HTML, verify it in headless Chromium: it must render with zero console errors.
+- Use path aliases (@main, @shared, @renderer) consistently across ALL processes, never deep relative imports.
+- Never discard formatter changes to unrelated files without showing me the diff first.
+- Size components by container width, not window width.">
+          <label for="cmd-3">
+            <code class="cmd-code">## Prototypes &amp; Conventions
+- After editing any prototype HTML, verify it in headless Chromium: it must render with zero console errors.
+- Use path aliases (@main, @shared, @renderer) consistently across ALL processes, never deep relative imports.
+- Never discard formatter changes to unrelated files without showing me the diff first.
+- Size components by container width, not window width.</code>
+            <button class="copy-btn" onclick="copyCmdItem(3)">Copy</button>
+          </label>
+          <div class="cmd-why">Several separate sessions hit these same issues: prototype script errors, an inconsistent alias rollout that needed a later @main fix, a rejected command that would have discarded Prettier output, and KPI cards overlapping because they sized from window width.</div>
+        </div>
+      
+    </div>
+    
+    
+    <p style="font-size: 13px; color: #64748b; margin-bottom: 12px;">Just copy this into Claude Code and it'll set it up for you.</p>
+    <div class="features-section">
+      
+        <div class="feature-card">
+          <div class="feature-title">Custom Skills</div>
+          <div class="feature-oneliner">Turn your repeated plan → build → review pipeline into a single /command.</div>
+          <div class="feature-why"><strong>Why for you:</strong> You typed nearly the same long request (&apos;planned by Opus, built by Sonnet with e2e tests, reviewed by a fresh Opus agent&apos;) for Phases 5a to 5d and for architecture findings 1, 3, 4, 6, 7, 8 and 10. A skill makes this one line, and the tests and docs steps are never forgotten.</div>
+          
+          <div class="feature-examples">
+            <div class="feature-example">
+              <div class="example-code-row">
+                <code class="example-code"># .claude/skills/ship/SKILL.md
+---
+name: ship
+description: Plan (Opus), implement (Sonnet), review (fresh Opus) a feature, phase or review finding
+---
+1. Read the referenced spec, plan or review finding. Ask clarifying questions.
+2. Record a baseline: typecheck, lint, unit, perf, e2e.
+3. Present a plan via ExitPlanMode. It must explicitly include test updates, a full test run and doc updates.
+4. Delegate the implementation to a Sonnet subagent.
+5. Spawn a fresh Opus subagent to review and fix bugs.
+6. Re-run all checks and compare against the baseline.
+7. Update the docs and the review status table.
+8. Give a plain-language summary. Do not commit unless asked.
+
+# Usage: /ship Finding 11   or   /ship Sessions Phase 6a</code>
+                <button class="copy-btn" onclick="copyText(this)">Copy</button>
+              </div>
+            </div>
+          </div>
+          
+        </div>
+      
+        <div class="feature-card">
+          <div class="feature-title">Hooks</div>
+          <div class="feature-oneliner">Auto-run typecheck and lint after Claude edits files.</div>
+          <div class="feature-why"><strong>Why for you:</strong> Buggy code was your top friction point (14 cases), mostly small errors like a removed import, a wrong file extension or a zod optional-field behaviour. A post-edit typecheck catches these immediately instead of at the end of a phase.</div>
+          
+          <div class="feature-examples">
+            <div class="feature-example">
+              <div class="example-code-row">
+                <code class="example-code">{
+  &quot;hooks&quot;: {
+    &quot;PostToolUse&quot;: [
+      {
+        &quot;matcher&quot;: &quot;Edit|Write&quot;,
+        &quot;hooks&quot;: [
+          { &quot;type&quot;: &quot;command&quot;, &quot;command&quot;: &quot;npx tsc --noEmit -p . 2&gt;&amp;1 | head -20&quot; }
+        ]
+      }
+    ]
+  }
+}</code>
+                <button class="copy-btn" onclick="copyText(this)">Copy</button>
+              </div>
+            </div>
+          </div>
+          
+        </div>
+      
+        <div class="feature-card">
+          <div class="feature-title">Headless Mode</div>
+          <div class="feature-oneliner">Run Claude non-interactively from scripts or GitHub Actions.</div>
+          <div class="feature-why"><strong>Why for you:</strong> You already specced GitHub Actions release automation and a parallel-feature workflow that raises PRs. Headless mode lets CI run your Haiku-style architecture and code reviews on every PR automatically.</div>
+          
+          <div class="feature-examples">
+            <div class="feature-example">
+              <div class="example-code-row">
+                <code class="example-code">claude -p &quot;Review the diff on this branch against docs/review conventions. Write findings to docs/review/PR_Review.md&quot; --allowedTools &quot;Read,Bash,Write&quot; --model sonnet</code>
+                <button class="copy-btn" onclick="copyText(this)">Copy</button>
+              </div>
+            </div>
+          </div>
+          
+        </div>
+      
+    </div>
+    
+    
+    <h2 id="section-patterns">New Ways to Use Claude Code</h2>
+    <p style="font-size: 13px; color: #64748b; margin-bottom: 12px;">Just copy this into Claude Code and it'll walk you through it.</p>
+    <div class="patterns-section">
+      
+        <div class="pattern-card">
+          <div class="pattern-title">Batch related review findings</div>
+          <div class="pattern-summary">Combine compatible architecture findings into one plan instead of one session per finding.</div>
+          <div class="pattern-detail">You ran separate sessions for findings 1, 3, 4, 6, 7, 8, 10 and 13. Each one repeated codebase exploration and a baseline test run. When you combined findings 3 and 8, or asked whether three findings could be merged, it worked well. Grouping findings saves exploration time and reduces repeated full test runs.</div>
+          
+          <div class="copyable-prompt-section">
+            <div class="prompt-label">Paste into Claude Code:</div>
+            <div class="copyable-prompt-row">
+              <code class="copyable-prompt">Read the architecture review status table. Group the remaining open findings into batches that touch overlapping files and can be done safely together. For each batch, give the order, the risk and the recommended model. Don&apos;t implement yet.</code>
+              <button class="copy-btn" onclick="copyText(this)">Copy</button>
+            </div>
+          </div>
+          
+        </div>
+      
+        <div class="pattern-card">
+          <div class="pattern-title">Close the loop on docs and diagrams</div>
+          <div class="pattern-summary">Ask Claude to re-read and verify the docs it edits, including Mermaid rendering.</div>
+          <div class="pattern-detail">Several sessions ended with the spec and plan docs not re-read, a Mermaid diagram whose rendering was never confirmed, or a final Database.md you never checked. Documentation is your most-edited language (352 files), so stale or broken docs are a real risk. Add a short verification step at the end of each doc task.</div>
+          
+          <div class="copyable-prompt-section">
+            <div class="prompt-label">Paste into Claude Code:</div>
+            <div class="copyable-prompt-row">
+              <code class="copyable-prompt">Re-read every doc you changed in this session. Check that each one is consistent with the code and with each other, and that the Mermaid blocks are syntactically valid. List any discrepancies before finishing.</code>
+              <button class="copy-btn" onclick="copyText(this)">Copy</button>
+            </div>
+          </div>
+          
+        </div>
+      
+        <div class="pattern-card">
+          <div class="pattern-title">Confirm intent before acting on domain terms</div>
+          <div class="pattern-summary">Have Claude restate its interpretation of ambiguous requests before building.</div>
+          <div class="pattern-detail">Several friction points came from misunderstanding: project reassignment read as moving folders when you meant a DB-only rename, &apos;black transparent overlay&apos; read as solid near-black, and design decisions read as a request to implement. Your grill-me sessions work well. A lighter version of the same check before implementation would prevent these.</div>
+          
+          <div class="copyable-prompt-section">
+            <div class="prompt-label">Paste into Claude Code:</div>
+            <div class="copyable-prompt-row">
+              <code class="copyable-prompt">Before doing anything, restate in 3 bullets what you think I&apos;m asking for: the deliverable, the scope, and what you will NOT do. Then wait for my confirmation.</code>
+              <button class="copy-btn" onclick="copyText(this)">Copy</button>
+            </div>
+          </div>
+          
+        </div>
+      
+    </div>
+    
+    
+
+    
+    <h2 id="section-horizon">On the Horizon</h2>
+    <p class="section-intro">Your workflow has already moved from asking Claude to write code toward running Claude as an orchestrator of Opus planners, Sonnet builders and fresh-eyes reviewers, so the next step is to take yourself out of the per-phase relay and let agents run in parallel against tests, specs and prototypes.</p>
+    <div class="horizon-section">
+      
+        <div class="horizon-card">
+          <div class="horizon-title">Parallel worktree agents shipping PRs overnight</div>
+          <div class="horizon-possible">You currently run architecture findings and feature sub-phases one at a time (Findings 1, 3, 4, 6, 7, 8 and Phases 5a–5d), and you relay the plan, build and review steps yourself each time. Independent items could each get their own git worktree, run the full Opus-plan → Sonnet-build → fresh-Opus-review loop in parallel, and open a rebased PR with test evidence. You would wake up to a review queue rather than a to-do list. You already wrote the parallel-features and rebase-PR specs, so the next step is to actually run them.</div>
+          <div class="horizon-tip"><strong>Getting started:</strong> Use `git worktree` with headless `claude -p` runs (or the Agent tool with background subagents) for each item, and use the `gh` CLI to open PRs. Have one orchestrator session check which items are independent, using the summary table&apos;s status column, before it fans them out.</div>
+          <div class="pattern-prompt"><div class="prompt-label">Paste into Claude Code:</div><code>Read docs/review/ (the architecture review summary table and its status column) and docs/features/*_Plan.md. Find every finding or sub-phase that is NOT done and does NOT touch the same files as another pending item. Build a dependency map and show it to me before starting anything. Then, for each independent item, do the following in parallel:
+1. Create a git worktree on branch `auto/&lt;item-slug&gt;` from the latest main.
+2. Spawn an Opus subagent to write a plan to `docs/plans/&lt;item&gt;.md`. The plan must explicitly list the test updates, a full test run and the doc updates.
+3. Spawn a Sonnet subagent to implement the plan.
+4. Spawn a FRESH Opus subagent with no prior context to review the diff against the plan and fix any bugs it finds.
+5. Run typecheck, lint, unit, perf and e2e, and compare the results to a baseline you captured on main first. Pre-existing failures are allowed, but new failures are not.
+6. Update the review doc status, commit, rebase on main and open a PR with `gh pr create`. The PR body should summarise the change in plain, non-technical language and include a before/after test table.
+If an item fails review or tests 3 times, stop work on that item and write a blocker note in its PR as a draft. Do not merge anything. When all items are finished, give me a single summary table: item, PR link, test delta, reviewer bugs fixed, risks.</code><button class="copy-btn" onclick="copyText(this)">Copy</button></div>
+        </div>
+      
+        <div class="horizon-card">
+          <div class="horizon-title">Green-baseline loop that iterates until tests pass</div>
+          <div class="horizon-possible">Buggy code was your largest source of friction (14 instances). Several of these were caught late, such as the 7 bugs in Phase 5d, the KPI overlap caused by using window width instead of container width, and the ghost-button dialog. Pre-existing lint and test failures and flaky keyboard e2e specs also kept muddying whether a change was safe. An autonomous agent could first make the baseline truly green and stable. It could then add visual and layout regression checks, so that every future agent build loops against an unambiguous pass/fail signal without you stepping in.</div>
+          <div class="horizon-tip"><strong>Getting started:</strong> Run a long headless Claude session that uses Playwright&apos;s screenshot comparison and runs flaky specs repeatedly, for example with `--repeat-each`. Then add a Stop or PostToolUse hook so that agents can&apos;t report &apos;done&apos; while checks are red.</div>
+          <div class="pattern-prompt"><div class="prompt-label">Paste into Claude Code:</div><code>Your goal is a trustworthy green baseline. Do not change any product behaviour.
+1. Run typecheck, lint, unit, perf and e2e on main and record every failure in docs/issues/Baseline_Health.md.
+2. For each pre-existing failure, such as the unhandled error in the full-app render test, lint debt and the DateRangePicker timeouts, find the root cause and fix it. After each fix, rerun the relevant suite and keep iterating until it passes.
+3. Run every e2e spec 10 times with `--repeat-each=10`. Quarantine flaky specs only after you have tried to fix the root cause (timing, focus, ANSI output), and document why for any you quarantine.
+4. Add Playwright visual and layout regression tests for the Session Detail Overview, Sessions list, Projects page and confirm dialogs. Run them at 3 viewport widths and include a narrow container inside a wide window, so that container-vs-window width bugs like KpiGrid&apos;s get caught. Also assert that primary buttons render with the primary variant.
+5. Add a `npm run verify` script that runs everything, plus a Claude Code hook that blocks finishing a task while `verify` fails.
+Commit each fix separately with a clear message. Finish with a before/after table of failures and the list of new guards.</code><button class="copy-btn" onclick="copyText(this)">Copy</button></div>
+        </div>
+      
+        <div class="horizon-card">
+          <div class="horizon-title">Spec, prototype and code drift auditor</div>
+          <div class="horizon-possible">About half of your edits are Markdown: specs, plans, Architecture.md, Database.md and review docs. You also maintain HTML prototypes that are meant to mirror the shipped UI. You have repeatedly asked Claude to manually re-sync prototypes and docs with the code, and some sessions ended without the edited docs being re-read or diagrams being render-checked. A conformance agent could regularly compare spec decisions, the prototype, the live app and the docs. It would screenshot each side, flag every mismatch and open a fix PR, so your source of truth stays accurate without you remembering to ask.</div>
+          <div class="horizon-tip"><strong>Getting started:</strong> Use headless Chromium or Playwright to screenshot both the prototype HTML and the running Electron or renderer app. Use subagents to cross-check each doc against the code it describes, then trigger the whole thing on a schedule or after every merge to main.</div>
+          <div class="pattern-prompt"><div class="prompt-label">Paste into Claude Code:</div><code>Act as a drift auditor for this repo. Spawn parallel subagents:
+(a) Spec agent: extract every concrete decision, including the ODxx items, from docs/features/*_Spec.md and *_Plan.md. Check each one against the code and mark it implemented, partial, missing or contradicted. Include the file and line as evidence. Flag decisions that are documented as done but not implemented, like OD45 logging.
+(b) Prototype agent: open each prototype HTML file and the running app in headless Chromium, navigate to the matching views, take screenshots, and list visual or structural differences such as layout, columns, labels, tooltips and button variants.
+(c) Docs agent: verify Architecture.md, Database.md and the onboarding guide against the current source tree and schema, covering file paths, module boundaries after the refactors, column names and the end-to-end flow. Render every Mermaid diagram with @mermaid-js/mermaid-cli to confirm it parses.
+Combine the results into docs/review/Drift_Report_&lt;date&gt;.md, ranked by severity. Then, on branch `auto/drift-fixes`, fix doc and prototype drift directly. For code-vs-spec gaps, do NOT implement them; write them up as issue docs in docs/issues/ instead. Re-read every file you edited, run `npm run verify`, and open a PR. End with a short plain-language summary of what was out of sync and why it matters.</code><button class="copy-btn" onclick="copyText(this)">Copy</button></div>
+        </div>
+      
+    </div>
+    
+
+    
+    <div class="fun-ending">
+      <div class="fun-headline">"Claude&apos;s Sonnet-built feature shipped with 7 bugs, and a fresh Opus reviewer caught and fixed every one before handoff. That included a high-severity outline glitch after jumping from a call."</div>
+      <div class="fun-detail">This happened during Sub-phase 5d of the Cognivo Sessions feature. The user had set up a three-agent pipeline: Opus wrote the plan, Sonnet built it, and a separate Opus agent reviewed the work with fresh eyes. The user saw all tests and typecheck passing and never had to deal with the bugs.</div>
+    </div>
+    
+
+    
+  </div>
+  <script>
+    function toggleCollapsible(header) {
+      header.classList.toggle('open');
+      const content = header.nextElementSibling;
+      content.classList.toggle('open');
+    }
+    function copyText(btn) {
+      const code = btn.previousElementSibling;
+      navigator.clipboard.writeText(code.textContent).then(() => {
+        btn.textContent = 'Copied!';
+        setTimeout(() => { btn.textContent = 'Copy'; }, 2000);
+      });
+    }
+    function copyCmdItem(idx) {
+      const checkbox = document.getElementById('cmd-' + idx);
+      if (checkbox) {
+        const text = checkbox.dataset.text;
+        navigator.clipboard.writeText(text).then(() => {
+          const btn = checkbox.nextElementSibling.querySelector('.copy-btn');
+          if (btn) { btn.textContent = 'Copied!'; setTimeout(() => { btn.textContent = 'Copy'; }, 2000); }
+        });
+      }
+    }
+    function copyAllCheckedClaudeMd() {
+      const checkboxes = document.querySelectorAll('.cmd-checkbox:checked');
+      const texts = [];
+      checkboxes.forEach(cb => {
+        if (cb.dataset.text) { texts.push(cb.dataset.text); }
+      });
+      const combined = texts.join('\n');
+      const btn = document.querySelector('.copy-all-btn');
+      if (btn) {
+        navigator.clipboard.writeText(combined).then(() => {
+          btn.textContent = 'Copied ' + texts.length + ' items!';
+          btn.classList.add('copied');
+          setTimeout(() => { btn.textContent = 'Copy All Checked'; btn.classList.remove('copied'); }, 2000);
+        });
+      }
+    }
+    // Timezone selector for time of day chart (data is from our own analytics, not user input)
+    const rawHourCounts = {"0":60,"1":15,"2":4,"9":8,"10":4,"11":4,"12":17,"13":33,"14":86,"15":77,"16":36,"17":57,"18":12,"20":12,"21":33,"22":68,"23":79};
+    function updateHourHistogram(offsetFromPT) {
+      const periods = [
+        { label: "Morning (6-12)", range: [6,7,8,9,10,11] },
+        { label: "Afternoon (12-18)", range: [12,13,14,15,16,17] },
+        { label: "Evening (18-24)", range: [18,19,20,21,22,23] },
+        { label: "Night (0-6)", range: [0,1,2,3,4,5] }
+      ];
+      const adjustedCounts = {};
+      for (const [hour, count] of Object.entries(rawHourCounts)) {
+        const newHour = (parseInt(hour) + offsetFromPT + 24) % 24;
+        adjustedCounts[newHour] = (adjustedCounts[newHour] || 0) + count;
+      }
+      const periodCounts = periods.map(p => ({
+        label: p.label,
+        count: p.range.reduce((sum, h) => sum + (adjustedCounts[h] || 0), 0)
+      }));
+      const maxCount = Math.max(...periodCounts.map(p => p.count)) || 1;
+      const container = document.getElementById('hour-histogram');
+      container.textContent = '';
+      periodCounts.forEach(p => {
+        const row = document.createElement('div');
+        row.className = 'bar-row';
+        const label = document.createElement('div');
+        label.className = 'bar-label';
+        label.textContent = p.label;
+        const track = document.createElement('div');
+        track.className = 'bar-track';
+        const fill = document.createElement('div');
+        fill.className = 'bar-fill';
+        fill.style.width = (p.count / maxCount) * 100 + '%';
+        fill.style.background = '#8b5cf6';
+        track.appendChild(fill);
+        const value = document.createElement('div');
+        value.className = 'bar-value';
+        value.textContent = p.count;
+        row.appendChild(label);
+        row.appendChild(track);
+        row.appendChild(value);
+        container.appendChild(row);
+      });
+    }
+    document.getElementById('timezone-select').addEventListener('change', function() {
+      const customInput = document.getElementById('custom-offset');
+      if (this.value === 'custom') {
+        customInput.style.display = 'inline-block';
+        customInput.focus();
+      } else {
+        customInput.style.display = 'none';
+        updateHourHistogram(parseInt(this.value));
+      }
+    });
+    document.getElementById('custom-offset').addEventListener('change', function() {
+      const parsed = parseInt(this.value, 10);
+      if (isNaN(parsed)) return;
+      updateHourHistogram(parsed + 8);
+    });
+  </script>
+</body>
+</html>

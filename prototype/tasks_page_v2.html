@@ -1,0 +1,507 @@
+<!doctype html>
+<!-- PROTOTYPE V2 (throwaway). Copy of tasks_page.html plus the spec's deferred sections 10 and 11:
+     GitLab (task links, MR facts, cost per merged MR, lines merged, done date read from the merge, connector states)
+     and Health and outcome (Smooth/Mixed/Rough mix, cost spent on errors, outcome mix) on the list and a fifth detail tab.
+     Prototype controls: GitLab state (connected / not connected / sync failed). Stub data only. Nothing is saved.
+     V1 note follows. Question: what should the Tasks list and task detail look like, and do the spec's states feel right?
+     Spec: docs/features/Tasks_Spec.md. Single faithful build (the spec fixes the layout: sortable table + No task row, four-tab detail),
+     so there are no competing variants. Modelled on projects_page.html and reuses its shared CSS.
+     Interactive: range (Today/7/30/All/Custom), sort, search, status + project filters, list to detail and back (state kept, tab kept),
+     status + done date with Update and unsaved-changes guard, edge-state toggle, CSV export stub.
+     Assumptions: range default is 30 days; "now" is 2026-12-13; custom range uses two date inputs.
+     Stub data only, from a fixed seed. Nothing is saved. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cognivo Tasks v2 (prototype)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="session_detail_shared.css">
+<link rel="stylesheet" href="sessions_p3_shared.css">
+<style>
+  .protobar { border: 1px dashed var(--muted); border-radius: 10px; padding: 8px 12px; margin-bottom: 14px; display: flex; gap: 10px 16px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+  select, input[type=search], input[type=date] { font: inherit; font-size: 13px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+  .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+  .toolbar .grow { flex: 1; }
+  input[type=search] { min-width: 220px; }
+  .head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: var(--gap); }
+  .sub { font-size: 12px; color: var(--muted); font-weight: 400; }
+  th button.sortb { all: unset; cursor: pointer; font: inherit; font-weight: 600; display: inline-flex; gap: 4px; align-items: center; }
+  th button.sortb:focus-visible { outline: 3px solid var(--accent); }
+  th[aria-sort] button.sortb { color: var(--ink); }
+  th[aria-sort="ascending"] button.sortb::after { content: "▲"; font-size: 9px; }
+  th[aria-sort="descending"] button.sortb::after { content: "▼"; font-size: 9px; }
+  tr.clk { cursor: pointer; }
+  tr.clk:hover td { background: var(--accent-soft); }
+  tr.clk:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+  tr.notask td { background: var(--bg); border-top: 2px solid var(--line); font-style: italic; }
+  tr.none td:first-child { color: var(--muted); font-style: italic; }
+  .dash { color: var(--muted); }
+  .tname { font-weight: 600; }
+  .badge { font-size: 11px; font-weight: 600; color: var(--muted); border: 1px dashed var(--muted); border-radius: 999px; padding: 0 7px; margin-left: 6px; white-space: nowrap; }
+  .partial { font-size: 11px; font-weight: 600; color: var(--mixed); border: 1px solid var(--mixed); border-radius: 999px; padding: 0 7px; margin-left: 6px; white-space: nowrap; cursor: help; }
+  .st { font-size: 12px; font-weight: 600; border-radius: 999px; padding: 1px 9px; border: 1px solid var(--line); }
+  .st.open { color: var(--accent-ink); background: var(--accent-soft); border-color: transparent; }
+  .st.done { color: var(--smooth); border-color: var(--smooth); }
+  .state { text-align: center; padding: 44px 16px; }
+  .state h2 { font-size: 17px; }
+  .kgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 12px; margin-bottom: var(--gap); }
+  .kpi { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; min-width: 0; }
+  .kpi .l { font-size: 12px; color: var(--muted); font-weight: 600; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .kpi .v { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 2px 0; }
+  .kpi .s { font-size: 12px; color: var(--muted); }
+  .grouplab { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin: 4px 0 8px; }
+  .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); margin-bottom: var(--gap); align-items: start; }
+  @media (max-width: 1100px) { .g2 { grid-template-columns: 1fr; } }
+  .sec { margin-bottom: var(--gap); }
+  .g2 > .sec { margin-bottom: 0; }
+  .sec > h2 { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  table.dt.tight td, table.dt.tight th { padding: 7px 8px; }
+  .chartwrap { position: relative; }
+  .chartwrap svg { width: 100%; height: 190px; display: block; }
+  .tip { position: absolute; z-index: 5; pointer-events: none; background: var(--ink); color: var(--bg); border-radius: 8px; padding: 8px 10px; font-size: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.3); white-space: nowrap; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .life { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 12px; }
+  .life .l { font-size: 11px; color: var(--muted); } .life .v { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .statusbox { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { background: var(--surface); color: var(--ink); border: 0; font: inherit; font-size: 13px; padding: 5px 12px; cursor: pointer; border-right: 1px solid var(--line); }
+  .seg button:last-child { border-right: 0; }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  .dirty { font-size: 12px; color: var(--edit); font-weight: 600; }
+  .filt { position: relative; }
+  .filt .menu2 { position: absolute; z-index: 10; top: 36px; left: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; box-shadow: 0 8px 24px rgba(0,0,0,.18); display: grid; gap: 4px; min-width: 190px; }
+  .filt .menu2 label { display: flex; gap: 8px; align-items: center; font-size: 13px; white-space: nowrap; }
+  .view[hidden], [hidden] { display: none !important; }
+  .mr { font-size: 12px; font-weight: 600; border-radius: 999px; padding: 1px 9px; border: 1px solid var(--line); white-space: nowrap; }
+  .mr.merged { color: var(--accent-ink); background: var(--accent-soft); border-color: transparent; }
+  .mr.opened { color: var(--mixed); border-color: var(--mixed); }
+  .mr.closed { color: var(--muted); }
+  .hbar { display: flex; height: 8px; width: 90px; border-radius: 4px; overflow: hidden; background: var(--line); }
+  .hbar i { display: block; height: 100%; }
+  .hs { background: var(--smooth); } .hm { background: var(--mixed); } .hr { background: var(--rough); }
+  .banner { border: 1px solid var(--line); border-left: 4px solid var(--mixed); background: var(--surface); border-radius: 10px; padding: 8px 12px; margin-bottom: 12px; font-size: 13px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .banner.err { border-left-color: var(--rough); }
+  .linkrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+  .linkrow input[type=text] { font: inherit; font-size: 13px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; min-width: 280px; }
+  a.ext { color: var(--accent); text-decoration: none; font-weight: 600; } a.ext:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <nav class="side" aria-label="Main">
+    <div class="brand">Cognivo</div>
+    <div class="side-group">See</div>
+    <button type="button">Overview</button>
+    <button type="button">Sessions</button>
+    <button type="button">Projects</button>
+    <button type="button" aria-current="page" data-act="home">Tasks</button>
+    <button type="button">Usage &amp; limits</button>
+    <div class="side-group">Improve</div>
+    <button type="button">Prompt insights</button>
+    <button type="button">Skills</button>
+    <div class="side-group">Setup &amp; control</div>
+    <button type="button">Labels</button>
+    <button type="button">Data &amp; privacy</button>
+    <button type="button">Sources &amp; sync</button>
+    <button type="button">Diagnostics</button>
+    <div class="side-foot">Runs only on this computer.</div>
+  </nav>
+  <main class="main">
+    <div class="protobar">
+      <strong>Prototype controls</strong>
+      <label>Edge state
+        <select id="edge" aria-label="Edge state">
+          <option value="normal">Normal</option>
+          <option value="empty">No tasks at all</option>
+          <option value="norange">Sessions, none in range</option>
+          <option value="deleted">Open task deleted in Labels</option>
+        </select>
+      </label>
+      <label>GitLab
+        <select id="gl" aria-label="GitLab state">
+          <option value="connected">Connected</option>
+          <option value="off">Not connected</option>
+          <option value="error">Last sync failed (stale data)</option>
+        </select>
+      </label>
+      <button class="btn" type="button" data-act="sync">Simulate sync finished</button>
+    </div>
+    <div id="app"></div>
+  </main>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  /* ---------------- Stub data (seeded) ---------------- */
+  let seed = 20261213;
+  const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const pick = a => a[Math.floor(rnd() * a.length)];
+  const DAYS = 180, TODAY = DAYS - 1, BASE = new Date(2026, 11, 13);
+  const dayDate = i => new Date(BASE.getTime() - (TODAY - i) * 864e5);
+  const dayLab = i => dayDate(i).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const iso = i => { const d = dayDate(i); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const fromIso = s => TODAY + Math.round((new Date(s + 'T00:00:00') - BASE) / 864e5);
+
+  const MODELS = { opus: { name: 'Opus 5.5', eff: 6.1 }, sonnet: { name: 'Sonnet 5.5', eff: 1.9 }, haiku: { name: 'Haiku 5.5', eff: .55 }, legacy: { name: 'claude-x-preview', eff: null } };
+  const MCOL = { opus: 'var(--s1)', sonnet: 'var(--s2)', haiku: 'var(--s3)', legacy: 'var(--s4)' };
+  const SKILLS = ['frontend-design', 'testing', 'sqlite-data-layer', 'graphify', 'architecture-design', 'claude-code-history'];
+  const SUBS = ['Explore', 'general-purpose', 'Plan'];
+  const TYPES = ['Feature', 'Bug fix', 'Review', 'Refactor', 'Research'];
+  const TAGS = ['electron', 'sqlite', 'ui', 'perf', 'cli', 'a11y'];
+  const PROJECTS = ['Cognivo', 'agent-beacon', 'omnilogue', 'claude-usage', 'legacy-etl'];
+
+  // task: name, projects, start day, span (days), session count, model mix, status {st, done}
+  const TSPEC = [
+    { name: 'COG-101', pj: ['Cognivo'], a: 150, span: 9, n: 9, m: { opus: .5, sonnet: .5 }, st: 'done', done: 140 + 10 },
+    { name: 'COG-118', pj: ['Cognivo'], a: 120, span: 14, n: 12, m: { opus: .4, sonnet: .5, haiku: .1 }, st: 'done', done: 128 },
+    { name: 'COG-142', pj: ['Cognivo', 'claude-usage'], a: 70, span: 20, n: 16, m: { opus: .45, sonnet: .45, haiku: .1 }, st: 'done', done: 80 },
+    { name: 'COG-160', pj: ['Cognivo'], a: 40, span: 18, n: 14, m: { opus: .5, sonnet: .5 }, st: 'open' },
+    { name: 'COG-171', pj: ['Cognivo'], a: 22, span: 10, n: 8, m: { sonnet: .7, haiku: .3 }, st: 'open' },
+    { name: 'COG-175', pj: ['Cognivo', 'omnilogue'], a: 8, span: 5, n: 6, m: { opus: .6, sonnet: .4 }, st: null },
+    { name: 'BEA-12', pj: ['agent-beacon'], a: 95, span: 12, n: 8, m: { sonnet: .8, haiku: .2 }, st: 'done', done: 104 },
+    { name: 'BEA-19', pj: ['agent-beacon'], a: 30, span: 8, n: 7, m: { sonnet: .7, opus: .3 }, st: null },
+    { name: 'OMN-7', pj: ['omnilogue'], a: 55, span: 6, n: 5, m: { sonnet: .8, haiku: .2 }, st: 'open' },
+    { name: 'USE-3', pj: ['claude-usage'], a: 16, span: 3, n: 4, m: { sonnet: .6, haiku: .4 }, st: null },
+    { name: 'ETL-44', pj: ['legacy-etl'], a: 60, span: 15, n: 9, m: { sonnet: .55, haiku: .3, legacy: .15 }, st: 'open', partial: true },
+    { name: 'COG-099', pj: ['Cognivo'], a: 170, span: 4, n: 3, m: { sonnet: 1 }, st: 'done', done: 172 },
+    { name: 'COG-190', pj: ['Cognivo'], a: 176, span: 3, n: 4, m: { opus: .5, sonnet: .5 }, st: 'open' },
+    { name: 'SPIKE-1', pj: [], a: 0, span: 0, n: 0, m: {}, st: 'open', unused: true }
+  ];
+  const TITLES = ['Add turns view', 'Fix sync race', 'Retention banner copy', 'Export CSV columns', 'Rollup hourly buckets', 'Delete database flow', 'Hook install script', 'Parse multiline logs', 'Schema diff report', 'Compare cost methods'];
+
+  const SESSIONS = [];
+  let sid = 0;
+  function mkSession(task, pj, day, models, partial) {
+    const mk = pick(Object.keys(models)), eff = MODELS[mk].eff;
+    const tokens = Math.round((.08 + rnd() * 1.3) * 1e6);
+    const cost = (eff ?? 1.2) * tokens / 1e6 * (.6 + rnd() * .5);
+    const dur = Math.max(.05, cost / (6 + rnd() * 8));
+    SESSIONS.push({
+      id: ++sid, task, pj, day, hour: 8 + Math.floor(rnd() * 11), model: mk, tokens, cost, dur, unpriced: eff === null,
+      title: pick(TITLES) + (rnd() > .6 ? ' #' + Math.floor(rnd() * 40) : ''),
+      rating: rnd() > .5 ? pick([3, 4, 4, 5, 5, 2, 1]) : null, errs: rnd() > .7 ? 1 + Math.floor(rnd() * 4) : 0, turns: 4 + Math.floor(rnd() * 30),
+      hit: .72 + rnd() * .22, lines: rnd() > .12 ? Math.round(cost * (25 + rnd() * 90)) : null,
+      types: rnd() > .15 ? [pick(TYPES)] : [], tags: rnd() > .35 ? [...new Set([pick(TAGS), rnd() > .7 ? pick(TAGS) : null].filter(Boolean))] : [],
+      skills: rnd() > .45 ? [pick(SKILLS)] : [], subs: rnd() > .55 ? [pick(SUBS)] : []
+    });
+  }
+  TSPEC.forEach(t => {
+    for (let k = 0; k < t.n; k++) {
+      const day = Math.min(TODAY, t.a + Math.floor(rnd() * (t.span + 1)));
+      mkSession(t.name, pick(t.pj), day, t.m);
+    }
+    // sessions after done date (rework)
+    if (t.st === 'done' && t.done !== undefined && rnd() > .3 && t.done < TODAY - 2) mkSession(t.name, t.pj[0], Math.min(TODAY, t.done + 3), { sonnet: 1 });
+  });
+  for (let i = 0; i < 70; i++) mkSession(null, pick(PROJECTS), Math.floor(rnd() * DAYS), { sonnet: .6, haiku: .3, opus: .1 });
+  SESSIONS.sort((a, b) => a.day - b.day || a.hour - b.hour);
+  // health + outcome per session (V2, spec section 11)
+  SESSIONS.forEach(s => {
+    s.health = s.errs >= 3 || (s.rating != null && s.rating <= 2) ? 'rough' : s.errs > 0 || s.rating === 3 ? 'mixed' : 'smooth';
+    s.errCost = s.errs ? s.cost * Math.min(.6, s.errs * .12) : 0;
+    const o = rnd(); s.outcome = s.health === 'rough' ? (o > .7 ? 'clean' : 'none') : o > .75 ? 'commit' : o > .4 ? 'tests' : o > .15 ? 'clean' : 'none';
+  });
+  const TASKS = TSPEC.map(t => ({ name: t.name, unused: !!t.unused, partial: !!t.partial }));
+  const STATUS = {};   // task -> { st: 'open'|'done'|null, done: dayIdx|null, src: 'manual'|'merge' }
+  TSPEC.forEach(t => STATUS[t.name] = { st: t.st, done: t.st === 'done' ? t.done : null, src: 'manual' });
+
+  // GitLab (V2, spec section 10): tracker link + merge requests per task. state: merged | opened | closed
+  const MRSPEC = {
+    'COG-101': [['merged', 150]], 'COG-118': [['merged', 128]], 'COG-142': [['merged', 76], ['merged', 80]],
+    'COG-160': [['opened', null]], 'COG-171': [['opened', null], ['closed', null]], 'COG-175': [['opened', null]],
+    'BEA-12': [['merged', 104]], 'OMN-7': [['opened', null]], 'COG-099': [['merged', 172]], 'COG-190': [['opened', null]]
+  };
+  const GITLAB = 'https://gitlab.example.com/cognivo';
+  const MRS = {}, LINKS = {};
+  TSPEC.forEach(t => {
+    const all = SESSIONS.filter(s => s.task === t.name), lines = all.reduce((a, s) => a + (s.lines || 0), 0);
+    const spec = MRSPEC[t.name] || [];
+    MRS[t.name] = spec.map(([state, day], i) => {
+      const l = Math.round(lines / spec.length * (.5 + rnd() * .2)), ai = Math.round(l * (.65 + rnd() * .3));
+      // ai: merged lines attributed to Claude sessions; reworked: AI lines rewritten (by hand or in a later session) before or after merge
+      return { iid: 40 + Math.floor(rnd() * 400), state, merged: day, title: (t.name + ': ' + pick(TITLES)).slice(0, 48), branch: t.name.toLowerCase() + '-' + (i + 1), lines: l, ai, reworked: Math.round(ai * (.05 + rnd() * .25)), author: 'you' };
+    });
+    LINKS[t.name] = { tracker: t.unused ? '' : 'https://tracker.example.com/browse/' + t.name };
+    // done date read from the merge (latest merged MR) when the task is Done
+    const m = MRS[t.name].filter(x => x.state === 'merged');
+    if (STATUS[t.name].st === 'done' && m.length) { STATUS[t.name].done = Math.max(...m.map(x => x.merged)); STATUS[t.name].src = 'merge'; }
+  });
+
+  /* ---------------- State ---------------- */
+  const S = { view: 'list', task: null, range: '30', cFrom: iso(TODAY - 13), cTo: iso(TODAY), sort: { k: 'cost', dir: -1 }, q: '', fSt: [], fPj: [], menu: null, edge: 'normal', gl: 'connected', tab: 'overview', draft: null, tip: null, linkDraft: null };
+  const glOn = () => S.gl !== 'off';   // MR data exists (fresh or stale)
+  const glBanner = () => S.gl === 'off' ? '<div class="banner"><strong>GitLab is not connected.</strong> <span class="sub">Connect it to see merge requests, cost per merged request and the done date from the merge.</span> <button class="btn" data-act="connect">Connect GitLab</button></div>'
+    : S.gl === 'error' ? '<div class="banner err"><strong>Last GitLab sync failed.</strong> <span class="sub">Merge request figures below are from the last good sync (12 Dec) and may be out of date.</span> <button class="btn" data-act="retry">Retry</button></div>' : '';
+  const win = () => {
+    if (S.range === 'today') return { lo: TODAY, hi: TODAY };
+    if (S.range === 'all') return { lo: 0, hi: TODAY };
+    if (S.range === 'custom') { const a = fromIso(S.cFrom), b = fromIso(S.cTo); return { lo: Math.min(a, b), hi: Math.max(a, b) }; }
+    return { lo: TODAY - +S.range + 1, hi: TODAY };
+  };
+  const RLAB = { today: 'Today', 7: 'Last 7 days', 30: 'Last 30 days', all: 'All history', custom: 'Custom' };
+
+  /* ---------------- Calculations ---------------- */
+  const fm = n => n == null ? '—' : n >= 100 ? '$' + Math.round(n).toLocaleString() : '$' + n.toFixed(2);
+  const ft = n => n == null ? '—' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'K' : String(Math.round(n));
+  const fh = h => h == null ? '—' : h < 1 ? Math.round(h * 60) + ' min' : h.toFixed(1) + ' h';
+  const stars = r => r == null ? '—' : r.toFixed(1) + ' ★';
+  const inR = (s, w) => s.day >= w.lo && s.day <= w.hi;
+  const sesIn = (list, w) => S.edge === 'norange' ? [] : list.filter(s => inR(s, w));
+
+  function agg(list) {
+    const cost = list.reduce((a, s) => a + s.cost, 0), tokens = list.reduce((a, s) => a + s.tokens, 0);
+    const rated = list.filter(s => s.rating != null);
+    const act = list.reduce((a, s) => a + s.dur, 0);
+    const lines = list.filter(s => s.lines != null && s.lines > 0);
+    return {
+      n: list.length, cost, tokens, act, partial: list.some(s => s.unpriced),
+      avg: rated.length ? rated.reduce((a, s) => a + s.rating, 0) / rated.length : null, rated: rated.length,
+      err: list.length ? list.reduce((a, s) => a + s.errs, 0) / list.reduce((a, s) => a + s.turns, 0) : null,
+      hit: list.length ? list.reduce((a, s) => a + s.hit, 0) / list.length : null,
+      perHour: act > 0 ? cost / act : null,
+      per100: lines.length ? lines.reduce((a, s) => a + s.cost, 0) / (lines.reduce((a, s) => a + s.lines, 0) / 100) : null,
+      days: new Set(list.map(s => s.day)).size
+    };
+  }
+  function taskRow(t) {
+    const all = SESSIONS.filter(s => s.task === t.name), w = win(), ses = sesIn(all, w), a = agg(ses);
+    const life = agg(all);
+    const mrs = glOn() ? (MRS[t.name] || []) : [], merged = mrs.filter(m => m.state === 'merged');
+    return { ...t, all, ses, a, life, first: all.length ? all[0].day : null, last: all.length ? all[all.length - 1].day : null,
+      projects: [...new Set(ses.map(s => s.pj))], st: STATUS[t.name], mrs, merged,
+      mrState: !mrs.length ? null : merged.length ? 'merged' : mrs.some(m => m.state === 'opened') ? 'opened' : 'closed',
+      costPerMr: merged.length && !life.partial ? life.cost / merged.length : null, linesMerged: merged.length ? merged.reduce((a, m) => a + m.lines, 0) : null,
+      h: health(ses), purpose: purpose(ses),
+      aiLines: merged.length ? merged.reduce((a, m) => a + m.ai, 0) : null, reworked: merged.length ? merged.reduce((a, m) => a + m.reworked, 0) : null };
+  }
+  // what sessions were for (task type grouped): Development, Research, Review, Unlabelled
+  const GROUP = { Feature: 'Development', 'Bug fix': 'Development', Refactor: 'Development', Research: 'Research', Review: 'Review' };
+  function purpose(list) {
+    const g = { Development: 0, Research: 0, Review: 0, Unlabelled: 0 }, t = {};
+    list.forEach(s => { if (!s.types.length) { g.Unlabelled++; t.None = (t.None || 0) + 1; } else { const k = s.types[0]; g[GROUP[k]]++; t[k] = (t[k] || 0) + 1; } });
+    return { n: list.length, g, t };
+  }
+  const pbar = p => !p.n ? '' : `<div class="hbar" style="width:100%;height:12px">${[['Development', 'var(--s1)'], ['Research', 'var(--s2)'], ['Review', 'var(--s3)'], ['Unlabelled', 'var(--line)']].map(([k, c]) => `<i title="${k} ${Math.round(p.g[k] / p.n * 100)}%" style="width:${p.g[k] / p.n * 100}%;background:${c}"></i>`).join('')}</div><div class="legend">${[['Development', 'var(--s1)'], ['Research', 'var(--s2)'], ['Review', 'var(--s3)'], ['Unlabelled', 'var(--line)']].map(([k, c]) => `<span><span class="sw" style="background:${c}"></span> ${k} ${Math.round(p.g[k] / p.n * 100)}%</span>`).join('')}</div>`;
+  function health(list) {
+    const n = list.length, c = k => list.filter(s => s.health === k).length, cost = list.reduce((a, s) => a + s.cost, 0);
+    const oc = k => list.filter(s => s.outcome === k).length;
+    return { n, smooth: c('smooth'), mixed: c('mixed'), rough: c('rough'), errCost: list.reduce((a, s) => a + s.errCost, 0), errShare: cost ? list.reduce((a, s) => a + s.errCost, 0) / cost : null,
+      clean: oc('clean'), tests: oc('tests'), commit: oc('commit'), none: oc('none') };
+  }
+  const hbar = h => !h.n ? '<span class="dash">—</span>' : `<span class="hbar" title="${h.smooth} Smooth · ${h.mixed} Mixed · ${h.rough} Rough"><i class="hs" style="width:${h.smooth / h.n * 100}%"></i><i class="hm" style="width:${h.mixed / h.n * 100}%"></i><i class="hr" style="width:${h.rough / h.n * 100}%"></i></span>`;
+  const mrPill = s => s ? `<span class="mr ${s}">${{ merged: 'Merged', opened: 'Open MR', closed: 'Closed' }[s]}</span>` : '<span class="dash">—</span>';
+  function costAfterDone(r) {
+    const d = r.st.done; if (r.st.st !== 'done' || d == null) return null;
+    const after = r.all.filter(s => s.day > d);
+    return { cost: after.reduce((a, s) => a + s.cost, 0), n: after.length, partial: after.some(s => s.unpriced) };
+  }
+
+  /* ---------------- Render helpers ---------------- */
+  const stPill = st => st.st === 'open' ? '<span class="st open">Open</span>' : st.st === 'done' ? `<span class="st done" title="Done ${dayLab(st.done)}">Done</span>` : '<span class="dash">—</span>';
+  const partialBadge = a => a.partial ? '<span class="partial" title="At least one model has no price, so this cost is partial.">partial</span>' : '';
+  const dc = (v, f) => v == null ? '<span class="dash">—</span>' : f(v);
+  const kpi = (l, v, s = '', extra = '') => `<div class="kpi"><div class="l">${l}${extra}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
+  const rangeSel = () => `<label class="sub">Range <select data-act="range" aria-label="Range">${Object.entries(RLAB).map(([k, l]) => `<option value="${k}"${S.range === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` +
+    (S.range === 'custom' ? ` <input type="date" data-act="cfrom" value="${S.cFrom}" aria-label="From"> – <input type="date" data-act="cto" value="${S.cTo}" aria-label="To">` : '');
+  const widenOffer = () => S.range === 'all' ? '' : '<p><button class="btn" data-act="widen">Show All history</button></p>';
+
+  /* ---------------- List ---------------- */
+  const COLS = [['name', 'Task', 0], ['projects', 'Projects', 0], ['cost', 'Cost', 1], ['tokens', 'Tokens', 1], ['n', 'Sessions', 1], ['act', 'Active time', 1], ['first', 'First activity', 1], ['last', 'Last activity', 1], ['avg', 'Avg rating', 1], ['st', 'Status', 0], ['mr', 'Merge request', 0], ['cpm', 'Cost / merged MR', 1], ['ai', 'AI lines / reworked', 1], ['health', 'Health', 0]];
+  const sortVal = (r, k) => ({ ai: r.aiLines ?? -1, mr: r.mrState === 'merged' ? 3 : r.mrState === 'opened' ? 2 : r.mrState ? 1 : 0, cpm: r.costPerMr ?? -1, health: r.h.n ? r.h.smooth / r.h.n : -1, name: r.name.toLowerCase(), projects: r.projects.length, cost: r.a.cost, tokens: r.a.tokens, n: r.a.n, act: r.a.act, first: r.first ?? -1, last: r.last ?? -1, avg: r.a.avg ?? -1, st: r.st.st === 'open' ? 1 : r.st.st === 'done' ? 2 : 0 }[k]);
+
+  function viewList() {
+    const w = win();
+    if (S.edge === 'empty') return `<div class="head"><div><h1>Tasks</h1></div></div><section class="card state"><h2>No tasks yet</h2><p class="muted">A task is a ticket such as <code>PROJ-123</code> that you set on a session. Open Sessions and assign a task to a session to see its cost here.</p><button class="btn">Go to Sessions</button></section>`;
+    let rows = TASKS.map(taskRow);
+    const nt = agg(sesIn(SESSIONS.filter(s => !s.task), w)), tot = agg(sesIn(SESSIONS, w));
+    const cov = tot.cost > 0 && !tot.partial ? 1 - nt.cost / tot.cost : null;
+    const none = tot.n === 0;
+    const q = S.q.trim().toLowerCase();
+    if (q) rows = rows.filter(r => r.name.toLowerCase().includes(q));
+    if (S.fSt.length) rows = rows.filter(r => S.fSt.includes(r.st.st || 'unset'));
+    if (S.fPj.length) rows = rows.filter(r => r.projects.some(p => S.fPj.includes(p)));
+    const { k, dir } = S.sort;
+    rows.sort((a, b) => { const x = sortVal(a, k), y = sortVal(b, k); return (x < y ? -1 : x > y ? 1 : 0) * dir || a.name.localeCompare(b.name); });
+    const menu = (id, label, opts, sel) => `<div class="filt"><button class="btn" data-act="menu" data-m="${id}">${label}${sel.length ? ' (' + sel.length + ')' : ''} ▾</button>${S.menu === id ? `<div class="menu2">${opts.map(([v, l]) => `<label><input type="checkbox" data-act="flt" data-m="${id}" data-v="${v}"${sel.includes(v) ? ' checked' : ''}> ${esc(l)}</label>`).join('')}</div>` : ''}</div>`;
+    const th = ([key, l, num]) => `<th class="${num ? 'num' : ''}"${S.sort.k === key ? ` aria-sort="${S.sort.dir > 0 ? 'ascending' : 'descending'}"` : ''}><button class="sortb" data-act="sort" data-k="${key}">${l}</button></th>`;
+    const body = rows.map(r => {
+      const u = r.unused, used = r.a.n > 0;
+      const pj = r.projects.length ? `<span title="${esc(r.projects.join(', '))}">${esc(r.projects.slice(0, 2).join(', '))}${r.projects.length > 2 ? ' +' + (r.projects.length - 2) : ''}</span>` : '<span class="dash">—</span>';
+      return `<tr class="clk" tabindex="0" data-act="open" data-t="${esc(r.name)}"><td><span class="tname">${esc(r.name)}</span>${u ? '<span class="badge">Unused</span>' : ''}</td>
+        <td>${pj}</td><td class="num">${used ? fm(r.a.cost) + partialBadge(r.a) : '<span class="dash">—</span>'}</td><td class="num">${dc(used ? r.a.tokens : null, ft)}</td>
+        <td class="num">${dc(used ? r.a.n : null, String)}</td><td class="num">${dc(used ? r.a.act : null, fh)}</td>
+        <td class="num">${dc(r.first, dayLab)}</td><td class="num">${dc(r.last, dayLab)}</td>
+        <td class="num" ${r.a.avg != null ? `title="${r.a.rated} of ${r.a.n} rated"` : ''}>${dc(r.a.avg, stars)}</td><td>${stPill(r.st)}</td>
+        <td title="${r.mrs.map(m => '!' + m.iid + ' ' + m.state).join(', ')}">${glOn() ? mrPill(r.mrState) + (r.mrs.length > 1 ? ` <span class="sub">×${r.mrs.length}</span>` : '') : '<span class="dash">—</span>'}</td>
+        <td class="num">${dc(r.costPerMr, fm)}</td><td class="num" ${r.aiLines != null ? `title="${Math.round(r.aiLines / r.linesMerged * 100)}% of merged lines written by AI; ${Math.round(r.reworked / r.aiLines * 100)}% of those reworked"` : ''}>${r.aiLines != null ? r.aiLines.toLocaleString() + ' / ' + r.reworked.toLocaleString() : '<span class="dash">—</span>'}</td><td>${hbar(r.h)}</td></tr>`;
+    }).join('');
+    const ntRow = `<tr class="clk notask" tabindex="0" data-act="notask" title="Opens Sessions filtered to sessions with no task"><td>No task</td><td class="dash">—</td><td class="num">${nt.n ? fm(nt.cost) + partialBadge(nt) : '—'}</td><td class="num">${dc(nt.n ? nt.tokens : null, ft)}</td><td class="num">${nt.n || '—'}</td><td class="num">${dc(nt.n ? nt.act : null, fh)}</td><td class="num">—</td><td class="num">—</td><td class="num">${dc(nt.avg, stars)}</td><td></td><td></td><td class="num">—</td><td class="num">—</td><td>${hbar(health(sesIn(SESSIONS.filter(s => !s.task), w)))}</td></tr>`;
+    return `${glBanner()}<div class="head"><div><h1>Tasks</h1><div class="sub">${cov != null ? `<strong>${Math.round(cov * 100)}%</strong> of this range's cost is on a task` : 'Coverage is not available for this range'} · ${RLAB[S.range]}</div></div>
+      <div class="toolbar" style="margin:0">${rangeSel()}<button class="btn" data-act="export">Export CSV</button></div></div>
+      ${none ? `<section class="card state"><h2>No sessions in this range</h2><p class="muted">There are sessions, but none fall in ${RLAB[S.range].toLowerCase()}.</p>${widenOffer()}</section>` : `
+      <div class="toolbar"><input type="search" data-act="q" placeholder="Search tasks" value="${esc(S.q)}" aria-label="Search tasks">
+        ${menu('st', 'Status', [['open', 'Open'], ['done', 'Done'], ['unset', 'Not set']], S.fSt)}${menu('pj', 'Project', PROJECTS.map(p => [p, p]), S.fPj)}
+        ${(S.q || S.fSt.length || S.fPj.length) ? '<button class="btn" data-act="clear">Clear</button>' : ''}<span class="grow"></span><span class="sub">${rows.length} of ${TASKS.length} tasks</span></div>
+      <section class="card" style="padding:0;overflow:auto"><table class="dt"><thead><tr>${COLS.map(th).join('')}</tr></thead><tbody>${body || '<tr><td colspan="14" class="muted" style="padding:20px">No tasks match.</td></tr>'}${ntRow}</tbody></table></section>
+      <section class="card" style="margin-top:12px"><h2>What sessions were for <span class="sub">all sessions in ${RLAB[S.range].toLowerCase()}, by task type</span></h2>${pbar(purpose(sesIn(SESSIONS, w)))}</section>
+      <p class="sub" style="margin-top:8px">Task rows plus the No task row add up to the Overview total for the range: ${fm(tot.cost)}, ${tot.n} sessions, ${ft(tot.tokens)} tokens.</p>`}`;
+  }
+
+  /* ---------------- Detail ---------------- */
+  function chartCost(ses, w) {
+    if (!ses.length) return '<p class="muted">No usage in this range.</p>';
+    const hourly = S.range === 'today' || w.lo === w.hi, span = w.hi - w.lo + 1, weekly = !hourly && span > 120;
+    const keyOf = s => hourly ? s.hour : weekly ? Math.floor((s.day - w.lo) / 7) : s.day - w.lo;
+    const nb = hourly ? 24 : weekly ? Math.ceil(span / 7) : span;
+    const lab = b => hourly ? b + ':00' : weekly ? 'Week of ' + dayLab(w.lo + b * 7) : dayLab(w.lo + b);
+    const bk = Array.from({ length: nb }, () => ({}));
+    ses.forEach(s => { const o = bk[keyOf(s)]; o[s.model] = (o[s.model] || 0) + s.cost; });
+    const tot = bk.map(o => Object.values(o).reduce((a, b) => a + b, 0)), max = Math.max(...tot, .01);
+    const W = 600, H = 190, pad = 24, bw = (W - pad) / nb;
+    const bars = bk.map((o, i) => { let y = H - 18; return Object.entries(o).map(([m, c]) => { const h = c / max * (H - 36); y -= h; return `<rect x="${pad + i * bw + 1}" y="${y}" width="${Math.max(1, bw - 2)}" height="${h}" fill="${MCOL[m]}"/>`; }).join('') + `<rect data-tip="${esc(lab(i) + ' · ' + fm(tot[i]))}" x="${pad + i * bw}" y="0" width="${bw}" height="${H - 18}" fill="transparent"/>`; }).join('');
+    const models = [...new Set(ses.map(s => s.model))];
+    return `<div class="chartwrap"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Cost over time">${bars}<text x="0" y="12" font-size="10" fill="currentColor" opacity=".6">${fm(max)}</text><text x="${pad}" y="${H - 4}" font-size="10" fill="currentColor" opacity=".6">${lab(0)}</text><text x="${W}" y="${H - 4}" font-size="10" text-anchor="end" fill="currentColor" opacity=".6">${lab(nb - 1)}</text></svg><div class="tip" id="tip" hidden></div></div>
+      <div class="legend">${models.map(m => `<span><span class="sw" style="background:${MCOL[m]}"></span> ${MODELS[m].name}</span>`).join('')}<span>${hourly ? 'Hourly' : weekly ? 'Weekly' : 'Daily'} buckets, local time</span></div>`;
+  }
+  function chartCum(all) {
+    if (all.length < 2) return '<p class="muted">Not enough sessions for a line.</p>';
+    const W = 600, H = 150, pad = 8; let c = 0; const tot = all.reduce((a, s) => a + s.cost, 0);
+    const d0 = all[0].day, d1 = all[all.length - 1].day, sp = Math.max(1, d1 - d0);
+    const pts = all.map(s => { c += s.cost; return [pad + (s.day - d0) / sp * (W - 2 * pad), H - 18 - c / tot * (H - 34)]; });
+    return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:150px" role="img" aria-label="Cumulative cost"><polyline fill="none" stroke="var(--accent)" stroke-width="2" points="${pts.map(p => p.join(',')).join(' ')}"/><text x="0" y="12" font-size="10" fill="currentColor" opacity=".6">${fm(tot)}</text><text x="${pad}" y="${H - 3}" font-size="10" fill="currentColor" opacity=".6">${dayLab(d0)}</text><text x="${W - pad}" y="${H - 3}" font-size="10" text-anchor="end" fill="currentColor" opacity=".6">${dayLab(d1)}</text></svg>`;
+  }
+  function groupTable(ses, keyFn, label, multi) {
+    const g = {}; ses.forEach(s => (keyFn(s).length ? keyFn(s) : [null]).forEach(k => (g[k] = g[k] || []).push(s)));
+    const rows = Object.entries(g).map(([k, l]) => [k === 'null' ? null : k, agg(l)]).sort((a, b) => (a[0] === null) - (b[0] === null) || b[1].cost - a[1].cost);
+    return `<section class="card sec"><h2>${label}</h2><table class="dt tight"><thead><tr><th>${label.replace('By ', '')}</th><th class="num">Sessions</th><th class="num">Cost</th><th class="num">Tokens</th><th class="num">Avg rating</th></tr></thead><tbody>
+      ${rows.map(([k, a]) => `<tr class="${k === null ? 'none' : 'clk'}" ${k === null ? '' : `tabindex="0" data-act="tosessions" title="Opens Sessions filtered to this task and value"`}><td>${k === null ? 'None' : esc(k)}</td><td class="num">${a.n}</td><td class="num">${fm(a.cost)}${partialBadge(a)}</td><td class="num">${ft(a.tokens)}</td><td class="num">${dc(a.avg, stars)}</td></tr>`).join('')}</tbody></table>
+      ${multi ? '<p class="sub" style="margin:8px 0 0">A session can have several, so these rows can add up to more than the task total.</p>' : '<p class="sub" style="margin:8px 0 0">A session has one project, so these rows add up to the task total.</p>'}</section>`;
+  }
+
+  function statusControl(r) {
+    const d = S.draft || (S.draft = { ...r.st });
+    const dirty = d.st !== r.st.st || d.done !== r.st.done;
+    const mdate = r.merged.length ? Math.max(...r.merged.map(m => m.merged)) : null;
+    const src = d.st !== 'done' ? '' : d.src === 'merge' && mdate != null ? `<span class="sub">Read from the merge of !${r.merged.find(m => m.merged === mdate).iid}. Editing it makes it manual.</span>`
+      : mdate != null && d.done !== mdate ? `<button class="btn" data-act="usemerge" data-d="${mdate}">Use merge date (${dayLab(mdate)})</button>` : '<span class="sub">Set by hand</span>';
+    return `<div class="statusbox"><span class="sub">Status</span><div class="seg" role="group" aria-label="Status">${[['open', 'Open'], ['done', 'Done'], [null, 'Not set']].map(([v, l]) => `<button data-act="setst" data-v="${v}" aria-pressed="${d.st === v}">${l}</button>`).join('')}</div>
+      ${d.st === 'done' ? `<label class="sub">Done date <input type="date" data-act="done" value="${iso(d.done ?? TODAY)}" max="${iso(TODAY)}"></label> ${src}` : ''}
+      <button class="btn" data-act="update"${dirty ? '' : ' disabled'}>Update</button>${dirty ? '<span class="dirty">Unsaved changes</span>' : ''}</div>`;
+  }
+
+  function viewDetail() {
+    const back = `<button class="back" data-act="home" type="button">← Tasks</button>`;
+    const base = TASKS.find(t => t.name === S.task);
+    if (S.edge === 'deleted' || !base) return `${back}<section class="card state"><h2>This task no longer exists</h2><p class="muted">It was renamed or deleted in Labels.</p><button class="btn" data-act="home">Back to Tasks</button></section>`;
+    const r = taskRow(base), w = win();
+    const head = `${back}${glBanner()}<div class="head"><div><h1>${esc(r.name)} ${stPill(S.draft && !0 ? r.st : r.st)}</h1></div><div class="toolbar" style="margin:0">${rangeSel()}<button class="btn" data-act="export">Export CSV</button></div></div>`;
+    if (r.unused) return `${head}${statusControl(r)}<section class="card state" style="margin-top:14px"><h2>No session uses this task yet</h2><p class="muted">Assign it to a session in Sessions to see cost here.</p></section>`;
+    const a = r.a, L = r.life, cad = costAfterDone(r);
+    const elapsed = r.last - r.first + 1;
+    const cadV = r.st.st !== 'done' ? '' : cad == null ? kpi('Cost after done', '—', 'Not available') : kpi('Cost after done', cad.partial ? '—' : fm(cad.cost), cad.partial ? 'Not available: a cost is partial.' : `${cad.n} later session${cad.n === 1 ? '' : 's'} · a rework signal, not a judgement`);
+    const headline = `<div class="grouplab">Lifetime · whatever the range</div><div class="kgrid">${kpi('Cost', fm(L.cost), '', partialBadge(L))}${kpi('Sessions', L.n)}${kpi('First activity', dayLab(r.first))}${kpi('Last activity', dayLab(r.last))}${kpi('Elapsed days', elapsed)}${kpi('Active days', L.days)}${cadV}${glOn() ? kpi('Cost / merged MR', r.costPerMr == null ? '—' : fm(r.costPerMr), r.merged.length ? r.merged.length + ' merged request' + (r.merged.length > 1 ? 's' : '') : 'No merged request yet') + kpi('Lines merged', r.linesMerged == null ? '—' : r.linesMerged.toLocaleString(), 'from the merge request') + kpi('Lines written by AI', r.aiLines == null ? '—' : r.aiLines.toLocaleString(), r.aiLines == null ? 'No merged request yet' : Math.round(r.aiLines / r.linesMerged * 100) + '% of merged lines') + kpi('Reworked lines', r.reworked == null ? '—' : r.reworked.toLocaleString(), r.reworked == null ? 'No merged request yet' : Math.round(r.reworked / r.aiLines * 100) + '% of AI lines rewritten') : ''}</div>
+      <p class="sub" style="margin-top:-6px">Lifetime figures cover only the sessions still stored.</p>
+      <div class="grouplab">In ${RLAB[S.range].toLowerCase()}</div>${a.n ? `<div class="kgrid">${kpi('Cost', fm(a.cost), '', partialBadge(a))}${kpi('Tokens', ft(a.tokens), 'in/out/cache read/write in Breakdowns')}${kpi('Sessions', a.n)}${kpi('Active time', fh(a.act))}${kpi('Avg rating', stars(a.avg), a.avg != null ? `${a.rated} of ${a.n} rated` : 'None rated')}${kpi('Error rate', a.err == null ? '—' : (a.err * 100).toFixed(1) + '%')}${kpi('Cache hit rate', Math.round(a.hit * 100) + '%')}${kpi('Avg cost / session', fm(a.cost / a.n))}${kpi('Cost / active hour', a.perHour == null ? '—' : fm(a.perHour))}${kpi('Cost / 100 lines', a.per100 == null ? '—' : fm(a.per100))}</div>`
+      : `<section class="card state"><h2>No usage in this range</h2><p class="muted">Figures show dashes, not zeros. Lifetime figures above are unchanged.</p>${widenOffer()}</section>`}`;
+    const tabs = [['overview', 'Overview'], ['breakdowns', 'Breakdowns'], ['sessions', 'Sessions'], ['tooling', 'Tooling'], ['health', 'Health & outcome']];
+    const mrTable = !glOn() ? '<p class="muted">Connect GitLab to see merge requests for this task.</p>' : !r.mrs.length ? '<p class="muted">No merge request found for this task. Name the branch after the task (for example <code>' + esc(r.name.toLowerCase()) + '-1</code>) so it can be matched.</p>'
+      : `<table class="dt tight"><thead><tr><th>Merge request</th><th>State</th><th>Branch</th><th>Merged</th><th class="num">Lines merged</th><th class="num">By AI</th><th class="num">Reworked</th></tr></thead><tbody>${r.mrs.map(m => `<tr><td><a class="ext" href="#" data-act="mropen">!${m.iid}</a> ${esc(m.title)}</td><td>${mrPill(m.state)}</td><td><code>${esc(m.branch)}</code></td><td>${m.merged != null ? dayLab(m.merged) : '<span class="dash">—</span>'}</td><td class="num">${m.state === 'merged' ? m.lines.toLocaleString() : '<span class="dash">—</span>'}</td><td class="num">${m.state === 'merged' ? m.ai.toLocaleString() : '<span class="dash">—</span>'}</td><td class="num">${m.state === 'merged' ? m.reworked.toLocaleString() : '<span class="dash">—</span>'}</td></tr>`).join('')}</tbody></table>
+        <p class="sub" style="margin:8px 0 0">Lines merged are the lines that reached the merge request. By AI: merged lines traced to Claude sessions. Reworked: AI lines later rewritten by hand or in another session. Estimates, not a score. Cost per merged MR is lifetime cost ÷ merged requests.</p>`;
+    const links = `<section class="card sec"><h2>Links & merge requests <span class="sub">GitLab</span></h2>
+      <div class="linkrow"><span class="sub">Tracker</span><input type="text" data-act="tracker" value="${esc(LINKS[r.name].tracker)}" placeholder="https://tracker.example.com/browse/${esc(r.name)}" aria-label="Tracker URL"><button class="btn" data-act="savelink">Save link</button>${LINKS[r.name].tracker ? `<a class="ext" href="#" data-act="mropen">Open ↗</a>` : ''}</div>${mrTable}</section>`;
+    const h = r.h, tot = r.ses.reduce((x, s) => x + s.cost, 0);
+    const hp = n => h.n ? Math.round(n / h.n * 100) + '%' : '—';
+    const healthTab = !a.n ? '<section class="card state"><p class="muted">No usage in this range.</p></section>' : `<div class="g2"><section class="card sec"><h2>Health <span class="sub">in the range</span></h2><div class="kgrid" style="grid-template-columns:repeat(3,1fr)">${kpi('Smooth', hp(h.smooth), h.smooth + ' sessions')}${kpi('Mixed', hp(h.mixed), h.mixed + ' sessions')}${kpi('Rough', hp(h.rough), h.rough + ' sessions')}</div>${hbar(h)}<p class="sub" style="margin:8px 0 0">Smooth, Mixed and Rough use the session definitions from Sessions V2 (errors and rating here are stand-ins).</p></section>
+      <section class="card sec"><h2>Cost spent on errors</h2><div class="kgrid" style="grid-template-columns:repeat(2,1fr)">${kpi('Error cost', fm(h.errCost), 'retries and failed turns')}${kpi('Share of cost', h.errShare == null ? '—' : Math.round(h.errShare * 100) + '%', 'of ' + fm(tot))}</div><p class="sub" style="margin:8px 0 0">An estimate, shown beside the cost and never as a score.</p></section></div>
+      <section class="card sec"><h2>What the sessions were for <span class="sub">by task type, share of this task's sessions</span></h2>${pbar(r.purpose)}
+        <table class="dt tight" style="margin-top:10px"><thead><tr><th>Task type</th><th>Group</th><th class="num">Sessions</th><th class="num">Share</th></tr></thead><tbody>${Object.entries(r.purpose.t).sort((x, y) => y[1] - x[1]).map(([k, n]) => `<tr class="${k === 'None' ? 'none' : ''}"><td>${k}</td><td>${GROUP[k] || '—'}</td><td class="num">${n}</td><td class="num">${Math.round(n / r.purpose.n * 100)}%</td></tr>`).join('')}</tbody></table>
+        <p class="sub" style="margin:8px 0 0">Development = Feature, Bug fix, Refactor. Each session counts under its first task type.</p></section>
+      <section class="card sec"><h2>Outcome mix</h2><table class="dt tight"><thead><tr><th>Outcome</th><th class="num">Sessions</th><th class="num">Share</th></tr></thead><tbody>${[['Committed', h.commit], ['Tests passed', h.tests], ['Ended clean', h.clean], ['No clear outcome', h.none]].map(([l, n]) => `<tr><td>${l}</td><td class="num">${n}</td><td class="num">${hp(n)}</td></tr>`).join('')}</tbody></table>
+      <p class="sub" style="margin:8px 0 0">Each session counts once, under its strongest outcome.</p></section>`;
+    let body = '';
+    if (S.tab === 'overview') {
+      const byM = {}; r.ses.forEach(s => (byM[s.model] = byM[s.model] || []).push(s));
+      body = `${links}<section class="card sec"><h2>Lifecycle <span class="sub">whole lifetime</span></h2><div class="life">
+        <div><div class="l">First session</div><div class="v">${dayLab(r.first)}</div></div><div><div class="l">Last activity</div><div class="v">${dayLab(r.last)}</div></div><div><div class="l">Elapsed / active days</div><div class="v">${elapsed} / ${L.days}</div></div><div><div class="l">Sessions</div><div class="v">${L.n}</div></div>
+        <div><div class="l">Status</div><div class="v">${r.st.st === 'done' ? 'Done ' + dayLab(r.st.done) : r.st.st === 'open' ? 'Open' : 'Not set'}</div></div></div>${chartCum(r.all)}<p class="sub" style="margin:4px 0 0">Cumulative cost across the task's sessions in start order.</p></section>
+        <section class="card sec"><h2>Cost over time <span class="sub">${RLAB[S.range]}</span></h2>${chartCost(r.ses, w)}</section>
+        <section class="card sec"><h2>Cost by model</h2>${a.n ? `<table class="dt tight"><thead><tr><th>Model</th><th class="num">Cost</th><th class="num">Share</th><th class="num">Tokens</th><th class="num">Cache hit</th><th class="num">$ / M tokens</th></tr></thead><tbody>${Object.entries(byM).map(([m, l]) => { const x = agg(l); return `<tr><td><span class="sw" style="background:${MCOL[m]}"></span> ${MODELS[m].name}</td><td class="num">${MODELS[m].eff === null ? '<span class="dash">—</span> <span class="partial">unpriced</span>' : fm(x.cost)}</td><td class="num">${Math.round(x.cost / a.cost * 100)}%</td><td class="num">${ft(x.tokens)}</td><td class="num">${Math.round(x.hit * 100)}%</td><td class="num">${MODELS[m].eff === null ? '—' : '$' + (x.cost / x.tokens * 1e6).toFixed(2)}</td></tr>`; }).join('')}</tbody></table>` : '<p class="muted">No usage in this range.</p>'}</section>`;
+    } else if (S.tab === 'health') {
+      body = healthTab;
+    } else if (S.tab === 'breakdowns') {
+      body = a.n ? `${groupTable(r.ses, s => [s.pj], 'By project', false)}<div class="g2">${groupTable(r.ses, s => s.types, 'By task type', true)}${groupTable(r.ses, s => s.tags, 'By tag', true)}</div>` : '<section class="card state"><p class="muted">No usage in this range.</p></section>';
+    } else if (S.tab === 'sessions') {
+      const list = [...r.all].reverse();
+      body = `<section class="card sec"><h2>All sessions <span class="sub">newest first, whatever the range</span></h2><p class="sub">${a.n} of ${list.length} fall in ${RLAB[S.range].toLowerCase()} (highlighted).</p>
+        <table class="dt tight"><thead><tr><th>Title</th><th>Project</th><th>Start</th><th class="num">Duration</th><th class="num">Cost</th><th>Rating</th><th class="num">Errors</th></tr></thead><tbody>${list.map(s => `<tr class="clk${inR(s, w) && S.edge !== 'norange' ? ' sel' : ''}" tabindex="0" data-act="session"><td>${esc(s.title)}</td><td>${esc(s.pj)}</td><td>${dayLab(s.day)} ${s.hour}:00</td><td class="num">${fh(s.dur)}</td><td class="num">${s.unpriced ? '<span class="dash">—</span>' : fm(s.cost)}</td><td>${stars(s.rating)}</td><td class="num">${s.errs || '<span class="dash">0</span>'}</td></tr>`).join('')}</tbody></table></section>`;
+    } else {
+      const sk = {}, sb = {}; r.ses.forEach(s => { s.skills.forEach(k => { (sk[k] = sk[k] || { n: 0, c: 0 }).n++; sk[k].c += s.cost / s.skills.length * .3; }); s.subs.forEach(k => sb[k] = (sb[k] || 0) + 1); });
+      const sks = Object.entries(sk).sort((x, y) => y[1].n - x[1].n).slice(0, 5);
+      body = `<div class="g2"><section class="card sec"><h2>Skills <span class="sub">top 5 by uses</span></h2>${sks.length ? `<table class="dt tight"><thead><tr><th>Skill</th><th class="num">Uses</th><th class="num">Attributed cost</th></tr></thead><tbody>${sks.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="num">${v.n}</td><td class="num">${fm(v.c)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">No skills used in this range.</p>'}</section>
+        <section class="card sec"><h2>Subagents</h2>${Object.keys(sb).length ? `<table class="dt tight"><thead><tr><th>Type</th><th class="num">Count</th></tr></thead><tbody>${Object.entries(sb).sort((x, y) => y[1] - x[1]).map(([k, n]) => `<tr><td>${esc(k)}</td><td class="num">${n}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">No subagents used in this range.</p>'}</section></div>`;
+    }
+    return `${head}${statusControl(r)}<div style="height:14px"></div>${headline}<div class="tabs" role="tablist">${tabs.map(([id, l]) => `<button role="tab" type="button" data-act="tab" data-t="${id}" aria-selected="${S.tab === id}">${l}</button>`).join('')}</div>${body}`;
+  }
+
+  /* ---------------- Wiring ---------------- */
+  const keepScroll = fn => { const y = window.scrollY; fn(); window.scrollTo(0, y); };
+  function render() { $('#app').innerHTML = S.view === 'list' ? viewList() : viewDetail(); document.querySelectorAll('.side [data-act=home]').forEach(b => b.setAttribute('aria-current', 'page')); }
+  function toast(m) { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 2600); }
+  const dirtyNow = () => { if (S.view !== 'detail' || !S.draft) return false; const c = STATUS[S.task]; return !c || S.draft.st !== c.st || S.draft.done !== c.done; };
+  const guard = () => !dirtyNow() || confirm('You have unsaved status changes. Discard them?');
+  const goHome = () => { if (!guard()) return; S.view = 'list'; S.draft = null; S.menu = null; render(); };
+
+  document.addEventListener('click', e => {
+    const el = e.target.closest('[data-act]'); if (!el) { if (S.menu) { S.menu = null; render(); } return; }
+    const a = el.dataset.act;
+    if (a === 'home') goHome();
+    else if (a === 'open') { S.task = el.dataset.t; S.view = 'detail'; S.draft = null; S.menu = null; render(); window.scrollTo(0, 0); }
+    else if (a === 'sort') { const k = el.dataset.k; S.sort = { k, dir: S.sort.k === k ? -S.sort.dir : (k === 'name' || k === 'projects' ? 1 : -1) }; render(); }
+    else if (a === 'tab') { S.tab = el.dataset.t; keepScroll(render); }
+    else if (a === 'menu') { S.menu = S.menu === el.dataset.m ? null : el.dataset.m; render(); e.stopPropagation(); }
+    else if (a === 'clear') { S.q = ''; S.fSt = []; S.fPj = []; render(); }
+    else if (a === 'widen') { S.range = 'all'; render(); }
+    else if (a === 'export') toast(S.view === 'list' ? 'Prototype: list CSV (one row per task + No task row, ordered by cost) would be saved.' : 'Prototype: detail CSV (one row per in-range session) would be saved.');
+    else if (a === 'notask') toast('Prototype: opens Sessions filtered to “No task” for the range’s days.');
+    else if (a === 'tosessions') toast('Prototype: opens Sessions filtered to this task and value for the range’s days.');
+    else if (a === 'session') toast('Prototype: opens the session. Back there returns to Sessions, not to this task.');
+    else if (a === 'sync') { toast('Sync finished: page refreshed.'); render(); }
+    else if (a === 'setst') { S.draft = { st: el.dataset.v === 'null' ? null : el.dataset.v, done: null, src: 'manual' }; if (S.draft.st === 'done') { const m = glOn() ? (MRS[S.task] || []).filter(x => x.state === 'merged') : []; if (m.length) { S.draft.done = Math.max(...m.map(x => x.merged)); S.draft.src = 'merge'; } else S.draft.done = TODAY; } keepScroll(render); }
+    else if (a === 'usemerge') { S.draft.done = +el.dataset.d; S.draft.src = 'merge'; keepScroll(render); }
+    else if (a === 'connect') { S.gl = 'connected'; $('#gl').value = 'connected'; toast('Prototype: GitLab connected (stub).'); render(); }
+    else if (a === 'retry') { S.gl = 'connected'; $('#gl').value = 'connected'; toast('GitLab synced.'); render(); }
+    else if (a === 'savelink') { LINKS[S.task].tracker = $('input[data-act=tracker]').value.trim(); toast('Link saved.'); keepScroll(render); }
+    else if (a === 'mropen') toast('Prototype: opens the merge request in GitLab.');
+    else if (a === 'update') { STATUS[S.task] = { ...S.draft }; toast('Status saved.'); keepScroll(render); }
+  });
+  document.addEventListener('change', e => {
+    const el = e.target.closest('[data-act]'); if (!el) return; const a = el.dataset.act;
+    if (a === 'range') { S.range = el.value; render(); }
+    else if (a === 'cfrom') { S.cFrom = el.value; render(); }
+    else if (a === 'cto') { S.cTo = el.value; render(); }
+    else if (a === 'flt') { const arr = el.dataset.m === 'st' ? S.fSt : S.fPj, v = el.dataset.v, i = arr.indexOf(v); i < 0 ? arr.push(v) : arr.splice(i, 1); render(); }
+    else if (a === 'done') { const d = fromIso(el.value); S.draft.done = Math.min(d, TODAY); S.draft.src = 'manual'; keepScroll(render); }
+  });
+  document.addEventListener('input', e => { if (e.target.dataset.act === 'q') { S.q = e.target.value; const p = e.target.selectionStart; render(); const i = $('input[data-act=q]'); i.focus(); i.setSelectionRange(p, p); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('tr.clk')) e.target.click(); });
+  document.addEventListener('mousemove', e => {
+    const t = e.target.closest('[data-tip]'), tip = $('#tip'); if (!tip) return;
+    if (!t) { tip.hidden = true; return; }
+    const box = tip.parentElement.getBoundingClientRect(); tip.textContent = t.dataset.tip; tip.hidden = false;
+    tip.style.left = Math.min(e.clientX - box.left + 12, box.width - 140) + 'px'; tip.style.top = (e.clientY - box.top - 34) + 'px';
+  });
+  $('#edge').addEventListener('change', e => { S.edge = e.target.value; render(); });
+  $('#gl').addEventListener('change', e => { S.gl = e.target.value; S.draft = null; render(); });
+  window.addEventListener('beforeunload', e => { if (dirtyNow()) { e.preventDefault(); e.returnValue = ''; } });
+  render();
+})();
+</script>
+</body>
+</html>
